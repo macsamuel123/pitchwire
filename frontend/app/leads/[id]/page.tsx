@@ -1,0 +1,494 @@
+"use client";
+
+import { useState, useRef, useEffect } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft, ExternalLink, Check, X, Building2,
+  Calendar, Globe, BookOpen, AlertCircle, FileText, Mail, Upload
+} from "lucide-react";
+import { StatusDot } from "@/components/ui/status-dot";
+import { SignalBadge } from "@/components/leads/signal-badge";
+import { AppleButton } from "@/components/ui/apple-button";
+import { PitchEditor } from "@/components/leads/pitch-editor";
+import { formatDate, cn } from "@/lib/utils";
+import { api } from "@/lib/api";
+
+export default function LeadDetailPage() {
+  const { id } = useParams();
+  const router = useRouter();
+  const qc = useQueryClient();
+  const leadId = Number(id);
+
+  const { data: lead, isLoading } = useQuery({
+    queryKey: ["leads", leadId],
+    queryFn: () => api.leads.get(leadId),
+  });
+
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [sendEmail, setSendEmail] = useState("");
+  const [sendSubject, setSendSubject] = useState("");
+  const [pitchText, setPitchText] = useState<string>("");
+
+  const approveMutation = useMutation({
+    mutationFn: () => api.leads.approve(leadId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["leads", leadId] }),
+  });
+
+  const { data: contactIntel } = useQuery({
+    queryKey: ["contact-intel", leadId],
+    queryFn: () => api.contacts.get(leadId),
+    enabled: !!lead?.contact_name,
+    retry: false,
+  });
+
+  const { data: decks = [] } = useQuery({
+    queryKey: ["decks", leadId],
+    queryFn: () => api.decks.list(leadId),
+    enabled: !!leadId,
+  });
+
+  const deckMutation = useMutation({
+    mutationFn: () => api.decks.create(leadId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["decks", leadId] }),
+  });
+
+  const uploadRef = useRef<HTMLInputElement>(null);
+  const uploadMutation = useMutation({
+    mutationFn: (file: File) => api.decks.upload(leadId, file),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["decks", leadId] }),
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: () => api.leads.reject(leadId, rejectReason),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["leads", leadId] });
+      setShowRejectModal(false);
+      setRejectReason("");
+    },
+  });
+
+  const sendMutation = useMutation({
+    mutationFn: () => api.outreach.sendPitch(leadId, sendEmail, sendSubject, pitchText || undefined),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["leads", leadId] }),
+  });
+
+  useEffect(() => {
+    if (lead) {
+      setSendEmail(lead.contact_email ?? "");
+      setSendSubject(`Data analytics partnership — ${lead.company_name}`);
+      setPitchText(lead.draft_pitch_text ?? "");
+    }
+  }, [lead]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <p className="text-apple-subtext text-sm">Loading...</p>
+      </div>
+    );
+  }
+
+  if (!lead) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 gap-4">
+        <AlertCircle className="h-12 w-12 text-apple-subtext/40" />
+        <p className="text-apple-subtext">Lead not found.</p>
+        <Link href="/leads" className="text-sm text-apple-blue hover:underline">← Back to pipeline</Link>
+      </div>
+    );
+  }
+
+  const isTerminal = ["APPROVED", "REJECTED", "SENT"].includes(lead.status);
+
+  return (
+    <div className="space-y-6">
+      {/* Breadcrumb */}
+      <div className="flex items-center gap-2">
+        <Link
+          href="/leads"
+          className="flex items-center gap-1.5 text-sm text-apple-subtext hover:text-apple-ink transition-apple"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Lead Pipeline
+        </Link>
+        <span className="text-apple-subtext/40">/</span>
+        <span className="text-sm text-apple-ink font-medium">{lead.company_name}</span>
+      </div>
+
+      {/* Header card */}
+      <div className="apple-card p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-2">
+              <StatusDot status={lead.status} />
+              <SignalBadge category={lead.signal_category} />
+              {lead.source && (
+                <span className="text-xs text-apple-subtext capitalize px-2 py-0.5 bg-apple-bg rounded-full">
+                  via {lead.source}
+                </span>
+              )}
+            </div>
+            <h1 className="text-[22px] font-semibold text-apple-ink">{lead.company_name}</h1>
+            <p className="text-base text-apple-subtext mt-0.5">{lead.job_title}</p>
+
+            <div className="flex items-center gap-4 mt-3">
+              <div className="flex items-center gap-1.5 text-xs text-apple-subtext">
+                <Calendar className="h-3.5 w-3.5" />
+                {formatDate(lead.created_at)}
+              </div>
+              {lead.job_url && (
+                <a
+                  href={lead.job_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 text-xs text-apple-blue hover:text-apple-blue-hover transition-apple"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  View job posting
+                </a>
+              )}
+            </div>
+          </div>
+
+          {/* Action buttons */}
+          {!isTerminal && (
+            <div className="flex flex-col items-end gap-2 flex-shrink-0">
+              <div className="flex items-center gap-2">
+                <AppleButton variant="danger" size="sm" onClick={() => setShowRejectModal(true)}>
+                  <X className="h-3.5 w-3.5" /> Reject
+                </AppleButton>
+                <AppleButton variant="primary" size="sm" onClick={() => approveMutation.mutate()} disabled={approveMutation.isPending}>
+                  <Check className="h-3.5 w-3.5" /> {approveMutation.isPending ? "Approving…" : "Approve Pitch"}
+                </AppleButton>
+              </div>
+              {approveMutation.isError && (
+                <p className="text-xs text-apple-red">
+                  Failed to approve — {(approveMutation.error as Error)?.message ?? "check backend is running"}
+                </p>
+              )}
+            </div>
+          )}
+
+          {lead.status === "APPROVED" && (
+            <div className="flex items-center gap-2 px-4 py-2 bg-apple-green/10 rounded-apple-pill border border-apple-green/20">
+              <Check className="h-3.5 w-3.5 text-apple-green" />
+              <span className="text-xs font-medium text-apple-green">Approved — ready to send</span>
+            </div>
+          )}
+        </div>
+
+        {/* Tech stack */}
+        {lead.tech_stack.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 mt-4 pt-4 border-t border-apple-divider/50">
+            {lead.tech_stack.map((tech) => (
+              <span
+                key={tech}
+                className="inline-flex items-center rounded-full bg-apple-bg px-3 py-1 text-xs font-medium text-apple-ink ring-1 ring-inset ring-apple-divider"
+              >
+                {tech}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Two-column body */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        {/* Left: Lead intelligence */}
+        <div className="lg:col-span-3 space-y-4">
+          {lead.pain_point_summary && (
+            <div className="apple-card p-5">
+              <h3 className="text-xs font-semibold text-apple-ink uppercase tracking-wider mb-3 flex items-center gap-2">
+                <AlertCircle className="h-3.5 w-3.5 text-apple-orange" /> Detected Pain Points
+              </h3>
+              <p className="text-sm text-apple-subtext leading-relaxed border-l-2 border-apple-orange/40 pl-3">
+                {lead.pain_point_summary}
+              </p>
+            </div>
+          )}
+
+          {/* Contact intel */}
+          {(lead.contact_name || lead.contact_email) && (
+            <div className="apple-card p-5">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-xs font-semibold text-apple-ink uppercase tracking-wider">Contact Found</h3>
+                {contactIntel?.source && (
+                  <span className="text-[10px] font-medium text-apple-green bg-apple-green/10 px-2 py-0.5 rounded-full capitalize">
+                    via {contactIntel.source === "linkedin_search" ? "LinkedIn" : contactIntel.source}
+                  </span>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                {lead.contact_name && <p className="text-sm font-medium text-apple-ink">{lead.contact_name}</p>}
+                {lead.contact_title && <p className="text-xs text-apple-subtext">{lead.contact_title}</p>}
+                {lead.contact_email ? (
+                  <a href={`mailto:${lead.contact_email}`} className="text-xs text-apple-blue hover:underline flex items-center gap-1">
+                    <Mail className="h-3 w-3" />{lead.contact_email}
+                  </a>
+                ) : contactIntel?.linkedin_url ? (
+                  <a
+                    href={contactIntel.linkedin_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-apple-blue hover:underline flex items-center gap-1"
+                  >
+                    <ExternalLink className="h-3 w-3" />View LinkedIn profile
+                  </a>
+                ) : (
+                  <p className="text-xs text-apple-subtext">No email found</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Job description */}
+          <div className="apple-card p-5">
+            <h3 className="text-xs font-semibold text-apple-ink uppercase tracking-wider mb-3 flex items-center gap-2">
+              <Building2 className="h-3.5 w-3.5 text-apple-subtext" /> Job Description
+            </h3>
+            <div className="p-3 bg-apple-bg rounded-xl border border-apple-divider/60 text-xs text-apple-subtext">
+              <p>Source: <span className="font-medium capitalize">{lead.source}</span></p>
+              {lead.job_url && (
+                <a
+                  href={lead.job_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1 text-apple-blue mt-1 hover:underline"
+                >
+                  <Globe className="h-3 w-3" /> {lead.job_url}
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Pitch panel */}
+        <div className="lg:col-span-2 space-y-4">
+          <div className="apple-card p-5">
+            <PitchEditor
+              leadId={leadId}
+              initialText={lead.draft_pitch_text}
+              onTextChange={(t) => setPitchText(t)}
+            />
+
+            {!isTerminal && (
+              <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-apple-divider/50">
+                <AppleButton
+                  variant="primary"
+                  className="w-full justify-center"
+                  onClick={() => approveMutation.mutate()}
+                  disabled={approveMutation.isPending}
+                >
+                  <Check className="h-4 w-4" /> {approveMutation.isPending ? "Approving…" : "Approve this Pitch"}
+                </AppleButton>
+                {approveMutation.isError && (
+                  <p className="text-xs text-apple-red text-center">
+                    {(approveMutation.error as Error)?.message ?? "Approval failed — check backend is running"}
+                  </p>
+                )}
+                <AppleButton variant="danger" className="w-full justify-center" onClick={() => setShowRejectModal(true)}>
+                  <X className="h-4 w-4" /> Reject Lead
+                </AppleButton>
+              </div>
+            )}
+
+            {lead.status === "APPROVED" && (
+              <div className="mt-4 pt-4 border-t border-apple-divider/50 space-y-2">
+                <p className="text-xs font-medium text-apple-green flex items-center gap-1.5">
+                  <Check className="h-3.5 w-3.5" /> Approved — send the pitch
+                </p>
+                <input
+                  value={sendEmail}
+                  onChange={(e) => setSendEmail(e.target.value)}
+                  placeholder="Recipient email"
+                  className="w-full px-3 py-1.5 rounded-lg bg-apple-bg border border-apple-divider text-xs text-apple-ink placeholder:text-apple-subtext/50 focus:outline-none focus:ring-2 focus:ring-apple-blue"
+                />
+                <input
+                  value={sendSubject}
+                  onChange={(e) => setSendSubject(e.target.value)}
+                  placeholder="Subject line"
+                  className="w-full px-3 py-1.5 rounded-lg bg-apple-bg border border-apple-divider text-xs text-apple-ink placeholder:text-apple-subtext/50 focus:outline-none focus:ring-2 focus:ring-apple-blue"
+                />
+                {!pitchText.trim() && (
+                  <p className="text-xs text-apple-orange">Generate or type a pitch above before sending.</p>
+                )}
+                <button
+                  onClick={() => sendMutation.mutate()}
+                  disabled={!sendEmail.trim() || !sendSubject.trim() || !pitchText.trim() || sendMutation.isPending}
+                  className="w-full flex items-center justify-center gap-1.5 px-4 py-2 bg-apple-green text-white text-xs font-medium rounded-lg hover:bg-green-600 transition-colors disabled:opacity-50"
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  {sendMutation.isPending ? "Sending..." : "Send Pitch Email"}
+                </button>
+                {sendMutation.isError && (
+                  <p className="text-xs text-apple-red">{(sendMutation.error as Error)?.message}</p>
+                )}
+                {sendMutation.isSuccess && (
+                  <p className="text-xs text-apple-green">Pitch sent successfully!</p>
+                )}
+              </div>
+            )}
+
+            {lead.status === "REJECTED" && lead.rejection_reason && (
+              <div className="mt-4 p-3 bg-apple-red/5 rounded-xl border border-apple-red/10">
+                <p className="text-xs text-apple-red font-medium">Rejection reason:</p>
+                <p className="text-xs text-apple-subtext mt-0.5">{lead.rejection_reason}</p>
+              </div>
+            )}
+          </div>
+
+          {/* Pitch Deck */}
+          <div className="apple-card overflow-hidden">
+            <div className="px-5 py-4 border-b border-apple-divider/60 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-violet-500" />
+                <h3 className="text-sm font-semibold text-apple-ink">Pitch Deck</h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <AppleButton
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => uploadRef.current?.click()}
+                  disabled={uploadMutation.isPending}
+                  title="Upload your own deck (PDF, PPTX, DOCX, KEY)"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  {uploadMutation.isPending ? "Uploading…" : "Upload"}
+                </AppleButton>
+                <AppleButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => deckMutation.mutate()}
+                  disabled={deckMutation.isPending}
+                >
+                  {deckMutation.isPending ? "Generating…" : decks.length > 0 ? "Regenerate" : "Generate Deck"}
+                </AppleButton>
+              </div>
+            </div>
+            <div className="px-5 py-4">
+              <input
+                ref={uploadRef}
+                type="file"
+                accept=".pdf,.pptx,.ppt,.docx,.doc,.key"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) uploadMutation.mutate(f);
+                  e.target.value = "";
+                }}
+              />
+              {(deckMutation.isError || uploadMutation.isError) && (
+                <p className="text-xs text-apple-red mb-2">
+                  {((deckMutation.error ?? uploadMutation.error) as Error)?.message}
+                </p>
+              )}
+              {deckMutation.isPending && (
+                <p className="text-xs text-apple-subtext">Generating your deck (~15 seconds)…</p>
+              )}
+              {decks.length > 0 && !deckMutation.isPending ? (
+                <div className="space-y-2">
+                  {decks.slice().reverse().map((deck) => (
+                    <div key={deck.id} className="flex items-center gap-2">
+                      {deck.provider === "upload" ? (
+                        <FileText className="h-3.5 w-3.5 flex-shrink-0 text-apple-subtext" />
+                      ) : (
+                        <ExternalLink className="h-3.5 w-3.5 flex-shrink-0 text-apple-blue" />
+                      )}
+                      <a
+                        href={`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001"}${deck.deck_url}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-apple-blue hover:underline truncate"
+                      >
+                        {deck.title ?? "View pitch deck"}
+                      </a>
+                      {deck.provider === "upload" && (
+                        <span className="text-[10px] text-apple-subtext bg-apple-bg px-1.5 py-0.5 rounded-full flex-shrink-0">uploaded</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : !deckMutation.isPending ? (
+                <p className="text-xs text-apple-subtext">
+                  No deck yet — generate one or upload your own (PDF, PPTX, DOCX).
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Lead metadata */}
+          <div className="apple-card p-5">
+            <h3 className="text-xs font-semibold text-apple-ink uppercase tracking-wider mb-3">Lead Metadata</h3>
+            <dl className="space-y-2">
+              {[
+                { label: "ID",       value: `#${lead.id}` },
+                { label: "Source",   value: lead.source },
+                { label: "Status",   value: lead.status },
+                { label: "Signal",   value: lead.signal_category.replace("_", " ") },
+                { label: "Recruiter?", value: lead.is_recruiter ? "Yes (filtered)" : "No" },
+                { label: "Created",  value: formatDate(lead.created_at) },
+              ].map(({ label, value }) => (
+                <div key={label} className="flex items-center justify-between">
+                  <dt className="text-xs text-apple-subtext">{label}</dt>
+                  <dd className="text-xs font-medium text-apple-ink capitalize">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      {/* Reject modal */}
+      <AnimatePresence>
+        {showRejectModal && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/30 z-50 backdrop-blur-sm"
+              onClick={() => setShowRejectModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              transition={{ duration: 0.2, ease: [0.25, 0.46, 0.45, 0.94] }}
+              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-full max-w-sm"
+            >
+              <div className="apple-card p-6 shadow-2xl">
+                <h3 className="text-base font-semibold text-apple-ink mb-1">Reject this lead?</h3>
+                <p className="text-sm text-apple-subtext mb-4">
+                  Optional: tell the AI why so it can improve future pitches.
+                </p>
+                <textarea
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder='e.g. "Wrong asset matched", "Tone too aggressive"'
+                  rows={3}
+                  className="w-full rounded-apple-input bg-apple-bg border border-apple-divider px-3 py-2 text-sm text-apple-ink placeholder:text-apple-subtext/50 focus:outline-none focus:ring-2 focus:ring-apple-blue resize-none mb-4"
+                />
+                {rejectMutation.isError && (
+                  <p className="text-xs text-apple-red mb-3">
+                    {(rejectMutation.error as Error)?.message ?? "Rejection failed — check backend is running"}
+                  </p>
+                )}
+                <div className="flex gap-2 justify-end">
+                  <AppleButton variant="ghost" size="sm" onClick={() => setShowRejectModal(false)}>
+                    Cancel
+                  </AppleButton>
+                  <AppleButton variant="danger" size="sm" onClick={() => rejectMutation.mutate()} disabled={rejectMutation.isPending}>
+                    <X className="h-3.5 w-3.5" /> {rejectMutation.isPending ? "Rejecting…" : "Confirm Reject"}
+                  </AppleButton>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

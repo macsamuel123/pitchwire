@@ -1,0 +1,162 @@
+import type { Lead, PipelineStats, Capability, PitchDeck, OutreachWithLead } from "./types";
+
+const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => res.statusText);
+    throw new Error(`${res.status}: ${text}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+// ── Leads ────────────────────────────────────────────────────────────────────
+
+export const api = {
+  leads: {
+    list: (status?: string): Promise<Lead[]> =>
+      request(`/leads/${status ? `?status=${status}` : ""}`),
+
+    stats: (): Promise<PipelineStats> =>
+      request("/leads/stats"),
+
+    get: (id: number): Promise<Lead> =>
+      request(`/leads/${id}`),
+
+    create: (data: {
+      company_name: string;
+      job_title: string;
+      job_url?: string;
+      source?: string;
+      company_domain?: string;
+      raw_jd?: string;
+      contact_name?: string;
+      contact_email?: string;
+      contact_title?: string;
+    }): Promise<Lead> =>
+      request("/leads/", { method: "POST", body: JSON.stringify(data) }),
+
+    approve: (id: number): Promise<{ id: number; status: string; message: string }> =>
+      request(`/leads/${id}/approve`, { method: "POST" }),
+
+    reject: (id: number, reason?: string): Promise<{ id: number; status: string; message: string }> =>
+      request(`/leads/${id}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      }),
+
+    delete: (id: number): Promise<void> =>
+      request(`/leads/${id}`, { method: "DELETE" }),
+  },
+
+  // ── Pitches ────────────────────────────────────────────────────────────────
+
+  pitch: {
+    generate: (leadId: number): Promise<{ lead_id: number; draft_pitch_text: string }> =>
+      request(`/media/leads/${leadId}/generate-pitch`, { method: "POST" }),
+  },
+
+  // ── Contacts ──────────────────────────────────────────────────────────────
+
+  contacts: {
+    get: (leadId: number): Promise<{
+      id: number; source: string; first_name: string | null; last_name: string | null;
+      email: string | null; title: string | null; linkedin_url: string | null;
+      seniority: string | null; department: string | null; enriched_at: string | null;
+    }> =>
+      request(`/contacts/${leadId}`),
+
+    enrich: (leadId: number) =>
+      request(`/contacts/${leadId}/enrich`, { method: "POST" }),
+  },
+
+  // ── Scraper ───────────────────────────────────────────────────────────────
+
+  scraper: {
+    fetchJob: (url: string): Promise<{
+      lead?: Lead;
+      scraped?: Record<string, unknown>;
+      created: boolean;
+      message?: string;
+    }> =>
+      request("/scraper/fetch-job", {
+        method: "POST",
+        body: JSON.stringify({ url }),
+      }),
+
+    run: (params?: { location?: string; country?: string; job_type?: string; keywords?: string }): Promise<{ created: number; skipped: number; irrelevant: number; last_run: string }> =>
+      request("/scraper/run", {
+        method: "POST",
+        body: params ? JSON.stringify(params) : "{}",
+      }),
+
+    status: () => request("/scraper/status"),
+
+    getQueries: (): Promise<{ queries: string[] }> =>
+      request("/scraper/queries"),
+
+    setQueries: (queries: string[]): Promise<{ queries: string[] }> =>
+      request("/scraper/queries", {
+        method: "PUT",
+        body: JSON.stringify({ queries }),
+      }),
+  },
+
+  // ── Outreach ──────────────────────────────────────────────────────────────
+
+  outreach: {
+    list: (): Promise<OutreachWithLead[]> =>
+      request("/outreach/"),
+
+    sendPitch: (leadId: number, toEmail: string, subject: string, bodyText?: string): Promise<{ lead_id: number; status: string; to: string }> =>
+      request(`/outreach/leads/${leadId}/send-pitch`, {
+        method: "POST",
+        body: JSON.stringify({ to_email: toEmail, subject, body_text: bodyText }),
+      }),
+  },
+
+  // ── Decks ────────────────────────────────────────────────────────────────────
+
+  decks: {
+    create: (leadId: number): Promise<PitchDeck> =>
+      request(`/media/leads/${leadId}/decks`, { method: "POST", body: JSON.stringify({ provider: "claude" }) }),
+
+    list: (leadId: number): Promise<PitchDeck[]> =>
+      request(`/media/leads/${leadId}/decks`),
+
+    upload: async (leadId: number, file: File): Promise<PitchDeck> => {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch(`${BASE}/media/leads/${leadId}/upload-deck`, { method: "POST", body: form });
+      if (!res.ok) { const t = await res.text().catch(() => res.statusText); throw new Error(`${res.status}: ${t}`); }
+      return res.json();
+    },
+  },
+
+  // ── Blacklist ─────────────────────────────────────────────────────────────
+
+  blacklist: {
+    add: (name: string, type = "company"): Promise<{ id: number; name: string; type: string }> =>
+      request("/blacklist/", { method: "POST", body: JSON.stringify({ name, type }) }),
+  },
+
+  // ── Capabilities ────────────────────────────────────────────────────────────
+
+  capabilities: {
+    list: (): Promise<Capability[]> =>
+      request("/capabilities/"),
+
+    create: (data: Omit<Capability, "id" | "created_at">): Promise<Capability> =>
+      request("/capabilities/", { method: "POST", body: JSON.stringify(data) }),
+
+    update: (id: number, data: Omit<Capability, "id" | "created_at">): Promise<Capability> =>
+      request(`/capabilities/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+
+    delete: (id: number): Promise<void> =>
+      request(`/capabilities/${id}`, { method: "DELETE" }),
+  },
+};
