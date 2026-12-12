@@ -8,13 +8,14 @@ Sources:
   3. SerpApi Google Jobs — SERPAPI_KEY
   4. JSearch (RapidAPI)  — JSEARCH_RAPIDAPI_KEY
 """
+
 import asyncio
 import json
 import logging
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import httpx
 from dotenv import load_dotenv
@@ -25,24 +26,29 @@ load_dotenv()
 import models
 from db import SessionLocal
 from services import ai_readiness_scorer, embedding_service
-from services.signal_detector import classify_signal
-from services.job_scraper import _extract_tech_stack, _extract_domain
+from services.job_scraper import _extract_domain, _extract_tech_stack
 from services.noise_gate import run as noise_gate_run
+from services.signal_detector import classify_signal
 
 logger = logging.getLogger(__name__)
 
 # ── URLs ──────────────────────────────────────────────────────────────────────
-ADZUNA_URL     = "https://api.adzuna.com/v1/api/jobs/ca/search/1"
+ADZUNA_URL = "https://api.adzuna.com/v1/api/jobs/ca/search/1"
 THEIRSTACK_URL = "https://api.theirstack.com/v1/jobs/search"
-SERPAPI_URL    = "https://serpapi.com/search.json"
-JSEARCH_URL    = "https://jsearch.p.rapidapi.com/search"
-CAREERJET_URL  = "http://public.api.careerjet.net/search"
+SERPAPI_URL = "https://serpapi.com/search.json"
+JSEARCH_URL = "https://jsearch.p.rapidapi.com/search"
+CAREERJET_URL = "http://public.api.careerjet.net/search"
 
 # TheirStack job-title patterns (Microsoft data roles)
 THEIRSTACK_TITLE_PATTERNS = [
-    "power bi", "azure data", "microsoft fabric",
-    "power platform", "azure synapse", "business intelligence",
-    "data engineer azure", "azure analytics",
+    "power bi",
+    "azure data",
+    "microsoft fabric",
+    "power platform",
+    "azure synapse",
+    "business intelligence",
+    "data engineer azure",
+    "azure analytics",
 ]
 
 # Queries used for Adzuna + SerpApi + JSearch (loaded dynamically from file)
@@ -64,20 +70,48 @@ RESULTS_PER_QUERY = 10
 # ── Relevance filter ──────────────────────────────────────────────────────────
 # Job title must contain at least one of these to pass
 _RELEVANT_TITLE_TERMS = [
-    "power bi", "azure", "data engineer", "data analyst", "bi developer",
-    "business intelligence", "microsoft fabric", "synapse", "databricks",
-    "data architect", "analytics engineer", "etl", "data warehouse",
-    "data warehousing", "power platform", "data platform",
-    "machine learning engineer", "data science", "data modell", "sql developer",
-    "reporting analyst", "analytics developer",
+    "power bi",
+    "azure",
+    "data engineer",
+    "data analyst",
+    "bi developer",
+    "business intelligence",
+    "microsoft fabric",
+    "synapse",
+    "databricks",
+    "data architect",
+    "analytics engineer",
+    "etl",
+    "data warehouse",
+    "data warehousing",
+    "power platform",
+    "data platform",
+    "machine learning engineer",
+    "data science",
+    "data modell",
+    "sql developer",
+    "reporting analyst",
+    "analytics developer",
 ]
 
 # If title doesn't match, description must contain 2+ of these Microsoft-specific terms
 _RELEVANT_DESC_TERMS = [
-    "power bi", "azure data", "azure synapse", "azure databricks",
-    "microsoft fabric", "data factory", "adf", "power platform",
-    "azure sql", "azure storage", "azure analytics", "azure machine learning",
-    "fabric capacity", "onelake", "delta lake", "medallion",
+    "power bi",
+    "azure data",
+    "azure synapse",
+    "azure databricks",
+    "microsoft fabric",
+    "data factory",
+    "adf",
+    "power platform",
+    "azure sql",
+    "azure storage",
+    "azure analytics",
+    "azure machine learning",
+    "fabric capacity",
+    "onelake",
+    "delta lake",
+    "medallion",
 ]
 
 
@@ -114,20 +148,26 @@ leads_found_total: int = 0
 
 # ── Fetchers ──────────────────────────────────────────────────────────────────
 
-async def _fetch_adzuna(query: str, location: str = "Canada", country: str = "ca", job_type: str = "any") -> list[dict]:
+
+async def _fetch_adzuna(
+    query: str, location: str = "Canada", country: str = "ca", job_type: str = "any"
+) -> list[dict]:
     """Adzuna — returns normalised job dicts."""
-    app_id  = os.environ.get("ADZUNA_APP_ID", "")
+    app_id = os.environ.get("ADZUNA_APP_ID", "")
     app_key = os.environ.get("ADZUNA_APP_KEY", "")
     if not app_id or not app_key:
         logger.warning("Adzuna keys not set — skipping")
         return []
     url = f"https://api.adzuna.com/v1/api/jobs/{country}/search/1"
     what = f"{query} remote" if job_type == "remote" else query
-    params = {
-        "app_id": app_id, "app_key": app_key,
-        "what": what, "where": location,
+    params: dict[str, Any] = {
+        "app_id": app_id,
+        "app_key": app_key,
+        "what": what,
+        "where": location,
         "results_per_page": RESULTS_PER_QUERY,
-        "sort_by": "date", "content-type": "application/json",
+        "sort_by": "date",
+        "content-type": "application/json",
     }
     if job_type == "full_time":
         params["full_time"] = 1
@@ -139,15 +179,15 @@ async def _fetch_adzuna(query: str, location: str = "Canada", country: str = "ca
     raw = resp.json().get("results", [])
     return [
         {
-            "company":      j.get("company", {}).get("display_name", ""),
-            "title":        j.get("title", ""),
-            "url":          j.get("redirect_url", ""),
-            "description":  j.get("description", ""),
-            "date_posted":  j.get("created", ""),
+            "company": j.get("company", {}).get("display_name", ""),
+            "title": j.get("title", ""),
+            "url": j.get("redirect_url", ""),
+            "description": j.get("description", ""),
+            "date_posted": j.get("created", ""),
             "company_domain": "",
-            "tech_stack":   [],
-            "hiring_name":  "",
-            "source":       "adzuna",
+            "tech_stack": [],
+            "hiring_name": "",
+            "source": "adzuna",
         }
         for j in raw
     ]
@@ -161,46 +201,57 @@ async def _fetch_theirstack() -> list[dict]:
         return []
 
     slug_map = {
-        "power-bi": "Power BI", "microsoft-power-bi": "Power BI",
+        "power-bi": "Power BI",
+        "microsoft-power-bi": "Power BI",
         "microsoft-fabric": "Microsoft Fabric",
         "azure-data-factory": "Azure Data Factory",
-        "azure-synapse": "Azure Synapse", "azure-synapse-analytics": "Azure Synapse",
-        "azure-databricks": "Azure Databricks", "databricks": "Databricks",
-        "microsoft-azure": "Azure", "azure-sql": "Azure SQL",
-        "azure-storage": "Azure Storage", "delta-lake": "Delta Lake",
+        "azure-synapse": "Azure Synapse",
+        "azure-synapse-analytics": "Azure Synapse",
+        "azure-databricks": "Azure Databricks",
+        "databricks": "Databricks",
+        "microsoft-azure": "Azure",
+        "azure-sql": "Azure SQL",
+        "azure-storage": "Azure Storage",
+        "delta-lake": "Delta Lake",
         "microsoft-power-platform": "Power Platform",
-        "power-apps": "Power Apps", "power-automate": "Power Automate",
+        "power-apps": "Power Apps",
+        "power-automate": "Power Automate",
         "microsoft-purview": "Microsoft Purview",
     }
     payload = {
         "job_title_pattern_or": THEIRSTACK_TITLE_PATTERNS,
         "job_country_code_or": ["CA"],
         "posted_at_max_age_days": MAX_AGE_DAYS,
-        "limit": 50, "page": 0,
+        "limit": 50,
+        "page": 0,
     }
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     async with httpx.AsyncClient(timeout=30) as client:
         resp = await client.post(THEIRSTACK_URL, json=payload, headers=headers)
         resp.raise_for_status()
-    results = []
+    results: list[dict[str, Any]] = []
     for j in resp.json().get("data", []):
         hiring = (j.get("hiring_team") or [{}])[0]
         tech = list({slug_map[s] for s in (j.get("technology_slugs") or []) if s in slug_map})
-        results.append({
-            "company":        j.get("company", ""),
-            "title":          j.get("job_title", ""),
-            "url":            j.get("url") or j.get("source_url", ""),
-            "description":    j.get("description", ""),
-            "date_posted":    j.get("date_posted", ""),
-            "company_domain": j.get("company_domain", ""),
-            "tech_stack":     tech,
-            "hiring_name":    hiring.get("full_name", ""),
-            "source":         "theirstack",
-        })
+        results.append(
+            {
+                "company": j.get("company", ""),
+                "title": j.get("job_title", ""),
+                "url": j.get("url") or j.get("source_url", ""),
+                "description": j.get("description", ""),
+                "date_posted": j.get("date_posted", ""),
+                "company_domain": j.get("company_domain", ""),
+                "tech_stack": tech,
+                "hiring_name": hiring.get("full_name", ""),
+                "source": "theirstack",
+            }
+        )
     return results
 
 
-async def _fetch_serpapi(query: str, location: str = "Canada", country: str = "ca", job_type: str = "any") -> list[dict]:
+async def _fetch_serpapi(
+    query: str, location: str = "Canada", country: str = "ca", job_type: str = "any"
+) -> list[dict]:
     """SerpApi Google Jobs — aggregates thousands of job boards."""
     api_key = os.environ.get("SERPAPI_KEY", "")
     if not api_key:
@@ -210,7 +261,7 @@ async def _fetch_serpapi(query: str, location: str = "Canada", country: str = "c
         q += " remote"
     elif job_type == "contract":
         q += " contract"
-    params = {
+    params: dict[str, Any] = {
         "engine": "google_jobs",
         "q": q,
         "gl": country,
@@ -221,33 +272,37 @@ async def _fetch_serpapi(query: str, location: str = "Canada", country: str = "c
     async with httpx.AsyncClient(timeout=25) as client:
         resp = await client.get(SERPAPI_URL, params=params)
         resp.raise_for_status()
-    results = []
+    results: list[dict[str, Any]] = []
     for j in resp.json().get("jobs_results", []):
         apply_link = ""
         opts = j.get("apply_options") or []
         if opts:
             apply_link = opts[0].get("link", "")
-        results.append({
-            "company":        j.get("company_name", ""),
-            "title":          j.get("title", ""),
-            "url":            apply_link,
-            "description":    j.get("description", ""),
-            "date_posted":    "",
-            "company_domain": "",
-            "tech_stack":     [],
-            "hiring_name":    "",
-            "source":         "serpapi",
-        })
+        results.append(
+            {
+                "company": j.get("company_name", ""),
+                "title": j.get("title", ""),
+                "url": apply_link,
+                "description": j.get("description", ""),
+                "date_posted": "",
+                "company_domain": "",
+                "tech_stack": [],
+                "hiring_name": "",
+                "source": "serpapi",
+            }
+        )
     return results
 
 
-async def _fetch_jsearch(query: str, location: str = "Canada", country: str = "ca", job_type: str = "any") -> list[dict]:
+async def _fetch_jsearch(
+    query: str, location: str = "Canada", country: str = "ca", job_type: str = "any"
+) -> list[dict]:
     """JSearch (RapidAPI) — LinkedIn + Indeed + Glassdoor aggregator."""
     api_key = os.environ.get("JSEARCH_RAPIDAPI_KEY", "")
     if not api_key:
         return []
     headers = {
-        "X-RapidAPI-Key":  api_key,
+        "X-RapidAPI-Key": api_key,
         "X-RapidAPI-Host": "jsearch.p.rapidapi.com",
     }
     q = f"{query} {location}"
@@ -255,33 +310,36 @@ async def _fetch_jsearch(query: str, location: str = "Canada", country: str = "c
         q += " remote"
     elif job_type == "contract":
         q += " contract"
-    params = {
-        "query":       q,
+    params: dict[str, Any] = {
+        "query": q,
         "date_posted": "week",
-        "num_pages":   "1",
+        "num_pages": "1",
     }
     async with httpx.AsyncClient(timeout=25) as client:
         resp = await client.get(JSEARCH_URL, headers=headers, params=params)
         resp.raise_for_status()
-    results = []
+    results: list[dict[str, Any]] = []
     for j in resp.json().get("data", []):
-        results.append({
-            "company":        j.get("employer_name", ""),
-            "title":          j.get("job_title", ""),
-            "url":            j.get("job_apply_link", ""),
-            "description":    j.get("job_description", ""),
-            "date_posted":    j.get("job_posted_at_datetime_utc", ""),
-            "company_domain": j.get("employer_website", ""),
-            "tech_stack":     [],
-            "hiring_name":    "",
-            "source":         "jsearch",
-        })
+        results.append(
+            {
+                "company": j.get("employer_name", ""),
+                "title": j.get("job_title", ""),
+                "url": j.get("job_apply_link", ""),
+                "description": j.get("job_description", ""),
+                "date_posted": j.get("job_posted_at_datetime_utc", ""),
+                "company_domain": j.get("employer_website", ""),
+                "tech_stack": [],
+                "hiring_name": "",
+                "source": "jsearch",
+            }
+        )
     return results
 
 
 async def _fetch_jooble(query: str) -> list[dict]:
     """Jooble Canada — HTML scraper (no API key required)."""
     import urllib.parse
+
     params = urllib.parse.urlencode({"rgn": "canada", "ukw": query})
     url = f"https://jooble.org/SearchJobForm.aspx?{params}"
     headers = {
@@ -306,20 +364,19 @@ async def _fetch_jooble(query: str) -> list[dict]:
         return []
 
     from bs4 import BeautifulSoup
+
     soup = BeautifulSoup(resp.text, "html.parser")
 
-    results = []
+    results: list[dict[str, Any]] = []
     for li in soup.select("li[class*='vacancy'], article[class*='vacancy'], li[id*='vacancy']"):
-        title_el   = li.select_one("h2, h3, [class*='title'], [class*='position']")
+        title_el = li.select_one("h2, h3, [class*='title'], [class*='position']")
         company_el = li.select_one("[class*='company'], [class*='employer']")
-        desc_el    = li.select_one("[class*='description'], [class*='snippet'], p")
-        link_el    = li.select_one("a[href]")
-        date_el    = li.select_one("[class*='date'], [class*='ago'], time")
+        desc_el = li.select_one("[class*='description'], [class*='snippet'], p")
+        link_el = li.select_one("a[href]")
 
-        title   = title_el.get_text(strip=True)   if title_el   else ""
-        company = company_el.get_text(strip=True)  if company_el else ""
-        desc    = desc_el.get_text(strip=True)     if desc_el    else ""
-        date    = date_el.get_text(strip=True)     if date_el    else ""
+        title = title_el.get_text(strip=True) if title_el else ""
+        company = company_el.get_text(strip=True) if company_el else ""
+        desc = desc_el.get_text(strip=True) if desc_el else ""
 
         href = link_el["href"] if link_el else ""
         if href and not href.startswith("http"):
@@ -328,37 +385,41 @@ async def _fetch_jooble(query: str) -> list[dict]:
         if not title:
             continue
 
-        results.append({
-            "company":        company,
-            "title":          title,
-            "url":            href,
-            "description":    desc,
-            "date_posted":    "",
-            "company_domain": "",
-            "tech_stack":     [],
-            "hiring_name":    "",
-            "source":         "jooble",
-        })
+        results.append(
+            {
+                "company": company,
+                "title": title,
+                "url": href,
+                "description": desc,
+                "date_posted": "",
+                "company_domain": "",
+                "tech_stack": [],
+                "hiring_name": "",
+                "source": "jooble",
+            }
+        )
 
     logger.info(f"Jooble scraped {len(results)} jobs for '{query}'")
     return results
 
 
-async def _fetch_indeed(query: str, location: str = "Canada", country: str = "ca", job_type: str = "any") -> list[dict]:
+async def _fetch_indeed(
+    query: str, location: str = "Canada", country: str = "ca", job_type: str = "any"
+) -> list[dict]:
     """Indeed Job Search (RapidAPI — indeed12)."""
     api_key = os.environ.get("INDEED_RAPIDAPI_KEY", "")
     if not api_key:
         return []
     headers = {
-        "X-RapidAPI-Key":  api_key,
+        "X-RapidAPI-Key": api_key,
         "X-RapidAPI-Host": "indeed12.p.rapidapi.com",
     }
     q = f"{query} remote" if job_type == "remote" else query
-    params = {
-        "query":    q,
+    params: dict[str, Any] = {
+        "query": q,
         "location": location,
         "locality": country,
-        "start":    "1",
+        "start": "1",
     }
     try:
         async with httpx.AsyncClient(timeout=25) as client:
@@ -376,65 +437,70 @@ async def _fetch_indeed(query: str, location: str = "Canada", country: str = "ca
     except Exception as e:
         logger.warning(f"Indeed exception for '{query}': {type(e).__name__}: {e}")
         return []
-    results = []
+    results: list[dict[str, Any]] = []
     for j in jobs:
         link = j.get("link", "")
         if link and not link.startswith("http"):
             link = f"https://ca.indeed.com{link}"
         ts = j.get("pub_date_ts_milli")
         date_str = datetime.fromtimestamp(ts / 1000, tz=timezone.utc).isoformat() if ts else ""
-        results.append({
-            "company":        j.get("company_name", "") or j.get("company", ""),
-            "title":          j.get("title", ""),
-            "url":            link,
-            "description":    j.get("description", "") or j.get("snippet", ""),
-            "date_posted":    date_str,
-            "company_domain": "",
-            "tech_stack":     [],
-            "hiring_name":    "",
-            "source":         "indeed",
-        })
+        results.append(
+            {
+                "company": j.get("company_name", "") or j.get("company", ""),
+                "title": j.get("title", ""),
+                "url": link,
+                "description": j.get("description", "") or j.get("snippet", ""),
+                "date_posted": date_str,
+                "company_domain": "",
+                "tech_stack": [],
+                "hiring_name": "",
+                "source": "indeed",
+            }
+        )
     return results
 
 
-async def _fetch_careerjet(query: str, location: str = "Canada", country: str = "ca", job_type: str = "any") -> list[dict]:
+async def _fetch_careerjet(
+    query: str, location: str = "Canada", country: str = "ca", job_type: str = "any"
+) -> list[dict]:
     """Careerjet — free API, no key required beyond affiliate ID."""
     affid = os.environ.get("CAREERJET_AFFID", "")
     if not affid:
         return []
     _locale_map = {"ca": "en_CA", "us": "en_US", "gb": "en_GB", "au": "en_AU"}
     kw = f"{query} remote" if job_type == "remote" else query
-    params = {
-        "keywords":    kw,
-        "location":    location,
-        "affid":       affid,
+    params: dict[str, Any] = {
+        "keywords": kw,
+        "location": location,
+        "affid": affid,
         "locale_code": _locale_map.get(country, "en_CA"),
-        "pagesize":    RESULTS_PER_QUERY,
-        "page":        1,
-        "user_ip":     "1.1.1.1",
-        "url":         "http://signalhunter.app",
-        "user_agent":  "SignalHunter/1.0",
+        "pagesize": RESULTS_PER_QUERY,
+        "page": 1,
+        "user_ip": "1.1.1.1",
+        "url": "http://signalhunter.app",
+        "user_agent": "SignalHunter/1.0",
     }
     async with httpx.AsyncClient(timeout=20) as client:
         resp = await client.get(CAREERJET_URL, params=params)
         resp.raise_for_status()
     return [
         {
-            "company":        j.get("company", ""),
-            "title":          j.get("title", ""),
-            "url":            j.get("url", ""),
-            "description":    j.get("description", ""),
-            "date_posted":    j.get("date", ""),
+            "company": j.get("company", ""),
+            "title": j.get("title", ""),
+            "url": j.get("url", ""),
+            "description": j.get("description", ""),
+            "date_posted": j.get("date", ""),
             "company_domain": "",
-            "tech_stack":     [],
-            "hiring_name":    "",
-            "source":         "careerjet",
+            "tech_stack": [],
+            "hiring_name": "",
+            "source": "careerjet",
         }
         for j in resp.json().get("jobs", [])
     ]
 
 
 # ── Save ──────────────────────────────────────────────────────────────────────
+
 
 async def _process_and_save(
     db: Session,
@@ -443,11 +509,11 @@ async def _process_and_save(
     cutoff: datetime,
 ) -> tuple[bool, str, int | None]:
     """Deduplicate, noise-gate, and persist one normalised job dict."""
-    company  = job["company"].strip()
-    title    = job["title"].strip()
-    job_url  = job["url"].strip()
-    summary  = job["description"]
-    source   = job["source"]
+    company = job["company"].strip()
+    title = job["title"].strip()
+    job_url = job["url"].strip()
+    summary = job["description"]
+    source = job["source"]
 
     if not company or not title:
         return False, "empty", None
@@ -477,12 +543,11 @@ async def _process_and_save(
 
     # DB dedup
     exists = (
-        (job_url and db.query(models.Lead).filter(models.Lead.job_url == job_url).first())
-        or db.query(models.Lead).filter(
-            models.Lead.company_name == company,
-            models.Lead.job_title    == title,
-        ).first()
-    )
+        job_url and db.query(models.Lead).filter(models.Lead.job_url == job_url).first()
+    ) or db.query(models.Lead).filter(
+        models.Lead.company_name == company,
+        models.Lead.job_title == title,
+    ).first()
     if exists:
         return False, "duplicate_db", None
 
@@ -493,21 +558,21 @@ async def _process_and_save(
         return False, "noise_gate", None
 
     tech_stack = job["tech_stack"] or _extract_tech_stack(summary)
-    signal     = classify_signal(title + " " + summary)
-    ai_score   = ai_readiness_scorer.score_from_jd(summary)[1]
-    domain     = job["company_domain"] or _extract_domain(company)
+    signal = classify_signal(title + " " + summary)
+    ai_score = ai_readiness_scorer.score_from_jd(summary)[1]
+    domain = job["company_domain"] or _extract_domain(company)
 
     lead = models.Lead(
-        company_name      = company,
-        job_title         = title,
-        job_url           = job_url,
-        source            = source,
-        raw_jd            = summary,
-        tech_stack        = tech_stack,
-        signal_category   = signal,
-        ai_readiness_score= ai_score,
-        company_domain    = domain,
-        status            = "DRAFT",
+        company_name=company,
+        job_title=title,
+        job_url=job_url,
+        source=source,
+        raw_jd=summary,
+        tech_stack=tech_stack,
+        signal_category=signal,
+        ai_readiness_score=ai_score,
+        company_domain=domain,
+        status="DRAFT",
     )
     if job["hiring_name"]:
         lead.contact_name = job["hiring_name"]
@@ -526,6 +591,7 @@ async def _process_and_save(
 
 
 # ── Contact auto-enrichment ───────────────────────────────────────────────────
+
 
 async def _auto_enrich_new_leads(lead_ids: list[int]) -> None:
     """
@@ -548,7 +614,9 @@ async def _auto_enrich_new_leads(lead_ids: list[int]) -> None:
             # We still want to enrich those for a LinkedIn URL at minimum.
 
             try:
-                data = await contact_finder.enrich(lead.company_domain or "", lead.company_name or "")
+                data = await contact_finder.enrich(
+                    lead.company_domain or "", lead.company_name or ""
+                )
                 if data:
                     row = models.ContactIntel(
                         lead_id=lead_id,
@@ -576,6 +644,7 @@ async def _auto_enrich_new_leads(lead_ids: list[int]) -> None:
 
 # ── Main cycle ────────────────────────────────────────────────────────────────
 
+
 async def run_search_cycle(
     location: str = "Canada",
     country: str = "ca",
@@ -589,7 +658,7 @@ async def run_search_cycle(
     created = 0
     skipped = 0
     irrelevant = 0
-    cutoff  = datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS)
+    cutoff = datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS)
     seen_this_cycle: set[tuple[str, str]] = set()
 
     queries = [keywords] if keywords else _load_queries()
@@ -606,7 +675,7 @@ async def run_search_cycle(
                 return_exceptions=True,
             )
             for source_name, res in zip(["adzuna", "serpapi", "indeed", "careerjet"], results):
-                if isinstance(res, Exception):
+                if isinstance(res, BaseException):
                     logger.warning(f"{source_name} query '{query}' failed: {res}")
                 else:
                     all_jobs.extend(res)
@@ -664,10 +733,17 @@ async def run_search_cycle(
     leads_found_total += created
 
     if new_lead_ids:
-        logger.info(f"Launching background contact enrichment for {min(len(new_lead_ids), 8)} new leads…")
+        logger.info(
+            f"Launching background contact enrichment for {min(len(new_lead_ids), 8)} new leads…"
+        )
         asyncio.create_task(_auto_enrich_new_leads(new_lead_ids))
 
-    return {"created": created, "irrelevant": irrelevant, "skipped": skipped, "last_run": last_run.isoformat()}
+    return {
+        "created": created,
+        "irrelevant": irrelevant,
+        "skipped": skipped,
+        "last_run": last_run.isoformat(),
+    }
 
 
 def get_status() -> dict:
@@ -683,8 +759,8 @@ def get_status() -> dict:
     if os.environ.get("CAREERJET_AFFID"):
         active.append("careerjet")
     return {
-        "last_run":          last_run.isoformat() if last_run else None,
+        "last_run": last_run.isoformat() if last_run else None,
         "leads_found_total": leads_found_total,
-        "queries":           _load_queries(),
-        "sources":           active,
+        "queries": _load_queries(),
+        "sources": active,
     }

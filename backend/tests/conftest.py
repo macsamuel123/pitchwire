@@ -1,0 +1,138 @@
+"""Shared test setup.
+
+Pytest needs no environment variables beyond the ones set here. This module runs before any
+app module is imported, so the app's engine points at an empty, never-migrated SQLite file and
+every flag that would start background work is off.
+"""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from sqlalchemy import Engine, create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+_TMP_DIR = Path(tempfile.mkdtemp(prefix="pitchwire-tests-"))
+UNMIGRATED_DB_PATH = _TMP_DIR / "app_unmigrated.db"
+
+# Set before importing the app: load_dotenv() never overrides variables that already exist.
+os.environ["DATABASE_URL"] = f"sqlite:///{UNMIGRATED_DB_PATH}"
+os.environ["ENVIRONMENT"] = "test"
+os.environ["SCHEDULER_ENABLED"] = "false"
+os.environ["SEARCH_ON_STARTUP"] = "false"
+
+LOCALHOST = ["127.0.0.1", "localhost", "::1"]
+
+
+def alembic_config(url: str):  # type: ignore[no-untyped-def]
+    """An Alembic config for this repo that targets ``url``, independent of the cwd."""
+    from alembic.config import Config
+
+    cfg = Config(str(BACKEND_DIR / "alembic" / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    cfg.set_main_option("prepend_sys_path", str(BACKEND_DIR))
+    cfg.attributes["sqlalchemy.url"] = url
+    return cfg
+
+
+def migrate(url: str, revision: str = "head") -> None:
+    from alembic import command
+
+    command.upgrade(alembic_config(url), revision)
+
+
+def downgrade(url: str, revision: str = "base") -> None:
+    from alembic import command
+
+    command.downgrade(alembic_config(url), revision)
+
+
+@pytest.fixture
+def db_engine(tmp_path: Path) -> Iterator[Engine]:
+    """A fresh SQLite database, migrated with ``alembic upgrade head``, one per test."""
+    url = f"sqlite:///{tmp_path / 'test.db'}"
+    migrate(url)
+    engine = create_engine(url)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def db(db_engine: Engine) -> Iterator[Session]:
+    session = sessionmaker(bind=db_engine, autoflush=False)()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+@pytest.fixture
+def client(db_engine: Engine) -> Iterator:  # type: ignore[type-arg]
+    """A FastAPI TestClient whose requests use the per-test ``db`` database."""
+    from fastapi.testclient import TestClient
+
+    from db import get_db
+    from main import app
+
+    sessions = sessionmaker(bind=db_engine, autoflush=False)
+
+    def _get_test_db() -> Iterator[Session]:
+        session = sessions()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = _get_test_db
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def _postgres_url_or_skip() -> str:
+    url = os.environ.get("TEST_DATABASE_URL")
+    if url:
+        return url
+    message = "TEST_DATABASE_URL is not set"
+    if os.environ.get("REQUIRE_POSTGRES_TESTS") == "1":
+        pytest.fail(f"{message}, and REQUIRE_POSTGRES_TESTS=1 forbids skipping postgres tests")
+    pytest.skip(message)
+
+
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    # Skip (or fail, in CI) every postgres-marked test when there is no database, even one
+    # that forgets to request the fixture.
+    if item.get_closest_marker("postgres") is not None:
+        _postgres_url_or_skip()
+
+
+@pytest.fixture
+def postgres(request: pytest.FixtureRequest) -> Iterator[Engine]:
+    """A migrated PostgreSQL+pgvector database at TEST_DATABASE_URL. Its tables are dropped.
+
+    Only for tests marked ``@pytest.mark.postgres``. Sockets are re-enabled for localhost only.
+    """
+    if request.node.get_closest_marker("postgres") is None:
+        pytest.fail("the postgres fixture is only for tests marked @pytest.mark.postgres")
+    url = _postgres_url_or_skip()
+
+    from pytest_socket import enable_socket, socket_allow_hosts
+
+    enable_socket()
+    socket_allow_hosts(LOCALHOST, allow_unix_socket=True)
+
+    downgrade(url)  # start clean even if an earlier run died halfway
+    migrate(url)
+    engine = create_engine(url)
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+        downgrade(url)

@@ -1,14 +1,11 @@
-from datetime import datetime
-
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 import models
 import schemas
 from db import get_db
-from services import signal_detector, ai_readiness_scorer, embedding_service
+from services import ai_readiness_scorer, embedding_service, job_searcher, signal_detector
 from services.job_scraper import scrape_linkedin_job
-from services import job_searcher
 from services.noise_gate import run as noise_gate_run
 
 router = APIRouter(prefix="/scraper", tags=["scraper"])
@@ -77,10 +74,10 @@ async def fetch_job(payload: dict, db: Session = Depends(get_db)):
 
 @router.post("/run")
 async def run_search(
-    location: str           = Body("Canada", embed=True),
-    country:  str           = Body("ca",     embed=True),
-    job_type: str           = Body("any",    embed=True),
-    keywords: str | None    = Body(None,     embed=True),
+    location: str = Body("Canada", embed=True),
+    country: str = Body("ca", embed=True),
+    job_type: str = Body("any", embed=True),
+    keywords: str | None = Body(None, embed=True),
 ):
     """Manually trigger one search cycle with optional location/type/keyword filters."""
     result = await job_searcher.run_search_cycle(

@@ -27,7 +27,9 @@ async def send_pitch_email(
         raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
     pitch_text = body_text or lead.draft_pitch_text
     if not pitch_text:
-        raise HTTPException(status_code=400, detail="No pitch text — generate or type a pitch first")
+        raise HTTPException(
+            status_code=400, detail="No pitch text — generate or type a pitch first"
+        )
     # Save the pitch text back to the lead if it came from the editor
     if body_text and body_text != lead.draft_pitch_text:
         lead.draft_pitch_text = body_text
@@ -75,6 +77,7 @@ async def send_pitch_email(
 @router.get("/")
 def list_outreach(db: Session = Depends(get_db)):
     from sqlalchemy.orm import joinedload
+
     items = (
         db.query(models.Outreach)
         .options(joinedload(models.Outreach.lead))
@@ -84,24 +87,26 @@ def list_outreach(db: Session = Depends(get_db)):
     results = []
     for item in items:
         lead = item.lead
-        results.append({
-            "id": item.id,
-            "lead_id": item.lead_id,
-            "draft_text": item.draft_text,
-            "sequence_id": item.sequence_id,
-            "matched_capability_ids": item.matched_capability_ids or [],
-            "outreach_status": item.outreach_status,
-            "sent_at": item.sent_at,
-            "opened": item.opened,
-            "opened_at": item.opened_at,
-            "clicked_at": item.clicked_at,
-            "replied_at": item.replied_at,
-            "video_asset_id": item.video_asset_id,
-            "deck_id": item.deck_id,
-            "created_at": item.created_at,
-            "company_name": lead.company_name if lead else None,
-            "contact_title": lead.contact_title if lead else None,
-        })
+        results.append(
+            {
+                "id": item.id,
+                "lead_id": item.lead_id,
+                "draft_text": item.draft_text,
+                "sequence_id": item.sequence_id,
+                "matched_capability_ids": item.matched_capability_ids or [],
+                "outreach_status": item.outreach_status,
+                "sent_at": item.sent_at,
+                "opened": item.opened,
+                "opened_at": item.opened_at,
+                "clicked_at": item.clicked_at,
+                "replied_at": item.replied_at,
+                "video_asset_id": item.video_asset_id,
+                "deck_id": item.deck_id,
+                "created_at": item.created_at,
+                "company_name": lead.company_name if lead else None,
+                "contact_title": lead.contact_title if lead else None,
+            }
+        )
     return results
 
 

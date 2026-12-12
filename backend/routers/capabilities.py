@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -64,7 +64,9 @@ def find_similar(
     if not cap:
         raise HTTPException(status_code=404, detail=f"Capability {cap_id} not found")
     if cap.vector_embedding is None:
-        raise HTTPException(status_code=400, detail="Capability has no embedding. POST /{id}/embed first.")
+        raise HTTPException(
+            status_code=400, detail="Capability has no embedding. POST /{id}/embed first."
+        )
     return vector_search.find_similar_capabilities(db, cap.vector_embedding, top_k=top_k)
 
 

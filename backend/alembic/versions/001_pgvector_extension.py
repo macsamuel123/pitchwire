@@ -4,6 +4,7 @@ Revision ID: 001
 Revises:
 Create Date: 2026-04-21
 """
+
 from alembic import op
 
 revision = "001"
@@ -13,8 +14,11 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    # pgvector exists only on PostgreSQL; other databases store embeddings as JSON.
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute("CREATE EXTENSION IF NOT EXISTS vector")
 
 
 def downgrade() -> None:
-    op.execute("DROP EXTENSION IF EXISTS vector")
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute("DROP EXTENSION IF EXISTS vector")

@@ -34,10 +34,7 @@ def score(dimension_scores: Dict[str, float]) -> Tuple[float, int, str]:
     Compute weighted overall score (1.0–5.0), integer maturity level (1–5),
     and a human-readable label from the 7-dimension DAAM model.
     """
-    weighted = sum(
-        dimension_scores.get(dim, 1.0) * WEIGHTS[dim]
-        for dim in DIMENSIONS
-    )
+    weighted = sum(dimension_scores.get(dim, 1.0) * WEIGHTS[dim] for dim in DIMENSIONS)
     total_weight = sum(WEIGHTS[dim] for dim in DIMENSIONS if dim in dimension_scores)
     if total_weight == 0:
         return 1.0, 1, MATURITY_LABELS[1]

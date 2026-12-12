@@ -1,5 +1,6 @@
 import os
 from typing import List, Optional
+
 from openai import OpenAI
 
 _client: Optional[OpenAI] = None

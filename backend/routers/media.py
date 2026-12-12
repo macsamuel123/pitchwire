@@ -3,13 +3,18 @@ from datetime import datetime
 from pathlib import Path
 from typing import List
 
-from fastapi import APIRouter, Depends, File, HTTPException, Body, UploadFile
+from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 import models
 import schemas
 from db import get_db
-from services import video_generator, deck_generator, pitch_generator, vector_search, embedding_service
+from services import (
+    deck_generator,
+    pitch_generator,
+    vector_search,
+    video_generator,
+)
 
 router = APIRouter(prefix="/media", tags=["media"])
 
@@ -17,6 +22,7 @@ _ALLOWED_SUFFIXES = {".pdf", ".pptx", ".ppt", ".docx", ".doc", ".key"}
 
 
 # ── Pitch generation ──────────────────────────────────────────────────────────
+
 
 @router.post("/leads/{lead_id}/generate-pitch")
 async def generate_pitch(
@@ -54,6 +60,7 @@ async def generate_pitch(
 
 
 # ── Video assets ──────────────────────────────────────────────────────────────
+
 
 @router.post("/leads/{lead_id}/videos", response_model=schemas.VideoAssetRead, status_code=201)
 async def create_video(
@@ -101,8 +108,14 @@ async def poll_video(asset_id: int, db: Session = Depends(get_db)):
     if not asset.provider_video_id:
         raise HTTPException(status_code=400, detail="No provider_video_id to poll")
 
-    status_str, video_url, thumbnail_url = await video_generator.poll_video_status(asset.provider_video_id)
-    asset.status = models.VideoStatus[status_str] if status_str in models.VideoStatus.__members__ else models.VideoStatus.PROCESSING
+    status_str, video_url, thumbnail_url = await video_generator.poll_video_status(
+        asset.provider_video_id
+    )
+    asset.status = (
+        models.VideoStatus[status_str]
+        if status_str in models.VideoStatus.__members__
+        else models.VideoStatus.PROCESSING
+    )
     if video_url:
         asset.video_url = video_url
     if thumbnail_url:
@@ -115,6 +128,7 @@ async def poll_video(asset_id: int, db: Session = Depends(get_db)):
 
 
 # ── Pitch decks ───────────────────────────────────────────────────────────────
+
 
 @router.post("/leads/{lead_id}/decks", response_model=schemas.PitchDeckRead, status_code=201)
 async def create_deck(

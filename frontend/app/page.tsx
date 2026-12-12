@@ -44,7 +44,7 @@ export default function DashboardPage() {
         <p className="text-xs font-semibold text-apple-subtext uppercase tracking-widest mb-1">Overview</p>
         <h1 className="text-[28px] font-semibold text-apple-ink tracking-tight">Good morning.</h1>
         <p className="text-sm text-apple-subtext mt-1">
-          Here's the state of your Microsoft Data prospecting pipeline.
+          Here&apos;s the state of your Microsoft Data prospecting pipeline.
         </p>
       </div>
 

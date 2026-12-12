@@ -7,14 +7,15 @@ Flow:
 
 Set HEYGEN_API_KEY and HEYGEN_AVATAR_ID in .env to activate.
 """
+
 import os
-import asyncio
 from typing import Optional, Tuple
+
 import httpx
 
 HEYGEN_BASE = "https://api.heygen.com"
 POLL_INTERVAL = 30  # seconds
-MAX_POLLS = 40      # 20 minutes max wait
+MAX_POLLS = 40  # 20 minutes max wait
 
 
 async def generate_video(

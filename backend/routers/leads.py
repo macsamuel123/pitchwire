@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from db import get_db
-from services import embedding_service, ai_readiness_scorer
+from services import ai_readiness_scorer, embedding_service
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
@@ -15,6 +15,7 @@ router = APIRouter(prefix="/leads", tags=["leads"])
 @router.get("/stats", response_model=schemas.PipelineStats)
 def get_pipeline_stats(db: Session = Depends(get_db)):
     from sqlalchemy import func
+
     rows = db.query(models.Lead.status, func.count()).group_by(models.Lead.status).all()
     counts = {status.value.lower(): count for status, count in rows}
     total = db.query(func.count(models.Lead.id)).scalar() or 0

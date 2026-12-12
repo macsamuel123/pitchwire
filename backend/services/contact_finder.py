@@ -1,7 +1,8 @@
 import logging
 import os
 import urllib.parse
-from typing import Optional, Dict, Any
+from typing import Any, Dict, Optional
+
 import httpx
 
 logger = logging.getLogger(__name__)
@@ -10,15 +11,33 @@ APOLLO_URL = "https://api.apollo.io/v1"
 HUNTER_URL = "https://api.hunter.io/v2"
 
 DECISION_MAKER_TITLES = [
-    "Head of Data", "VP Data", "VP Analytics", "Chief Data Officer",
-    "Director of Data", "Director Analytics", "Head of Analytics",
-    "Data Engineering Manager", "CTO", "VP Engineering", "Director of IT",
+    "Head of Data",
+    "VP Data",
+    "VP Analytics",
+    "Chief Data Officer",
+    "Director of Data",
+    "Director Analytics",
+    "Head of Analytics",
+    "Data Engineering Manager",
+    "CTO",
+    "VP Engineering",
+    "Director of IT",
 ]
 
 # Heuristics: auto-generated domains contain these slugs and are likely fake
 _FAKE_DOMAIN_SIGNALS = [
-    "ltd", "inc", "corp", "llc", "systems", "solutions", "technologies",
-    "services", "consulting", "group", "enterprise", "international",
+    "ltd",
+    "inc",
+    "corp",
+    "llc",
+    "systems",
+    "solutions",
+    "technologies",
+    "services",
+    "consulting",
+    "group",
+    "enterprise",
+    "international",
 ]
 
 
@@ -179,7 +198,9 @@ async def enrich_email_by_name(
         async with httpx.AsyncClient(timeout=15) as client:
             resp = await client.get(f"{HUNTER_URL}/email-finder", params=params)
             if resp.status_code != 200:
-                logger.warning(f"Hunter email-finder returned {resp.status_code} for {first_name} {last_name}")
+                logger.warning(
+                    f"Hunter email-finder returned {resp.status_code} for {first_name} {last_name}"
+                )
                 return None
             data = resp.json().get("data", {})
             email = data.get("email")
@@ -227,21 +248,29 @@ async def enrich_from_serpapi(
         data = resp.json()
 
     results = [
-        r for r in data.get("organic_results", [])
-        if "linkedin.com/in/" in r.get("link", "")
+        r for r in data.get("organic_results", []) if "linkedin.com/in/" in r.get("link", "")
     ]
     if not results:
         return None
 
     PREFERRED = [
-        "data", "analytics", "engineer", "bi", "azure", "fabric",
-        "sql", "power bi", "it ", "manager", "director", "head",
+        "data",
+        "analytics",
+        "engineer",
+        "bi",
+        "azure",
+        "fabric",
+        "sql",
+        "power bi",
+        "it ",
+        "manager",
+        "director",
+        "head",
     ]
     best = max(
         results,
         key=lambda r: sum(
-            1 for kw in PREFERRED
-            if kw in (r.get("title", "") + " " + r.get("snippet", "")).lower()
+            1 for kw in PREFERRED if kw in (r.get("title", "") + " " + r.get("snippet", "")).lower()
         ),
     )
 
@@ -273,8 +302,20 @@ def _pick_best_contact(emails: list) -> dict:
 
 
 _PREFERRED_TITLES = [
-    "data", "analytics", "engineer", "bi", "azure", "fabric",
-    "sql", "power bi", "it", "manager", "director", "head", "vp", "chief",
+    "data",
+    "analytics",
+    "engineer",
+    "bi",
+    "azure",
+    "fabric",
+    "sql",
+    "power bi",
+    "it",
+    "manager",
+    "director",
+    "head",
+    "vp",
+    "chief",
 ]
 
 
@@ -305,6 +346,7 @@ async def enrich_from_duckduckgo(company_name: str) -> Optional[Dict[str, Any]]:
         return None
 
     from bs4 import BeautifulSoup
+
     soup = BeautifulSoup(resp.text, "html.parser")
 
     results = []
@@ -331,7 +373,9 @@ async def enrich_from_duckduckgo(company_name: str) -> Optional[Dict[str, Any]]:
         logger.debug(f"DuckDuckGo: no LinkedIn profiles found for '{company_name}'")
         return None
 
-    best = max(results, key=lambda r: sum(1 for kw in _PREFERRED_TITLES if kw in r["title"].lower()))
+    best = max(
+        results, key=lambda r: sum(1 for kw in _PREFERRED_TITLES if kw in r["title"].lower())
+    )
     parts = best["name"].split(" ", 1)
     logger.info(f"DuckDuckGo found: {best['name']} ({best['title']}) @ {company_name}")
     return {
@@ -349,7 +393,9 @@ async def enrich_from_duckduckgo(company_name: str) -> Optional[Dict[str, Any]]:
     }
 
 
-async def enrich_from_scraperapi(company_name: str, api_key: Optional[str] = None) -> Optional[Dict[str, Any]]:
+async def enrich_from_scraperapi(
+    company_name: str, api_key: Optional[str] = None
+) -> Optional[Dict[str, Any]]:
     """
     Google site:linkedin.com/in search via ScraperAPI proxy.
     Handles bot detection so we get real results. No Apollo plan required.
@@ -376,6 +422,7 @@ async def enrich_from_scraperapi(company_name: str, api_key: Optional[str] = Non
         return None
 
     from bs4 import BeautifulSoup
+
     soup = BeautifulSoup(resp.text, "html.parser")
 
     seen_urls: set[str] = set()
@@ -409,7 +456,9 @@ async def enrich_from_scraperapi(company_name: str, api_key: Optional[str] = Non
         logger.debug(f"ScraperAPI: no LinkedIn profiles found for '{company_name}'")
         return None
 
-    best = max(results, key=lambda r: sum(1 for kw in _PREFERRED_TITLES if kw in r["title"].lower()))
+    best = max(
+        results, key=lambda r: sum(1 for kw in _PREFERRED_TITLES if kw in r["title"].lower())
+    )
     parts = best["name"].split(" ", 1)
     logger.info(f"ScraperAPI found: {best['name']} ({best['title']}) @ {company_name}")
     return {

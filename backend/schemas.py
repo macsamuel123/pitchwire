@@ -1,13 +1,18 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, EmailStr
+
+from pydantic import BaseModel
+
 from models import (
-    DeckStatus, LeadStatus, OutreachStatus, SignalCategory,
+    DeckStatus,
+    LeadStatus,
+    OutreachStatus,
+    SignalCategory,
     VideoStatus,
 )
 
-
 # ── Lead ──────────────────────────────────────────────────────────────────────
+
 
 class LeadBase(BaseModel):
     company_name: str
@@ -63,6 +68,7 @@ class PipelineStats(BaseModel):
 
 # ── Capability ────────────────────────────────────────────────────────────────
 
+
 class CapabilityBase(BaseModel):
     asset_name: str
     description: Optional[str] = None
@@ -90,6 +96,7 @@ class SimilarCapability(CapabilityRead):
 
 # ── Contact Intel ─────────────────────────────────────────────────────────────
 
+
 class ContactIntelBase(BaseModel):
     lead_id: int
     source: str = "apollo"
@@ -113,6 +120,7 @@ class ContactIntelRead(ContactIntelBase):
 
 # ── Outreach Sequence ─────────────────────────────────────────────────────────
 
+
 class OutreachSequenceBase(BaseModel):
     name: str
     description: Optional[str] = None
@@ -130,6 +138,7 @@ class OutreachSequenceRead(OutreachSequenceBase):
 
 
 # ── Outreach ──────────────────────────────────────────────────────────────────
+
 
 class OutreachBase(BaseModel):
     lead_id: int
@@ -158,6 +167,7 @@ class OutreachRead(OutreachBase):
 
 # ── Video Asset ───────────────────────────────────────────────────────────────
 
+
 class VideoAssetBase(BaseModel):
     lead_id: int
     provider: str = "heygen"
@@ -184,6 +194,7 @@ class VideoAssetRead(VideoAssetBase):
 
 # ── Pitch Deck ────────────────────────────────────────────────────────────────
 
+
 class PitchDeckBase(BaseModel):
     lead_id: int
     provider: str = "gamma"
@@ -208,6 +219,7 @@ class PitchDeckRead(PitchDeckBase):
 
 
 # ── Maturity Assessment ───────────────────────────────────────────────────────
+
 
 class MaturityDimensions(BaseModel):
     data_strategy: float = 1.0
@@ -239,6 +251,7 @@ class MaturityAssessmentRead(BaseModel):
 
 # ── AI Readiness Score ────────────────────────────────────────────────────────
 
+
 class AIReadinessScoreRead(BaseModel):
     id: int
     lead_id: int
@@ -251,6 +264,7 @@ class AIReadinessScoreRead(BaseModel):
 
 
 # ── Blacklist ──────────────────────────────────────────────────────────────────
+
 
 class BlacklistCreate(BaseModel):
     name: str

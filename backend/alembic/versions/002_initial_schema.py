@@ -4,9 +4,11 @@ Revision ID: 002
 Revises: 001
 Create Date: 2026-04-21
 """
+
 import sqlalchemy as sa
+
 from alembic import op
-from pgvector.sqlalchemy import Vector
+from db_types import Embedding
 
 revision = "002"
 down_revision = "001"
@@ -26,7 +28,7 @@ def upgrade() -> None:
         sa.Column("raw_jd", sa.Text(), nullable=True),
         sa.Column("tech_stack", sa.JSON(), server_default="[]"),
         sa.Column("signal_category", sa.String(32), server_default="GENERAL_MSFT"),
-        sa.Column("is_recruiter", sa.Boolean(), server_default="false", nullable=False),
+        sa.Column("is_recruiter", sa.Boolean(), server_default=sa.false(), nullable=False),
         sa.Column("pain_point_summary", sa.Text(), nullable=True),
         sa.Column("draft_pitch_text", sa.Text(), nullable=True),
         sa.Column("status", sa.String(32), server_default="DRAFT", nullable=False),
@@ -38,7 +40,7 @@ def upgrade() -> None:
         sa.Column("company_size", sa.String(64), nullable=True),
         sa.Column("data_maturity_score", sa.Float(), nullable=True),
         sa.Column("ai_readiness_score", sa.Float(), nullable=True),
-        sa.Column("jd_embedding", Vector(1536), nullable=True),
+        sa.Column("jd_embedding", Embedding(1536), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=True),
     )
@@ -58,7 +60,7 @@ def upgrade() -> None:
         sa.Column("client_industry", sa.String(128), nullable=True),
         sa.Column("signal_match", sa.JSON(), server_default="[]"),
         sa.Column("duration_weeks", sa.Integer(), nullable=True),
-        sa.Column("vector_embedding", Vector(1536), nullable=True),
+        sa.Column("vector_embedding", Embedding(1536), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
     )
     op.create_index("ix_capabilities_id", "capabilities", ["id"])
@@ -113,11 +115,13 @@ def upgrade() -> None:
         "outreach",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("lead_id", sa.Integer(), sa.ForeignKey("leads.id"), nullable=False),
-        sa.Column("sequence_id", sa.Integer(), sa.ForeignKey("outreach_sequences.id"), nullable=True),
+        sa.Column(
+            "sequence_id", sa.Integer(), sa.ForeignKey("outreach_sequences.id"), nullable=True
+        ),
         sa.Column("draft_text", sa.Text(), nullable=False),
         sa.Column("outreach_status", sa.String(32), server_default="PENDING", nullable=False),
         sa.Column("sent_at", sa.DateTime(), nullable=True),
-        sa.Column("opened", sa.Boolean(), server_default="false"),
+        sa.Column("opened", sa.Boolean(), server_default=sa.false()),
         sa.Column("opened_at", sa.DateTime(), nullable=True),
         sa.Column("clicked_at", sa.DateTime(), nullable=True),
         sa.Column("replied_at", sa.DateTime(), nullable=True),

@@ -2,9 +2,10 @@ import os
 import sys
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config, pool
-from alembic import context
 from dotenv import load_dotenv
+from sqlalchemy import engine_from_config, pool
+
+from alembic import context
 
 load_dotenv()
 
@@ -17,13 +18,16 @@ from db import Base
 config = context.config
 
 # Override sqlalchemy.url with environment variable
-config.set_main_option("sqlalchemy.url", os.environ.get(
-    "DATABASE_URL",
-    "postgresql://signalhunter:signalhunter_dev@localhost:5432/signalhunter",
-))
+# A URL passed programmatically (tests) wins over DATABASE_URL, which wins over the local default.
+_url: str = (
+    config.attributes.get("sqlalchemy.url")
+    or os.environ.get("DATABASE_URL")
+    or "postgresql://signalhunter:signalhunter_dev@localhost:5432/signalhunter"
+)
+config.set_main_option("sqlalchemy.url", _url.replace("%", "%%"))
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 
@@ -34,6 +38,7 @@ def run_migrations_offline() -> None:
         url=url,
         target_metadata=target_metadata,
         literal_binds=True,
+        render_as_batch=url is not None and url.startswith("sqlite"),
         dialect_opts={"paramstyle": "named"},
         user_module_prefix="pgvector.sqlalchemy.",
     )
@@ -52,6 +57,7 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             user_module_prefix="pgvector.sqlalchemy.",
+            render_as_batch=connection.dialect.name == "sqlite",
         )
         with context.begin_transaction():
             context.run_migrations()

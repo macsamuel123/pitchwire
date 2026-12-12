@@ -124,7 +124,7 @@ function SearchModal({
                 placeholder="e.g. Toronto, Ontario"
                 className={inputClass}
               />
-              <p className="text-[11px] text-apple-subtext mt-1">City, province, or "Canada" for nationwide</p>
+              <p className="text-[11px] text-apple-subtext mt-1">City, province, or &quot;Canada&quot; for nationwide</p>
             </div>
 
             {/* Country */}

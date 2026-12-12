@@ -8,10 +8,12 @@ Three-pass approach:
   Pass 3 — Design:     Sonnet generates a polished self-contained HTML deck with the
                        use cases as the commercial spine (problem → solution → proof).
 """
+
 import json
 import os
 from pathlib import Path
-from typing import Optional, Tuple, List
+from typing import List, Optional, Tuple
+
 import anthropic
 
 STATIC_DIR = Path(__file__).parent.parent / "static" / "decks"
@@ -79,7 +81,7 @@ Return a JSON object (no markdown, no explanation) with exactly these keys:
         messages=[{"role": "user", "content": research_prompt}],
     )
 
-    raw = msg.content[0].text.strip()
+    raw = msg.content[0].text.strip()  # type: ignore[union-attr]  # replaced by llm.py in M2
     try:
         return json.loads(raw)
     except json.JSONDecodeError:
@@ -100,9 +102,7 @@ def _generate_use_cases(
     Pass 2 — Generate 3 concrete use cases specific to this company, each anchored
     to a real Curate Analytics capability. Returns a list of use case dicts.
     """
-    cap_text = "\n".join(
-        f"- {c['asset_name']}: {c['description']}" for c in capabilities[:3]
-    ) or (
+    cap_text = "\n".join(f"- {c['asset_name']}: {c['description']}" for c in capabilities[:3]) or (
         "- Microsoft Fabric Lakehouse: Unified analytics across all data sources\n"
         "- Power BI Governance: Self-serve reporting with enterprise guardrails"
     )
@@ -143,7 +143,7 @@ Return ONLY the JSON array, no explanation."""
         messages=[{"role": "user", "content": prompt}],
     )
 
-    raw = msg.content[0].text.strip()
+    raw = msg.content[0].text.strip()  # type: ignore[union-attr]  # replaced by llm.py in M2
     try:
         return json.loads(raw)
     except json.JSONDecodeError:
@@ -173,14 +173,14 @@ def generate_claude_deck(
     # ── Pass 1: Research ──────────────────────────────────────────────────────
     research = _research_company(client, company_name, job_title, pain_point, tech_stack)
 
-    industry        = research.get("industry", "their industry")
+    industry = research.get("industry", "their industry")
     company_profile = research.get("company_profile", "")
-    pain_points     = research.get("top_pain_points", [pain_point])
-    microsoft_fit   = research.get("microsoft_fit", "")
-    urgency_signal  = research.get("urgency_signal", "")
+    pain_points = research.get("top_pain_points", [pain_point])
+    microsoft_fit = research.get("microsoft_fit", "")
+    urgency_signal = research.get("urgency_signal", "")
 
     pain_bullets = "\n".join(f"    - {p}" for p in pain_points)
-    greeting   = f"Hi {contact_name}," if contact_name else ""
+    greeting = f"Hi {contact_name}," if contact_name else ""
     stack_text = ", ".join(tech_stack) if tech_stack else "Microsoft stack"
 
     # ── Pass 2: Use Cases ─────────────────────────────────────────────────────
@@ -361,7 +361,7 @@ Return ONLY the complete HTML document starting with <!DOCTYPE html>. No explana
         messages=[{"role": "user", "content": deck_prompt}],
     )
 
-    html = msg.content[0].text.strip()
+    html = msg.content[0].text.strip()  # type: ignore[union-attr]  # replaced by llm.py in M2
     if html.startswith("```html"):
         html = html[7:]
     if html.endswith("```"):
@@ -383,6 +383,7 @@ async def generate_graph_deck(
 ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
     """Create a PowerPoint in OneDrive via Microsoft Graph. Requires OAuth2 token."""
     import httpx
+
     GRAPH_BASE = "https://graph.microsoft.com/v1.0"
 
     if not access_token:

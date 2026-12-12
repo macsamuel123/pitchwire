@@ -31,7 +31,10 @@ async def enrich_contact(lead_id: int, db: Session = Depends(get_db)):
 
     data = await contact_finder.enrich(lead.company_domain or "", lead.company_name or "")
     if not data:
-        raise HTTPException(status_code=502, detail="No contact found via Apollo, Hunter, or LinkedIn search. Check API keys.")
+        raise HTTPException(
+            status_code=502,
+            detail="No contact found via Apollo, Hunter, or LinkedIn search. Check API keys.",
+        )
 
     # Upsert contact_intel row
     existing = db.query(models.ContactIntel).filter(models.ContactIntel.lead_id == lead_id).first()

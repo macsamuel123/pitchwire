@@ -1,5 +1,6 @@
 import os
 from typing import List, Optional
+
 import anthropic
 
 _client: Optional[anthropic.Anthropic] = None
@@ -26,7 +27,11 @@ def generate_pitch(
     contact_name: Optional[str] = None,
 ) -> str:
     """Generate a personalised cold email pitch using Claude."""
-    caps_text = "\n".join(f"- {c}" for c in matched_capabilities) if matched_capabilities else "- No specific assets identified yet"
+    caps_text = (
+        "\n".join(f"- {c}" for c in matched_capabilities)
+        if matched_capabilities
+        else "- No specific assets identified yet"
+    )
     cta = (
         "offer a live demo of a relevant dashboard we built for a similar situation"
         if cta_type == "dashboard_demo"
@@ -52,4 +57,4 @@ Output ONLY the email body. No subject line. No metadata."""
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": user_prompt}],
     )
-    return message.content[0].text.strip()
+    return message.content[0].text.strip()  # type: ignore[union-attr]  # replaced by llm.py in M2
