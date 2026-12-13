@@ -218,3 +218,13 @@ export interface LeadActionResponse {
   status: LeadStatus;
   message: string;
 }
+
+/** GET /spend. Every amount is integer micro-dollars; format with formatMicros for display. */
+export interface SpendSummary {
+  today_micros: number;
+  week_micros: number;
+  by_feature: Array<{ feature: string; micros: number }>;
+  caps: { per_run_micros: number; per_day_micros: number };
+  remaining_today_micros: number;
+  paid_api_calls_today: Array<{ provider: string; count: number }>;
+}

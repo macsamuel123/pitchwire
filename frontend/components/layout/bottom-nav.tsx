@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ListFilter, Send, BookOpen, Settings } from "lucide-react";
+import { LayoutDashboard, ListFilter, Send, BookOpen, Settings, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: "/leads",        label: "Pipeline",  icon: ListFilter,     badge: 3 },
   { href: "/outreach",     label: "Outreach",  icon: Send },
   { href: "/capabilities", label: "Library",   icon: BookOpen },
+  { href: "/spend",        label: "Spend",     icon: Wallet },
   { href: "/settings",     label: "Settings",  icon: Settings },
 ];
 

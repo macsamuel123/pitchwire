@@ -24,6 +24,7 @@ from routers import (
     noise_gate,
     outreach,
     scraper,
+    spend,
     static_files,
 )
 from services import budget, job_searcher, llm
@@ -129,6 +130,7 @@ app.include_router(contacts.router)
 app.include_router(media.router)
 app.include_router(scraper.router)
 app.include_router(noise_gate.router)
+app.include_router(spend.router)
 app.include_router(static_files.router)
 
 

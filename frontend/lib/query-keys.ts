@@ -31,6 +31,7 @@ export const queryKeys = {
       byLead: (leadId: number) => ["assessments", "ai-readiness", leadId] as const,
     },
   },
+  spend: ["spend"] as const,
   media: {
     videos: (leadId: number) => ["media", "videos", leadId] as const,
     decks: (leadId: number) => ["media", "decks", leadId] as const,
