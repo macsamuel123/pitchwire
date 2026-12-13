@@ -1,0 +1,53 @@
+# Compliance rules. The sender's region and the recipient's region both apply; an unknown
+# recipient country means every region's rules apply. Rules are {id, type, params}.
+regions:
+  CA:
+    law: CASL
+    rules:
+      - {id: ca-sender-identity, type: require_sender_identity}
+      - {id: ca-unsubscribe, type: require_unsubscribe_link}
+      - id: ca-footer-address
+        type: require_footer_text
+        params: {text: "Vancouver, BC"}
+      - {id: ca-suppression, type: suppression}
+  US:
+    law: CAN-SPAM
+    rules:
+      - {id: us-sender-identity, type: require_sender_identity}
+      - {id: us-unsubscribe, type: require_unsubscribe_link}
+      - {id: us-suppression, type: suppression}
+      - id: us-no-deceptive-subjects
+        type: forbidden_phrases
+        params: {phrases: ["RE:", "FWD:", "Final notice"]}
+  EU:
+    law: GDPR
+    rules:
+      - {id: eu-sender-identity, type: require_sender_identity}
+      - {id: eu-unsubscribe, type: require_unsubscribe_link}
+      - {id: eu-suppression, type: suppression}
+      - id: eu-daily-cap
+        type: daily_send_cap
+        params: {max_per_day: 25}
+
+region_membership:
+  DE: EU
+  FR: EU
+  IE: EU
+  NL: EU
+  ES: EU
+  IT: EU
+  BE: EU
+  SE: EU
+
+# Jinja2. May use: company, unsubscribe_url, recipient.
+footer_template: >-
+  {{ company.name }} · {{ company.sender.postal_address }}.
+  You received this because your company posted a role related to our work.
+  Unsubscribe: {{ unsubscribe_url }}
+
+allowed_providers:
+  llm: [anthropic, openai]
+  enrichment: [apollo, hunter]
+  observability: [langfuse]
+
+unknown_region_policy: all_regions

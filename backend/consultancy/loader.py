@@ -1,0 +1,253 @@
+"""Load, validate and cache the consultancy config (M6).
+
+``get_config()`` is the only way the app reads config. The folder comes from
+``CONSULTANCY_CONFIG``: an absolute path is used as is, and a relative path resolves against
+the repo root (the parent of ``backend/``), never against the working directory. There is no
+fallback: an unset variable, a missing file or an invalid value raises ``ConfigError`` naming
+the file and the field.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, TypeVar
+
+import yaml
+from jinja2 import Environment, TemplateSyntaxError, meta
+from pydantic import BaseModel, ValidationError
+
+from consultancy.schema import CaseStudies, CaseStudy, Company, Compliance, Pack, Scoring, Signals
+
+logger = logging.getLogger(__name__)
+
+ENV_VAR = "CONSULTANCY_CONFIG"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+COLOR_TOKENS_FILE = REPO_ROOT / "shared" / "color-tokens.json"
+
+COMPANY_FILE = "company.yaml"
+CASE_STUDIES_FILE = "case_studies.json"
+SIGNALS_FILE = "signals.yaml"
+SCORING_FILE = "scoring.yaml"
+COMPLIANCE_FILE = "compliance.yaml"
+FILES = (COMPANY_FILE, CASE_STUDIES_FILE, SIGNALS_FILE, SCORING_FILE, COMPLIANCE_FILE)
+
+RUBRIC_VARIABLES = frozenset({"lead", "job", "company", "dimension"})
+FOOTER_VARIABLES = frozenset({"company", "unsubscribe_url", "recipient"})
+WEIGHT_TOLERANCE = 0.001
+
+
+class ConfigError(Exception):
+    """The consultancy config is missing or invalid. The message names the file and field."""
+
+
+@dataclass(frozen=True)
+class ConsultancyConfig:
+    path: Path
+    company: Company
+    case_studies: list[CaseStudy]
+    signals: Signals
+    scoring: Scoring
+    compliance: Compliance
+
+
+M = TypeVar("M", bound=BaseModel)
+
+_cached: ConsultancyConfig | None = None
+
+
+# ── public API ────────────────────────────────────────────────────────────────
+
+
+def get_config() -> ConsultancyConfig:
+    """The loaded config, read from CONSULTANCY_CONFIG on first use and cached."""
+    global _cached
+    if _cached is None:
+        _cached = load_config(config_path())
+    return _cached
+
+
+def reset_cache() -> None:
+    global _cached
+    _cached = None
+
+
+def config_path() -> Path:
+    raw = os.environ.get(ENV_VAR, "").strip()
+    if not raw:
+        raise ConfigError(
+            f"{ENV_VAR} is not set: point it at a consultancy config folder "
+            "(for example config.demo)"
+        )
+    return resolve(raw)
+
+
+def resolve(raw: str | Path) -> Path:
+    path = Path(raw).expanduser()
+    return path if path.is_absolute() else (REPO_ROOT / path)
+
+
+def load_config(folder: Path) -> ConsultancyConfig:
+    """Read and validate all five files in ``folder``. Raises ConfigError."""
+    if not folder.is_dir():
+        raise ConfigError(f"{ENV_VAR}: {folder} is not a folder")
+
+    company = _parse(folder, COMPANY_FILE, Company)
+    case_studies = _parse(folder, CASE_STUDIES_FILE, CaseStudies).items
+    signals = _parse(folder, SIGNALS_FILE, Signals)
+    scoring = _normalise_weights(_parse(folder, SCORING_FILE, Scoring))
+    compliance = _parse(folder, COMPLIANCE_FILE, Compliance)
+
+    _check_colors(signals)
+    _check_signal_matches(case_studies, signals)
+    _check_templates(scoring, compliance)
+    _check_company_region(company, compliance)
+
+    return ConsultancyConfig(
+        path=folder.resolve(),
+        company=company,
+        case_studies=case_studies,
+        signals=signals,
+        scoring=scoring,
+        compliance=compliance,
+    )
+
+
+# ── reading ───────────────────────────────────────────────────────────────────
+
+
+def _read(folder: Path, name: str) -> Any:
+    file = folder / name
+    if not file.is_file():
+        raise ConfigError(f"{name}: file is missing from {folder}")
+    try:
+        text = file.read_text(encoding="utf-8")
+        data = json.loads(text) if name.endswith(".json") else yaml.safe_load(text)
+    except (yaml.YAMLError, json.JSONDecodeError) as exc:
+        raise ConfigError(f"{name}: could not be parsed: {exc}") from exc
+    if data is None:
+        raise ConfigError(f"{name}: file is empty")
+    return data
+
+
+def _parse(folder: Path, name: str, model: type[M]) -> M:
+    data = _read(folder, name)
+    if model is CaseStudies:
+        if not isinstance(data, list):
+            raise ConfigError(f"{name}: (root): must be a list of case studies")
+        data = {"items": data}
+    try:
+        return model.model_validate(data)
+    except ValidationError as exc:
+        raise ConfigError(_format(name, exc)) from None
+
+
+def _format(name: str, exc: ValidationError) -> str:
+    lines = []
+    for error in exc.errors():
+        loc = [str(part) for part in error["loc"] if part != "items"]
+        # Tagged-union errors include the rule type in the path; drop it for readability.
+        loc = [part for part in loc if part not in _RULE_TAGS]
+        message = str(error["msg"]).removeprefix("Value error, ")
+        where = _join(loc)
+        lines.append(f"{name}: {where}: {message}" if where else f"{name}: {message}")
+    return "\n".join(lines)
+
+
+_RULE_TAGS = {
+    "require_sender_identity",
+    "require_unsubscribe_link",
+    "require_footer_text",
+    "suppression",
+    "daily_send_cap",
+    "forbidden_phrases",
+}
+
+
+def _join(loc: list[str]) -> str:
+    out = ""
+    for part in loc:
+        out += f"[{part}]" if part.isdigit() else (f".{part}" if out else part)
+    return out
+
+
+# ── cross-file checks ─────────────────────────────────────────────────────────
+
+
+def _normalise_weights(scoring: Scoring) -> Scoring:
+    packs: list[Pack] = []
+    for pack in scoring.packs:
+        total = sum(d.weight for d in pack.dimensions)
+        if abs(total - 1.0) > WEIGHT_TOLERANCE:
+            logger.warning(
+                "scoring.yaml: pack %r weights sum to %s, not 1.0; normalising them", pack.id, total
+            )
+            dims = [d.model_copy(update={"weight": d.weight / total}) for d in pack.dimensions]
+            pack = pack.model_copy(update={"dimensions": dims})
+        packs.append(pack)
+    return scoring.model_copy(update={"packs": packs})
+
+
+def color_tokens() -> set[str]:
+    try:
+        return set(json.loads(COLOR_TOKENS_FILE.read_text(encoding="utf-8"))["tokens"])
+    except (OSError, KeyError, json.JSONDecodeError) as exc:
+        raise ConfigError(f"{COLOR_TOKENS_FILE}: could not read colour tokens: {exc}") from exc
+
+
+def _check_colors(signals: Signals) -> None:
+    allowed = color_tokens()
+    for i, category in enumerate(signals.categories):
+        if category.color not in allowed:
+            raise ConfigError(
+                f"{SIGNALS_FILE}: categories[{i}].color: {category.color!r} is not a colour token "
+                f"(allowed: {', '.join(sorted(allowed))})"
+            )
+
+
+def _check_signal_matches(case_studies: list[CaseStudy], signals: Signals) -> None:
+    keys = signals.category_keys()
+    for i, study in enumerate(case_studies):
+        for key in study.signal_match:
+            if key not in keys:
+                raise ConfigError(
+                    f"{CASE_STUDIES_FILE}: [{i}].signal_match: {key!r} is not a signal category "
+                    f"in {SIGNALS_FILE}"
+                )
+
+
+def _template_variables(text: str, where: str) -> set[str]:
+    try:
+        return set(meta.find_undeclared_variables(Environment().parse(text)))
+    except TemplateSyntaxError as exc:
+        raise ConfigError(f"{where}: invalid template: {exc.message}") from exc
+
+
+def _check_templates(scoring: Scoring, compliance: Compliance) -> None:
+    for p, pack in enumerate(scoring.packs):
+        for d, dimension in enumerate(pack.dimensions):
+            where = f"{SCORING_FILE}: packs[{p}].dimensions[{d}].rubric"
+            extra = _template_variables(dimension.rubric, where) - RUBRIC_VARIABLES
+            if extra:
+                raise ConfigError(
+                    f"{where}: uses {', '.join(sorted(extra))}; rubrics may only use "
+                    f"{', '.join(sorted(RUBRIC_VARIABLES))}"
+                )
+    where = f"{COMPLIANCE_FILE}: footer_template"
+    extra = _template_variables(compliance.footer_template, where) - FOOTER_VARIABLES
+    if extra:
+        raise ConfigError(
+            f"{where}: uses {', '.join(sorted(extra))}; the footer may only use "
+            f"{', '.join(sorted(FOOTER_VARIABLES))}"
+        )
+
+
+def _check_company_region(company: Company, compliance: Compliance) -> None:
+    if compliance.region_for(company.region) is None:
+        raise ConfigError(
+            f"{COMPANY_FILE}: region: {company.region!r} resolves to no region in "
+            f"{COMPLIANCE_FILE} (regions: {', '.join(compliance.regions)})"
+        )

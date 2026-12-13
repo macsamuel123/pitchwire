@@ -1,0 +1,11 @@
+# Fictional legal-operations consultancy, used by tests to prove the app is niche-neutral.
+tagline: Contract and matter workflows for in-house legal teams
+website: https://acme-legal.example
+sender:
+  name: Jordan Reyes
+  email: hello@acme-legal.example
+  postal_address: 100 Example Plaza, Suite 5, Austin, TX 78701, USA
+services: [Contract lifecycle workflows, Matter management reporting]
+tone: Precise and calm.
+region: US
+banned_strings: []

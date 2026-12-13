@@ -1,0 +1,98 @@
+# Scoring packs. Each dimension is scored on the pack's scale; the weighted total picks a tier.
+# Rubrics are Jinja2 templates and may use: lead, job, company, dimension.
+active_pack: operations_maturity
+
+packs:
+  - id: operations_maturity
+    name: Operations analytics maturity
+    label: Ops maturity
+    scale: {min: 1, max: 5}
+    dimensions:
+      - key: data_integration
+        label: Data integration
+        weight: 0.25
+        rubric: >-
+          How well does {{ company.name }} appear to connect its warehouse, transport and ERP
+          data, judging from the {{ job.title }} posting? 1 = separate spreadsheets per system,
+          5 = one integrated, trusted model.
+      - key: reporting_automation
+        label: Reporting automation
+        weight: 0.2
+        rubric: >-
+          Score {{ dimension.label }}: 1 = reports rebuilt by hand, 5 = scheduled, governed
+          dashboards with alerts.
+      - key: forecasting_capability
+        label: Forecasting capability
+        weight: 0.2
+        rubric: >-
+          Score {{ dimension.label }}: 1 = last year's sales copied forward, 5 = statistical
+          forecasts reviewed by planners.
+      - key: inventory_control
+        label: Inventory control
+        weight: 0.2
+        rubric: >-
+          Score {{ dimension.label }}: 1 = blanket stock rules, 5 = per-SKU policies from demand
+          and lead-time data.
+      - key: analytics_team
+        label: Analytics team
+        weight: 0.15
+        rubric: >-
+          Score {{ dimension.label }}: 1 = no dedicated analysts, 5 = an established team with
+          clear ownership of operations data.
+    tiers:
+      - {min_total: 0, label: Early}
+      - {min_total: 40, label: Developing}
+      - {min_total: 70, label: Established}
+    gap_threshold: 2
+    gap_recommendations:
+      data_integration: Start with one integrated model of warehouse and order data.
+      reporting_automation: Replace the most-used manual reports with a scheduled dashboard.
+      forecasting_capability: Pilot a weekly SKU-level forecast for the top sellers.
+      inventory_control: Set safety stock per SKU for the critical items first.
+      analytics_team: Name an owner for operations data before adding tools.
+
+  # Example pack for consultancies that specialise in one vendor's platform. Not active.
+  - id: vendor_data_platform
+    name: Vendor data-platform maturity (example)
+    label: Platform maturity
+    scale: {min: 1, max: 5}
+    dimensions:
+      - key: ingestion
+        label: Data ingestion
+        weight: 0.2
+        rubric: >-
+          Score {{ dimension.label }} for {{ company.name }}: 1 = manual file drops, 5 = managed
+          pipelines (for example Data Factory) with monitoring.
+      - key: storage
+        label: Lakehouse and storage
+        weight: 0.2
+        rubric: >-
+          Score {{ dimension.label }}: 1 = data spread across file shares, 5 = one governed
+          lakehouse (for example on OneLake or Azure Data Lake).
+      - key: semantic_layer
+        label: Semantic models and BI
+        weight: 0.25
+        rubric: >-
+          Score {{ dimension.label }}: 1 = each report has its own logic, 5 = shared semantic
+          models behind Power BI reports.
+      - key: governance
+        label: Governance
+        weight: 0.2
+        rubric: >-
+          Score {{ dimension.label }}: 1 = no catalogue or lineage, 5 = cataloguing, lineage and
+          access policies in place (for example with Purview).
+      - key: automation
+        label: Workflow automation
+        weight: 0.15
+        rubric: >-
+          Score {{ dimension.label }}: 1 = manual hand-offs, 5 = alert-driven workflows (for
+          example Power Automate) on top of the data.
+    tiers:
+      - {min_total: 0, label: Starting}
+      - {min_total: 45, label: Building}
+      - {min_total: 75, label: Mature}
+    gap_threshold: 2
+    gap_recommendations:
+      ingestion: Move the highest-volume file drops onto managed pipelines.
+      semantic_layer: Consolidate report logic into one shared semantic model.
+      governance: Catalogue the top data sources and record their owners.

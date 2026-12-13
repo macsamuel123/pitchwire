@@ -1,0 +1,23 @@
+# Harborline Analytics: a fictional consultancy that ships with Pitchwire as its demo.
+# Every name, address and domain here is made up. Copy this folder to start your own config.
+name: Harborline Analytics
+tagline: Operations and supply-chain analytics for distributors and 3PLs
+website: https://harborline.example
+sender:
+  name: Maya Okafor
+  email: outreach@harborline.example
+  postal_address: 400-1 Harbour Lane, Vancouver, BC V6C 0A1, Canada
+services:
+  - Warehouse and fulfilment analytics
+  - Demand forecasting and inventory optimisation
+  - Transport and carrier performance reporting
+  - Operations data platforms and dashboards
+tone: Plain, specific and practical. Lead with the operational problem, not the technology.
+region: CA
+# Terms that must never appear in tracked files (checked from M13). Keep real terms out of the
+# repo: use the BANNED_STRINGS env var or a gitignored .banned-strings file for those.
+banned_strings:
+  - Example Old Firm Ltd
+  - old-firm.example
+matching:
+  top_n: 3

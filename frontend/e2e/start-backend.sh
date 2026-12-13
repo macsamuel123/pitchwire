@@ -11,7 +11,7 @@ cd "$HERE/../../backend"
 export DATABASE_URL="sqlite:///$TMP/live.db"
 export FAKE_PROVIDERS=true
 export ENVIRONMENT=dev
-export CONSULTANCY_CONFIG=../config.demo
+export CONSULTANCY_CONFIG=config.demo  # relative paths resolve against the repo root
 export SCHEDULER_ENABLED=false
 export SEARCH_ON_STARTUP=false
 # API_TOKEN comes from playwright.config.ts; the browser never talks to this server directly.

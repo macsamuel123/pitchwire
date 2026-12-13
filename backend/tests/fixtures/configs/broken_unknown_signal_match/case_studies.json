@@ -1,0 +1,14 @@
+[
+  {
+    "id": "acme-1",
+    "title": "Halving contract turnaround for an in-house team",
+    "client": "Example Manufacturing Co (fictional)",
+    "industry": "Manufacturing",
+    "challenge": "Contracts waited in email for weeks.",
+    "solution": "Introduced intake forms and an approval workflow.",
+    "outcome": "Median turnaround fell from 21 to 10 days.",
+    "tags": ["contracts", "workflow"],
+    "signal_match": ["MISSING_SIGNAL"],
+    "url": "https://acme-legal.example/work/contract-turnaround"
+  }
+]

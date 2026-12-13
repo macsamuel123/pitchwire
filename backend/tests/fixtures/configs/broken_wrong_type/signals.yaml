@@ -1,0 +1,10 @@
+categories:
+  - {key: CONTRACT_BACKLOG, label: Contract backlog, color: indigo, keywords: [contract management, CLM]}
+  - {key: LEGAL_OPS_GENERAL, label: Legal operations, color: slate, keywords: [legal operations]}
+fallback_category: LEGAL_OPS_GENERAL
+job_titles: [Legal Operations Manager, Contracts Manager]
+relevance:
+  min_description_matches: lots
+search:
+  regions:
+    - {country: US, location: Austin}
