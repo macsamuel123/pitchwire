@@ -1,0 +1,35 @@
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [".venv", "static"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+# load_dotenv() must run before the app modules that read the environment are imported.
+"main.py" = ["E402"]
+"alembic/env.py" = ["E402"]
+"seed_capabilities.py" = ["E402", "E501"]
+# Legacy long prompt and HTML strings. They move to backend/prompts/*.j2 in M9 (and the seed
+# data to config in M10); drop these entries then.
+"services/deck_generator.py" = ["E501"]
+"services/contact_finder.py" = ["E501"]
+"services/job_searcher.py" = ["E402", "E501"]
+"services/maturity_assessor.py" = ["E501"]
+"routers/scraper.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_configs = true
+exclude = ["^\\.venv/", "^static/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--disable-socket --allow-unix-socket"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "postgres: needs a PostgreSQL+pgvector database at TEST_DATABASE_URL (localhost only)",
+]

@@ -1,8 +1,8 @@
 import re
+from typing import Optional
+
 import httpx
 from bs4 import BeautifulSoup
-from typing import Optional
-from urllib.parse import urlparse
 
 HEADERS = {
     "User-Agent": (
@@ -52,10 +52,9 @@ async def scrape_linkedin_job(url: str) -> dict:
     )
 
     # Job description body
-    jd_div = (
-        soup.find("div", {"class": re.compile(r"description__text|show-more-less-html", re.I)})
-        or soup.find("div", {"id": re.compile(r"job-details", re.I)})
-    )
+    jd_div = soup.find(
+        "div", {"class": re.compile(r"description__text|show-more-less-html", re.I)}
+    ) or soup.find("div", {"id": re.compile(r"job-details", re.I)})
     raw_jd = jd_div.get_text(separator="\n", strip=True) if jd_div else ""
 
     # Tech stack tags
@@ -76,9 +75,20 @@ async def scrape_linkedin_job(url: str) -> dict:
 
 
 TECH_KEYWORDS = [
-    "Microsoft Fabric", "Power BI", "Synapse", "Azure Data Factory",
-    "OneLake", "Delta Lake", "PySpark", "Databricks", "Purview",
-    "IoT", "Azure IoT", "Data Governance", "medallion", "dbt",
+    "Microsoft Fabric",
+    "Power BI",
+    "Synapse",
+    "Azure Data Factory",
+    "OneLake",
+    "Delta Lake",
+    "PySpark",
+    "Databricks",
+    "Purview",
+    "IoT",
+    "Azure IoT",
+    "Data Governance",
+    "medallion",
+    "dbt",
 ]
 
 

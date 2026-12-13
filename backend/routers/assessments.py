@@ -7,16 +7,21 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from db import get_db
-from services import maturity_assessor, ai_readiness_scorer
+from services import ai_readiness_scorer, maturity_assessor
 
 router = APIRouter(prefix="/assessments", tags=["assessments"])
 
 
 # ── Maturity Assessments ──────────────────────────────────────────────────────
 
+
 @router.get("/maturity", response_model=List[schemas.MaturityAssessmentRead])
 def list_maturity(db: Session = Depends(get_db)):
-    return db.query(models.MaturityAssessment).order_by(models.MaturityAssessment.assessed_at.desc()).all()
+    return (
+        db.query(models.MaturityAssessment)
+        .order_by(models.MaturityAssessment.assessed_at.desc())
+        .all()
+    )
 
 
 @router.get("/maturity/{lead_id}", response_model=schemas.MaturityAssessmentRead)
@@ -78,12 +83,17 @@ def maturity_gaps(lead_id: int, db: Session = Depends(get_db)):
 
 # ── AI Readiness Scores ───────────────────────────────────────────────────────
 
+
 @router.get("/ai-readiness", response_model=List[schemas.AIReadinessScoreRead])
 def list_ai_readiness(db: Session = Depends(get_db)):
-    return db.query(models.AIReadinessScore).order_by(models.AIReadinessScore.scored_at.desc()).all()
+    return (
+        db.query(models.AIReadinessScore).order_by(models.AIReadinessScore.scored_at.desc()).all()
+    )
 
 
-@router.post("/ai-readiness/{lead_id}", response_model=schemas.AIReadinessScoreRead, status_code=201)
+@router.post(
+    "/ai-readiness/{lead_id}", response_model=schemas.AIReadinessScoreRead, status_code=201
+)
 def score_ai_readiness(lead_id: int, db: Session = Depends(get_db)):
     """Auto-score AI readiness from the lead's raw JD."""
     lead = db.get(models.Lead, lead_id)

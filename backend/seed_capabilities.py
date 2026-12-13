@@ -1,11 +1,14 @@
-import sys, os
+import os
+import sys
+
 sys.path.insert(0, os.path.dirname(__file__))
 
 from dotenv import load_dotenv
+
 load_dotenv()
 
-from db import SessionLocal
 import models
+from db import SessionLocal
 from services import embedding_service
 
 CAPABILITIES = [
@@ -63,7 +66,13 @@ CAPABILITIES = [
             "reduced water and fertilizer usage through precision targeting, lower operational costs, enhanced "
             "crop health monitoring."
         ),
-        "tech_tags": ["Azure IoT Hub", "LoRaWAN", "Azure Functions", "Stream Analytics", "Power BI"],
+        "tech_tags": [
+            "Azure IoT Hub",
+            "LoRaWAN",
+            "Azure Functions",
+            "Stream Analytics",
+            "Power BI",
+        ],
         "asset_type": "case_study",
         "url": "https://curateanalytics.com/use-cases",
         "signal_match": ["IOT_EDGE"],
@@ -79,7 +88,15 @@ CAPABILITIES = [
             "and Copilot AI for natural language querying. Results: report latency from 4 days to real-time, "
             "forecast accuracy improved from 60% to 90%."
         ),
-        "tech_tags": ["Microsoft Fabric", "Data Pipelines", "Dataflows Gen2", "Lakehouse", "OneLake", "Power BI", "Copilot AI"],
+        "tech_tags": [
+            "Microsoft Fabric",
+            "Data Pipelines",
+            "Dataflows Gen2",
+            "Lakehouse",
+            "OneLake",
+            "Power BI",
+            "Copilot AI",
+        ],
         "asset_type": "case_study",
         "url": "https://curateanalytics.com/use-cases",
         "signal_match": ["FABRIC_TRANSITION"],

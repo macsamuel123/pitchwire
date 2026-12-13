@@ -76,7 +76,7 @@ export default function CapabilitiesPage() {
           <p className="text-xs font-semibold text-apple-subtext uppercase tracking-widest mb-1">Library</p>
           <h1 className="text-[28px] font-semibold text-apple-ink tracking-tight">Capabilities</h1>
           <p className="mt-1 text-sm text-apple-subtext">
-            Your firm's arsenal — case studies, dashboards, and whitepapers matched to leads.
+            Your firm&apos;s arsenal — case studies, dashboards, and whitepapers matched to leads.
           </p>
         </div>
         <AppleButton

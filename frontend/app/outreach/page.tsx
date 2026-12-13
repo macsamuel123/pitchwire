@@ -90,7 +90,7 @@ export default function OutreachPage() {
                       )}
 
                       <p className="text-xs text-apple-subtext/80 leading-relaxed line-clamp-2 italic border-l-2 border-apple-divider pl-3">
-                        "{item.draft_text}"
+                        &ldquo;{item.draft_text}&rdquo;
                       </p>
 
                       {matchedCaps.length > 0 && (

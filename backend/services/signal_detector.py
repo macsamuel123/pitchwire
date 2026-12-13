@@ -7,27 +7,52 @@ Categories:
   GOVERNANCE_GAP     — Power BI Admin, Tenant Management, DAX Optimization
   GENERAL_MSFT       — fallback for general Microsoft Data stack
 """
+
 from models import SignalCategory
 
 FABRIC_SIGNALS = [
-    "onelake", "direct lake", "synapse migration", "microsoft fabric",
-    "fabric migration", "medallion", "lakehouse", "delta lake",
+    "onelake",
+    "direct lake",
+    "synapse migration",
+    "microsoft fabric",
+    "fabric migration",
+    "medallion",
+    "lakehouse",
+    "delta lake",
 ]
 
 IOT_SIGNALS = [
-    "iot hub", "azure iot", "stream analytics", "edge computing",
-    "iot edge", "real-time streaming", "event hub", "telemetry",
+    "iot hub",
+    "azure iot",
+    "stream analytics",
+    "edge computing",
+    "iot edge",
+    "real-time streaming",
+    "event hub",
+    "telemetry",
 ]
 
 GOVERNANCE_SIGNALS = [
-    "power bi admin", "tenant management", "dax optimization",
-    "row-level security", "rls", "certified dataset", "workspace governance",
-    "purview", "data catalog", "sensitivity label",
+    "power bi admin",
+    "tenant management",
+    "dax optimization",
+    "row-level security",
+    "rls",
+    "certified dataset",
+    "workspace governance",
+    "purview",
+    "data catalog",
+    "sensitivity label",
 ]
 
 GENERAL_MSFT_SIGNALS = [
-    "power bi", "azure synapse", "azure data factory", "adf",
-    "microsoft stack", "azure sql", "analysis services",
+    "power bi",
+    "azure synapse",
+    "azure data factory",
+    "adf",
+    "microsoft stack",
+    "azure sql",
+    "analysis services",
 ]
 
 

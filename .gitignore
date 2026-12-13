@@ -26,3 +26,11 @@ signalhunter_dev.db
 # OS
 .DS_Store
 Thumbs.db
+
+# Build output
+frontend/tsconfig.tsbuildinfo
+
+# Never commit the previous firm's terms or the briefs that name it
+.banned-strings
+docs/BUILD_BRIEF.md
+docs/*-BRD.md

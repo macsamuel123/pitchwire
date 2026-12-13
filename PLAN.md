@@ -68,26 +68,26 @@ This milestone adds verification tooling to the existing repo:
 - **CI:** a workflow with a Postgres+pgvector service.
 
 The backend becomes importable and testable with no network access, and secret values are removed. Product behaviour does not change. Out of scope: mock mode and Playwright (M3), and removing old content (M8–M13).
-- [ ] M1-C1: A root `Makefile` provides `install`, `lint`, `typecheck`, `test`, `build`, `migrate` and `dev`. On a clean checkout, `make install lint typecheck test build` exits 0.
-- [ ] M1-C2: `backend/requirements-dev.txt` pins pytest, pytest-asyncio, pytest-socket, respx, ruff and mypy. `backend/pyproject.toml` configures ruff, mypy and pytest. The pytest config passes `--disable-socket` and registers a `postgres` marker.
-- [ ] M1-C3: `backend/tests/conftest.py` provides three shared fixtures:
+- [x] M1-C1: A root `Makefile` provides `install`, `lint`, `typecheck`, `test`, `build`, `migrate` and `dev`. On a clean checkout, `make install lint typecheck test build` exits 0.
+- [x] M1-C2: `backend/requirements-dev.txt` pins pytest, pytest-asyncio, pytest-socket, respx, ruff and mypy. `backend/pyproject.toml` configures ruff, mypy and pytest. The pytest config passes `--disable-socket` and registers a `postgres` marker.
+- [x] M1-C3: `backend/tests/conftest.py` provides three shared fixtures:
   - `db`: a fresh SQLite database migrated with `alembic upgrade head`, one per test.
   - `client`: a FastAPI `TestClient` bound to `db`.
   - `postgres`: tests marked `@pytest.mark.postgres` re-enable sockets for `127.0.0.1`/`localhost` only (`socket_allow_hosts`) and connect to `TEST_DATABASE_URL`. If that variable is unset, they are skipped. If `REQUIRE_POSTGRES_TESTS=1`, a skip becomes a failure.
 
   A test shows that an unmarked test opening a socket to `127.0.0.1` raises `SocketBlockedError`.
-- [ ] M1-C4: A pytest test calls `GET /health` through the `client` fixture. The response is 200 with JSON `status == "ok"`. Pytest needs no env vars beyond those set by `conftest.py`.
-- [ ] M1-C5: Under test, importing or starting the app schedules no job and makes no outbound call. The APScheduler starts only when `SCHEDULER_ENABLED=true` (default `false`). The run-on-startup search runs only when `SEARCH_ON_STARTUP=true` (default `false`). Two tests use a fake search function:
+- [x] M1-C4: A pytest test calls `GET /health` through the `client` fixture. The response is 200 with JSON `status == "ok"`. Pytest needs no env vars beyond those set by `conftest.py`.
+- [x] M1-C5: Under test, importing or starting the app schedules no job and makes no outbound call. The APScheduler starts only when `SCHEDULER_ENABLED=true` (default `false`). The run-on-startup search runs only when `SEARCH_ON_STARTUP=true` (default `false`). Two tests use a fake search function:
   - With both flags unset, zero jobs are registered.
   - With only `SCHEDULER_ENABLED=true`, the periodic job is registered and the fake's call count is 0.
-- [ ] M1-C6: `backend/db_types.py` defines a portable `Embedding` column type: pgvector on PostgreSQL, JSON elsewhere. Alembic `env.py` uses `render_as_batch=True` on SQLite. Two tests run `alembic upgrade head` and insert a lead with an embedding: one on SQLite, and one marked `postgres`.
-- [ ] M1-C7: App code never creates tables. An AST test finds no call to `create_all` (or `metadata.create_all`) anywhere in `backend/` outside `backend/tests/`. A second test starts the app against an empty SQLite file and asserts that the file still has no tables afterwards.
-- [ ] M1-C8: The frontend has `npm test` (vitest + Testing Library) with at least one passing component test: `StatCard` renders its label and value. It also has `npm run typecheck` (`tsc --noEmit`). Both exit 0.
-- [ ] M1-C9: Exactly one `.env.example` exists, at the repo root, and `backend/.env.example` is deleted. The root file lists every env var from CLAUDE.md "Required keys", each with an empty value. A pytest test fails in either of two cases:
+- [x] M1-C6: `backend/db_types.py` defines a portable `Embedding` column type: pgvector on PostgreSQL, JSON elsewhere. Alembic `env.py` uses `render_as_batch=True` on SQLite. Two tests run `alembic upgrade head` and insert a lead with an embedding: one on SQLite, and one marked `postgres`.
+- [x] M1-C7: App code never creates tables. An AST test finds no call to `create_all` (or `metadata.create_all`) anywhere in `backend/` outside `backend/tests/`. A second test starts the app against an empty SQLite file and asserts that the file still has no tables afterwards.
+- [x] M1-C8: The frontend has `npm test` (vitest + Testing Library) with at least one passing component test: `StatCard` renders its label and value. It also has `npm run typecheck` (`tsc --noEmit`). Both exit 0.
+- [x] M1-C9: Exactly one `.env.example` exists, at the repo root, and `backend/.env.example` is deleted. The root file lists every env var from CLAUDE.md "Required keys", each with an empty value. A pytest test fails in either of two cases:
   - Any line matches `sk-`, `sk-ant-`, `sk-proj-`, `SG\.` or `apollo_`.
   - Any `*_KEY`, `*_SECRET`, `*_PASSWORD` or `*_TOKEN` variable has a non-empty value.
-- [ ] M1-C10: `.gitignore` lists `frontend/tsconfig.tsbuildinfo`, `.banned-strings`, `docs/BUILD_BRIEF.md` and `docs/*-BRD.md`, and `frontend/tsconfig.tsbuildinfo` is untracked. A test reads `.gitignore` and asserts each entry.
-- [ ] M1-C11: `.github/workflows/ci.yml` runs on push and pull request. It starts a `pgvector/pgvector:pg16` service and sets `TEST_DATABASE_URL`, `REQUIRE_POSTGRES_TESTS=1` and `BANNED_STRINGS` (from the repo secret). It then runs `make install lint typecheck test build`. A test parses the YAML and asserts the service image, the three env vars and the make targets.
+- [x] M1-C10: `.gitignore` lists `frontend/tsconfig.tsbuildinfo`, `.banned-strings`, `docs/BUILD_BRIEF.md` and `docs/*-BRD.md`, and `frontend/tsconfig.tsbuildinfo` is untracked. A test reads `.gitignore` and asserts each entry.
+- [x] M1-C11: `.github/workflows/ci.yml` runs on push and pull request. It starts a `pgvector/pgvector:pg16` service and sets `TEST_DATABASE_URL`, `REQUIRE_POSTGRES_TESTS=1` and `BANNED_STRINGS` (from the repo secret). It then runs `make install lint typecheck test build`. A test parses the YAML and asserts the service image, the three env vars and the make targets.
 
 ## M2: Observability: LLM wrapper, Langfuse, budget guard, paid-API guard, cost command
 ui: false
