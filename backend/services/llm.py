@@ -1,0 +1,299 @@
+"""The only gateway to LLMs and embeddings.
+
+This is the only module that imports ``anthropic`` or ``openai`` and the only one that builds a
+Langfuse client. Every call:
+
+1. must run inside ``budget.run_scope`` (a user action or scheduled job);
+2. is checked against the spend caps using its worst-case cost
+   (``ceil(prompt_chars / 4)`` input tokens plus ``max_tokens`` output tokens);
+3. is recorded as an ``llm_usage`` row with its real token counts and integer micro-dollar cost;
+4. is traced to Langfuse with ``project``, ``feature`` and ``environment`` tags and the run's
+   ``session_id``. Emails and phone numbers are masked and long strings truncated first.
+   Tracing never raises; without keys it is a silent no-op.
+
+With FAKE_PROVIDERS=true, calls go to ``backend/fakes/llm.py`` and nothing leaves the process.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+from collections.abc import Callable
+from typing import Any, Literal
+
+import runtime
+from fakes.llm import fake_embeddings, fake_llm
+from services import budget, pricing
+from services.errors import ProviderError
+
+logger = logging.getLogger(__name__)
+
+ModelTier = Literal["default", "fast"]
+
+EMBEDDING_DIMS = 1536
+MAX_TRACE_CHARS = 4000
+TRUNCATION_MARK = "…[truncated]"
+
+_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# Seven or more digits with optional separators, optionally prefixed with +.
+_PHONE = re.compile(r"(?<![\w])\+?\d[\d\s().-]{5,}\d(?![\w])")
+
+
+# ── masking ───────────────────────────────────────────────────────────────────
+
+
+def mask_text(text: str) -> str:
+    masked = _PHONE.sub("[phone]", _EMAIL.sub("[email]", text))
+    if len(masked) > MAX_TRACE_CHARS:
+        masked = masked[:MAX_TRACE_CHARS] + TRUNCATION_MARK
+    return masked
+
+
+def mask(data: Any) -> Any:
+    """Mask emails and phone numbers and truncate long strings anywhere inside ``data``."""
+    if isinstance(data, str):
+        return mask_text(data)
+    if isinstance(data, dict):
+        return {key: mask(value) for key, value in data.items()}
+    if isinstance(data, (list, tuple)):
+        return [mask(value) for value in data]
+    return data
+
+
+def _langfuse_mask(*, data: Any, **_: Any) -> Any:
+    return mask(data)
+
+
+# ── models ────────────────────────────────────────────────────────────────────
+
+
+def model_for(tier: ModelTier) -> str:
+    if tier == "fast":
+        return os.environ.get("LLM_MODEL_FAST", "").strip() or pricing.FAST_MODEL
+    return os.environ.get("LLM_MODEL_DEFAULT", "").strip() or pricing.DEFAULT_MODEL
+
+
+# ── Langfuse ──────────────────────────────────────────────────────────────────
+
+_UNSET = object()
+_langfuse: Any = _UNSET
+
+
+def set_langfuse_client(client: Any) -> None:
+    """Replace the tracing client (tests pass a fake; ``None`` disables tracing)."""
+    global _langfuse
+    _langfuse = client
+
+
+def reset_langfuse_client() -> None:
+    global _langfuse
+    _langfuse = _UNSET
+
+
+def _get_langfuse() -> Any:
+    global _langfuse
+    if _langfuse is not _UNSET:
+        return _langfuse
+    public_key = os.environ.get("LANGFUSE_PUBLIC_KEY", "").strip()
+    secret_key = os.environ.get("LANGFUSE_SECRET_KEY", "").strip()
+    if not public_key or not secret_key:
+        _langfuse = None
+        return None
+    try:
+        from langfuse import Langfuse
+
+        _langfuse = Langfuse(
+            public_key=public_key,
+            secret_key=secret_key,
+            host=os.environ.get("LANGFUSE_HOST", "").strip() or "https://cloud.langfuse.com",
+            environment=runtime.environment(),
+            mask=_langfuse_mask,
+        )
+    except Exception:
+        logger.warning("Langfuse client could not be created; tracing is off", exc_info=True)
+        _langfuse = None
+    return _langfuse
+
+
+def _safe(action: Callable[[], Any]) -> Any:
+    try:
+        return action()
+    except Exception:
+        logger.warning("Langfuse call failed; continuing without it", exc_info=True)
+        return None
+
+
+def _trace(
+    run: budget.RunState,
+    *,
+    feature: str,
+    model: str,
+    input_data: Any,
+    output: Any,
+    input_tokens: int,
+    output_tokens: int,
+    cost_micros: int,
+) -> None:
+    client = _get_langfuse()
+    if client is None:
+        return
+    generation = _safe(
+        lambda: client.start_generation(
+            name=feature, model=model, input=mask(input_data), metadata={"feature": feature}
+        )
+    )
+    if generation is None:
+        return
+    _safe(
+        lambda: generation.update_trace(
+            name=run.name,
+            session_id=run.session_id,
+            tags=[
+                "project=pitchwire",
+                f"feature={feature}",
+                f"environment={runtime.environment()}",
+            ],
+        )
+    )
+    _safe(
+        lambda: generation.update(
+            output=mask(output),
+            usage_details={"input": input_tokens, "output": output_tokens},
+            cost_details={"total": cost_micros / 1_000_000},
+        )
+    )
+    _safe(generation.end)
+
+
+def flush() -> None:
+    """Send buffered traces. Call at shutdown and at the end of every CLI."""
+    client = _get_langfuse()
+    if client is not None:
+        _safe(client.flush)
+
+
+# ── real providers ────────────────────────────────────────────────────────────
+
+_anthropic_client: Any = None
+_openai_client: Any = None
+
+
+def _anthropic() -> Any:
+    global _anthropic_client
+    if _anthropic_client is None:
+        import anthropic
+
+        _anthropic_client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+    return _anthropic_client
+
+
+def _openai() -> Any:
+    global _openai_client
+    if _openai_client is None:
+        import openai
+
+        _openai_client = openai.OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+    return _openai_client
+
+
+def _anthropic_complete(
+    *, model: str, system: str | None, prompt: str, max_tokens: int
+) -> tuple[str, int, int]:
+    kwargs: dict[str, Any] = {
+        "model": model,
+        "max_tokens": max_tokens,
+        "messages": [{"role": "user", "content": prompt}],
+    }
+    if system:
+        kwargs["system"] = system
+    try:
+        message = _anthropic().messages.create(**kwargs)
+    except Exception as exc:
+        raise ProviderError(f"LLM call failed: {type(exc).__name__}") from exc
+    text = "".join(getattr(block, "text", "") for block in message.content)
+    return text, int(message.usage.input_tokens), int(message.usage.output_tokens)
+
+
+def _openai_embed(*, model: str, texts: list[str]) -> tuple[list[list[float]], int]:
+    try:
+        response = _openai().embeddings.create(input=texts, model=model, dimensions=EMBEDDING_DIMS)
+    except Exception as exc:
+        raise ProviderError(f"Embedding call failed: {type(exc).__name__}") from exc
+    vectors = [list(item.embedding) for item in response.data]
+    return vectors, int(response.usage.prompt_tokens)
+
+
+# ── public API ────────────────────────────────────────────────────────────────
+
+
+def complete(
+    feature: str,
+    prompt: str,
+    *,
+    max_tokens: int,
+    tier: ModelTier = "default",
+    system: str | None = None,
+) -> str:
+    """One capped, recorded and traced completion. Returns the response text."""
+    model = model_for(tier)
+    prompt_chars = len(prompt) + len(system or "")
+    run = budget.check_llm_budget(pricing.estimate_complete_micros(model, prompt_chars, max_tokens))
+    if runtime.fake_providers():
+        text, input_tokens, output_tokens = fake_llm.complete(
+            model=model, system=system, prompt=prompt, max_tokens=max_tokens, feature=feature
+        )
+    else:
+        text, input_tokens, output_tokens = _anthropic_complete(
+            model=model, system=system, prompt=prompt, max_tokens=max_tokens
+        )
+    cost = pricing.actual_cost_micros(model, input_tokens, output_tokens)
+    budget.record_llm_usage(
+        run,
+        feature=feature,
+        model=model,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cost=cost,
+    )
+    _trace(
+        run,
+        feature=feature,
+        model=model,
+        input_data={"system": system, "prompt": prompt},
+        output=text,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cost_micros=cost,
+    )
+    return text.strip()
+
+
+def embed_batch(feature: str, texts: list[str]) -> list[list[float]]:
+    """Embed several texts in one capped, recorded and traced call."""
+    clean = [text.replace("\n", " ").strip() or " " for text in texts]
+    model = pricing.EMBEDDING_MODEL
+    run = budget.check_llm_budget(pricing.estimate_embed_micros(model, sum(map(len, clean))))
+    if runtime.fake_providers():
+        vectors, input_tokens = fake_embeddings.embed(model=model, texts=clean)
+    else:
+        vectors, input_tokens = _openai_embed(model=model, texts=clean)
+    cost = pricing.actual_cost_micros(model, input_tokens, 0)
+    budget.record_llm_usage(
+        run, feature=feature, model=model, input_tokens=input_tokens, output_tokens=0, cost=cost
+    )
+    _trace(
+        run,
+        feature=feature,
+        model=model,
+        input_data=clean,
+        output=f"{len(vectors)} embeddings",
+        input_tokens=input_tokens,
+        output_tokens=0,
+        cost_micros=cost,
+    )
+    return vectors
+
+
+def embed(feature: str, text: str) -> list[float]:
+    return embed_batch(feature, [text])[0]

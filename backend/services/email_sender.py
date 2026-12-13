@@ -9,6 +9,9 @@ from email.mime.text import MIMEText
 from pathlib import Path
 from typing import Optional
 
+import runtime
+from fakes.smtp import fake_smtp
+
 SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.titan.email")
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "465"))
 SMTP_USER = os.environ.get("SMTP_USER", "")
@@ -37,6 +40,10 @@ def _send_sync(
         part.add_header("Content-Disposition", f'attachment; filename="{filename}"')
         msg.attach(part)
 
+    if runtime.fake_providers():
+        fake_smtp.send(sender, [to], msg)
+        return True, None
+
     context = ssl.create_default_context()
     with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=context, timeout=30) as server:
         server.login(SMTP_USER, SMTP_PASSWORD)
@@ -52,9 +59,9 @@ async def send_email(
     from_email: Optional[str] = None,
     attachment_path: Optional[str] = None,
 ) -> tuple[bool, Optional[str]]:
-    sender = from_email or SMTP_USER
+    sender = from_email or SMTP_USER or "sender@pitchwire.example"
 
-    if not SMTP_USER or not SMTP_PASSWORD:
+    if not runtime.fake_providers() and (not SMTP_USER or not SMTP_PASSWORD):
         return False, "SMTP_USER or SMTP_PASSWORD not configured in .env"
 
     try:

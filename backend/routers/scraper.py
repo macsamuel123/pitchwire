@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from db import get_db
-from services import ai_readiness_scorer, embedding_service, job_searcher, signal_detector
+from services import ai_readiness_scorer, budget, embedding_service, job_searcher, signal_detector
 from services.job_scraper import scrape_linkedin_job
 from services.noise_gate import run as noise_gate_run
 
@@ -12,6 +12,7 @@ router = APIRouter(prefix="/scraper", tags=["scraper"])
 
 
 @router.post("/fetch-job")
+@budget.run_scoped("api:scraper_fetch_job")
 async def fetch_job(payload: dict, db: Session = Depends(get_db)):
     """
     Scrape a LinkedIn job URL and create a lead automatically.
@@ -63,7 +64,9 @@ async def fetch_job(payload: dict, db: Session = Depends(get_db)):
 
     if raw_jd:
         try:
-            lead.jd_embedding = embedding_service.embed(raw_jd)
+            lead.jd_embedding = embedding_service.embed(raw_jd, "lead_embedding")
+        except budget.BudgetExceeded:
+            raise
         except Exception:
             pass
 
@@ -73,6 +76,7 @@ async def fetch_job(payload: dict, db: Session = Depends(get_db)):
 
 
 @router.post("/run")
+@budget.run_scoped("api:scraper_run")
 async def run_search(
     location: str = Body("Canada", embed=True),
     country: str = Body("ca", embed=True),

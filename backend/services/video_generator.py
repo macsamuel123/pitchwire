@@ -11,7 +11,7 @@ Set HEYGEN_API_KEY and HEYGEN_AVATAR_ID in .env to activate.
 import os
 from typing import Optional, Tuple
 
-import httpx
+from services import paid_api
 
 HEYGEN_BASE = "https://api.heygen.com"
 POLL_INTERVAL = 30  # seconds
@@ -42,7 +42,7 @@ async def generate_video(
         "dimension": {"width": 1280, "height": 720},
     }
 
-    async with httpx.AsyncClient(timeout=30) as client:
+    async with paid_api.client("heygen", "video", timeout=30) as client:
         resp = await client.post(
             f"{HEYGEN_BASE}/v2/video/generate",
             json=payload,
@@ -67,7 +67,7 @@ async def poll_video_status(
     if not key:
         return "FAILED", None, None
 
-    async with httpx.AsyncClient(timeout=15) as client:
+    async with paid_api.client("heygen", "video", timeout=15) as client:
         resp = await client.get(
             f"{HEYGEN_BASE}/v2/video/{provider_video_id}",
             headers={"X-Api-Key": key},

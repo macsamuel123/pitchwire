@@ -1,8 +1,9 @@
 import re
 from typing import Optional
 
-import httpx
 from bs4 import BeautifulSoup
+
+from services import budget, paid_api
 
 HEADERS = {
     "User-Agent": (
@@ -27,11 +28,15 @@ async def scrape_linkedin_job(url: str) -> dict:
     Returns a dict ready to POST to /leads/.
     Falls back to empty strings if LinkedIn blocks the request.
     """
-    async with httpx.AsyncClient(headers=HEADERS, timeout=20, follow_redirects=True) as client:
+    async with paid_api.client(
+        "web", "job_fetch", headers=HEADERS, timeout=20, follow_redirects=True
+    ) as client:
         try:
             resp = await client.get(url)
             resp.raise_for_status()
             html = resp.text
+        except budget.BudgetExceeded:
+            raise
         except Exception:
             return _empty_result(url)
 

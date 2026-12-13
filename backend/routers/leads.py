@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from db import get_db
-from services import ai_readiness_scorer, embedding_service
+from services import ai_readiness_scorer, budget, embedding_service
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
@@ -47,6 +47,7 @@ def get_lead(lead_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/", response_model=schemas.LeadRead, status_code=201)
+@budget.run_scoped("api:leads_create")
 def create_lead(body: schemas.LeadCreate, db: Session = Depends(get_db)):
     lead = models.Lead(**body.model_dump(exclude={"raw_jd"}), raw_jd=body.raw_jd)
 
@@ -55,13 +56,17 @@ def create_lead(body: schemas.LeadCreate, db: Session = Depends(get_db)):
         try:
             _, overall, tier, signals = ai_readiness_scorer.score_from_jd(body.raw_jd)
             lead.ai_readiness_score = overall
+        except budget.BudgetExceeded:
+            raise
         except Exception:
             pass
 
     # Auto-embed JD if OPENAI_API_KEY is set
     if body.raw_jd:
         try:
-            lead.jd_embedding = embedding_service.embed(body.raw_jd)
+            lead.jd_embedding = embedding_service.embed(body.raw_jd, "lead_embedding")
+        except budget.BudgetExceeded:
+            raise
         except Exception:
             pass
 

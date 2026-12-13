@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from db import get_db
-from services import contact_finder
+from services import budget, contact_finder
 
 router = APIRouter(prefix="/contacts", tags=["contacts"])
 
@@ -21,6 +21,7 @@ def get_contact(lead_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/{lead_id}/enrich", response_model=schemas.ContactIntelRead)
+@budget.run_scoped("api:contacts_enrich")
 async def enrich_contact(lead_id: int, db: Session = Depends(get_db)):
     """Enrich contact details via Apollo.io (Hunter.io fallback)."""
     lead = db.get(models.Lead, lead_id)

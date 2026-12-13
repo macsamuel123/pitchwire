@@ -97,17 +97,17 @@ All paid calls go through one place:
 - The existing job-board and enrichment HTTP calls move onto `backend/services/paid_api.py`, which counts and caps them.
 
 `OBSERVABILITY.md` documents all of this.
-- [ ] M2-C1: `llm.complete(...)` and `llm.embed(...)` each require `feature` and run inside the current run scope. An AST test fails if any module in `backend/` other than `services/llm.py` imports `anthropic` or `openai`.
-- [ ] M2-C2: Every wrapper call creates one Langfuse generation. Its trace carries the tags `project=pitchwire`, `feature=<feature>` and `environment=<ENVIRONMENT>`, plus the run's `session_id`. The generation records `model`, `usage_details` (input/output tokens) and `cost_details`. A test asserts all of this with a fake Langfuse client that captures the calls.
-- [ ] M2-C3: Before anything is sent to Langfuse, a mask function processes trace and generation input, output and metadata. It replaces email addresses with `[email]` and phone numbers with `[phone]`, and truncates any string longer than 4,000 characters. A test passes a prompt containing `jane@client.example` and `+1 415 555 0100` and asserts neither appears in the payload the fake client captures.
-- [ ] M2-C4: With `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_HOST` unset, `complete()` returns the fake provider's response and raises nothing. A second test uses a Langfuse client whose every method raises: the call still succeeds and a WARNING is logged.
-- [ ] M2-C5: `services/pricing.py` holds prices in integer micro-dollars per million tokens. It covers the model IDs the existing services use today and `text-embedding-3-small`. Those existing model IDs become the `LLM_MODEL_DEFAULT` and `LLM_MODEL_FAST` defaults, so behaviour does not change. An unknown model is priced at the most expensive entry in the table and logs a WARNING. Tests cover a known model and an unknown one.
-- [ ] M2-C6: One Alembic migration adds three tables. Each wrapper call writes one `llm_usage` row.
+- [x] M2-C1: `llm.complete(...)` and `llm.embed(...)` each require `feature` and run inside the current run scope. An AST test fails if any module in `backend/` other than `services/llm.py` imports `anthropic` or `openai`.
+- [x] M2-C2: Every wrapper call creates one Langfuse generation. Its trace carries the tags `project=pitchwire`, `feature=<feature>` and `environment=<ENVIRONMENT>`, plus the run's `session_id`. The generation records `model`, `usage_details` (input/output tokens) and `cost_details`. A test asserts all of this with a fake Langfuse client that captures the calls.
+- [x] M2-C3: Before anything is sent to Langfuse, a mask function processes trace and generation input, output and metadata. It replaces email addresses with `[email]` and phone numbers with `[phone]`, and truncates any string longer than 4,000 characters. A test passes a prompt containing `jane@client.example` and `+1 415 555 0100` and asserts neither appears in the payload the fake client captures.
+- [x] M2-C4: With `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_HOST` unset, `complete()` returns the fake provider's response and raises nothing. A second test uses a Langfuse client whose every method raises: the call still succeeds and a WARNING is logged.
+- [x] M2-C5: `services/pricing.py` holds prices in integer micro-dollars per million tokens. It covers the model IDs the existing services use today and `text-embedding-3-small`. Those existing model IDs become the `LLM_MODEL_DEFAULT` and `LLM_MODEL_FAST` defaults, so behaviour does not change. An unknown model is priced at the most expensive entry in the table and logs a WARNING. Tests cover a known model and an unknown one.
+- [x] M2-C6: One Alembic migration adds three tables. Each wrapper call writes one `llm_usage` row.
   - `runs`: `id`, `name`, `session_id`, and `status`, one of `running|completed|failed|budget_exceeded`.
   - `llm_usage`: `run_id`, `feature`, `model`, `input_tokens`, `output_tokens`, `cost_micros` (INTEGER) and `created_at`.
   - `api_usage`: `run_id`, `provider`, `feature` and `created_at`.
-- [ ] M2-C7: `backend/tests/test_migrations.py` runs `upgrade head → downgrade base → upgrade head`, on SQLite and, under the `postgres` marker, on PostgreSQL. This test stays in the suite for every later milestone.
-- [ ] M2-C8: Before each call, the budget guard estimates the call's worst-case cost and checks two caps.
+- [x] M2-C7: `backend/tests/test_migrations.py` runs `upgrade head → downgrade base → upgrade head`, on SQLite and, under the `postgres` marker, on PostgreSQL. This test stays in the suite for every later milestone.
+- [x] M2-C8: Before each call, the budget guard estimates the call's worst-case cost and checks two caps.
   - **Estimate:** for `complete`, `ceil(prompt_chars / 4) × input price + max_tokens × output price`. For `embed`, `ceil(chars / 4) × input price`. Both use integer micros.
   - **Per-run cap:** the run's spend plus the estimate must not exceed `MAX_COST_PER_RUN_USD` (default 2.00).
   - **Per-day cap:** today's UTC spend plus the estimate must not exceed `MAX_COST_PER_DAY_USD` (default 10.00).
@@ -117,29 +117,29 @@ All paid calls go through one place:
   - The same check works for the per-day cap.
   - With the cap env vars unset, the defaults apply and the cap still trips. Unset never means unlimited.
   - The estimate formula gives the expected value for a known prompt and `max_tokens`.
-- [ ] M2-C9: When a cap trips, the owner alert fires once per run. `services/alerts.py` POSTs to `OWNER_ALERT_WEBHOOK_URL` if it is set (respx-mocked in tests), and it always logs at ERROR. The payload contains only `run_id`, `run_name`, `cap` (`per_run|per_day|search_calls|enrich_calls|paid_api_day`), `spent_micros` and `limit_micros`. Tests assert three things:
+- [x] M2-C9: When a cap trips, the owner alert fires once per run. `services/alerts.py` POSTs to `OWNER_ALERT_WEBHOOK_URL` if it is set (respx-mocked in tests), and it always logs at ERROR. The payload contains only `run_id`, `run_name`, `cap` (`per_run|per_day|search_calls|enrich_calls|paid_api_day`), `spent_micros` and `limit_micros`. Tests assert three things:
   - The payload's keys are exactly those five, and it contains no lead, contact or company field.
   - The fake provider gets no extra calls.
   - The webhook is called exactly once.
-- [ ] M2-C10: All outbound HTTP calls in `services/job_searcher.py` and `services/contact_finder.py` go through `paid_api.request(provider, feature, ...)`. Each call writes an `api_usage` row and enforces three caps:
+- [x] M2-C10: All outbound HTTP calls in `services/job_searcher.py` and `services/contact_finder.py` go through `paid_api.request(provider, feature, ...)`. Each call writes an `api_usage` row and enforces three caps:
   - `MAX_SEARCH_CALLS_PER_RUN` (default 50)
   - `MAX_ENRICH_CALLS_PER_RUN` (default 50)
   - `MAX_PAID_API_CALLS_PER_DAY` (default 500)
 
   An AST test fails if any module under `backend/services/` or `backend/routers/` imports or calls `httpx`, except `services/paid_api.py` and the single allowed non-paid site, `services/alerts.py`. A respx test shows that the call after the cap raises `BudgetExceeded`.
-- [ ] M2-C11: Every API endpoint that triggers an LLM or paid call runs inside a `run_scope(name="api:<endpoint>")` with a fresh `session_id`. Today these are pitch generation, deck generation and the search trigger. The scheduled search runs as `cron:job_search`. Tests assert the trace name and that every call in one request shares one `session_id`.
-- [ ] M2-C12: With `FAKE_PROVIDERS=true`, three modules use the deterministic fakes in `backend/fakes/`:
+- [x] M2-C11: Every API endpoint that triggers an LLM or paid call runs inside a `run_scope(name="api:<endpoint>")` with a fresh `session_id`. Today these are pitch generation, deck generation and the search trigger. The scheduled search runs as `cron:job_search`. Tests assert the trace name and that every call in one request shares one `session_id`.
+- [x] M2-C12: With `FAKE_PROVIDERS=true`, three modules use the deterministic fakes in `backend/fakes/`:
   - `llm.py` uses the fake LLM and embeddings.
   - `paid_api.py` uses the fake job-board and enrichment responses.
   - `services/email_sender.py` uses the fake SMTP sender.
 
   One test sets `FAKE_PROVIDERS=true`, calls each module, and asserts the fakes recorded the calls and no real client was constructed. A second test asserts startup raises if `FAKE_PROVIDERS=true` and `ENVIRONMENT=prod`.
-- [ ] M2-C13: `make cost` (`python -m cli.cost`) prints:
+- [x] M2-C13: `make cost` (`python -m cli.cost`) prints:
   - spend for today, for the last 7 days and by feature, in USD with 2 decimals computed from integer micros;
   - paid-API call counts by provider.
 
   A test seeds rows and asserts the printed totals. `get_client().flush()` runs on app shutdown and at the end of every CLI (asserted with a fake client).
-- [ ] M2-C14: `OBSERVABILITY.md` documents the wrapper, the tags, the masking rule, the caps with their defaults, the cost-estimate formula, the alert payload and `make cost`. A test asserts it mentions every cap env var name.
+- [x] M2-C14: `OBSERVABILITY.md` documents the wrapper, the tags, the masking rule, the caps with their defaults, the cost-estimate formula, the alert payload and `make cost`. A test asserts it mentions every cap env var name.
 
 ## M3: Frontend mock mode and Playwright e2e harness
 ui: false

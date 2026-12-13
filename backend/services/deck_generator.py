@@ -14,7 +14,8 @@ import os
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-import anthropic
+import runtime
+from services import llm, paid_api
 
 STATIC_DIR = Path(__file__).parent.parent / "static" / "decks"
 
@@ -42,7 +43,6 @@ Website: curateanalytics.ca
 
 
 def _research_company(
-    client: anthropic.Anthropic,
     company_name: str,
     job_title: str,
     pain_point: str,
@@ -75,13 +75,7 @@ Return a JSON object (no markdown, no explanation) with exactly these keys:
   "urgency_signal": "1 sentence on why this company likely needs help now, based on the role they are hiring"
 }}"""
 
-    msg = client.messages.create(
-        model="claude-haiku-4-5-20251001",
-        max_tokens=1024,
-        messages=[{"role": "user", "content": research_prompt}],
-    )
-
-    raw = msg.content[0].text.strip()  # type: ignore[union-attr]  # replaced by llm.py in M2
+    raw = llm.complete("deck_research", research_prompt, max_tokens=1024, tier="fast")
     try:
         return json.loads(raw)
     except json.JSONDecodeError:
@@ -92,7 +86,6 @@ Return a JSON object (no markdown, no explanation) with exactly these keys:
 
 
 def _generate_use_cases(
-    client: anthropic.Anthropic,
     company_name: str,
     industry: str,
     pain_points: list,
@@ -137,13 +130,7 @@ Return a JSON array with exactly 3 objects, each with these keys:
 
 Return ONLY the JSON array, no explanation."""
 
-    msg = client.messages.create(
-        model="claude-haiku-4-5-20251001",
-        max_tokens=1500,
-        messages=[{"role": "user", "content": prompt}],
-    )
-
-    raw = msg.content[0].text.strip()  # type: ignore[union-attr]  # replaced by llm.py in M2
+    raw = llm.complete("deck_use_cases", prompt, max_tokens=1500, tier="fast")
     try:
         return json.loads(raw)
     except json.JSONDecodeError:
@@ -164,14 +151,11 @@ def generate_claude_deck(
     Generate a self-contained HTML pitch deck using Claude (three-pass).
     Returns (relative_url, error_message). Synchronous.
     """
-    api_key = os.environ.get("ANTHROPIC_API_KEY", "")
-    if not api_key:
+    if not runtime.fake_providers() and not os.environ.get("ANTHROPIC_API_KEY", ""):
         return None, "ANTHROPIC_API_KEY not configured"
 
-    client = anthropic.Anthropic(api_key=api_key)
-
     # ── Pass 1: Research ──────────────────────────────────────────────────────
-    research = _research_company(client, company_name, job_title, pain_point, tech_stack)
+    research = _research_company(company_name, job_title, pain_point, tech_stack)
 
     industry = research.get("industry", "their industry")
     company_profile = research.get("company_profile", "")
@@ -184,7 +168,7 @@ def generate_claude_deck(
     stack_text = ", ".join(tech_stack) if tech_stack else "Microsoft stack"
 
     # ── Pass 2: Use Cases ─────────────────────────────────────────────────────
-    use_cases = _generate_use_cases(client, company_name, industry, pain_points, capabilities)
+    use_cases = _generate_use_cases(company_name, industry, pain_points, capabilities)
 
     use_case_blocks = ""
     for i, uc in enumerate(use_cases[:3], 1):
@@ -355,13 +339,7 @@ Slide 7 — NEXT STEP: .cta-box with "Book a 20-min discovery call" and outreach
 
 Return ONLY the complete HTML document starting with <!DOCTYPE html>. No explanation, no markdown fences."""
 
-    msg = client.messages.create(
-        model="claude-sonnet-4-6",
-        max_tokens=16000,
-        messages=[{"role": "user", "content": deck_prompt}],
-    )
-
-    html = msg.content[0].text.strip()  # type: ignore[union-attr]  # replaced by llm.py in M2
+    html = llm.complete("deck_html", deck_prompt, max_tokens=16000)
     if html.startswith("```html"):
         html = html[7:]
     if html.endswith("```"):
@@ -382,15 +360,13 @@ async def generate_graph_deck(
     access_token: Optional[str] = None,
 ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
     """Create a PowerPoint in OneDrive via Microsoft Graph. Requires OAuth2 token."""
-    import httpx
-
     GRAPH_BASE = "https://graph.microsoft.com/v1.0"
 
     if not access_token:
         return None, None, "MS Graph access token not provided"
 
     headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
-    async with httpx.AsyncClient(timeout=30) as client:
+    async with paid_api.client("msgraph", "deck", timeout=30) as client:
         resp = await client.post(
             f"{GRAPH_BASE}/me/drive/root/children",
             headers=headers,

@@ -1,30 +1,13 @@
-import os
-from typing import List, Optional
+"""Embeddings for leads and capabilities. All calls go through ``services/llm.py``."""
 
-from openai import OpenAI
+from services import llm
 
-_client: Optional[OpenAI] = None
-MODEL = "text-embedding-3-small"
-DIMS = 1536
+DIMS = llm.EMBEDDING_DIMS
 
 
-def _get_client() -> OpenAI:
-    global _client
-    if _client is None:
-        _client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-    return _client
+def embed(text: str, feature: str = "embedding") -> list[float]:
+    return llm.embed(feature, text)
 
 
-def embed(text: str) -> List[float]:
-    response = _get_client().embeddings.create(
-        input=text.replace("\n", " "),
-        model=MODEL,
-        dimensions=DIMS,
-    )
-    return response.data[0].embedding
-
-
-def embed_batch(texts: List[str]) -> List[List[float]]:
-    clean = [t.replace("\n", " ") for t in texts]
-    response = _get_client().embeddings.create(input=clean, model=MODEL, dimensions=DIMS)
-    return [item.embedding for item in sorted(response.data, key=lambda x: x.index)]
+def embed_batch(texts: list[str], feature: str = "embedding") -> list[list[float]]:
+    return llm.embed_batch(feature, texts)
