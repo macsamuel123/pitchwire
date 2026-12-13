@@ -1,0 +1,62 @@
+[
+  {
+    "id": "hb-001",
+    "title": "Cutting mis-picks by 38% at a regional food distributor",
+    "client": "Northwind Provisions (fictional)",
+    "industry": "Food distribution",
+    "challenge": "Three warehouses ran on separate spreadsheets, so pick errors were found days late and nobody could see which shifts or SKUs caused them.",
+    "solution": "Unified the warehouse system feeds into one model and built a daily pick-accuracy dashboard by site, shift and SKU family, with alerts on drift.",
+    "outcome": "Mis-picks fell 38% in four months and the weekly ops review dropped from two hours to thirty minutes.",
+    "tags": ["warehouse", "pick accuracy", "dashboards", "WMS data"],
+    "signal_match": ["WAREHOUSE_ANALYTICS", "REPORTING_MODERNIZATION"],
+    "url": "https://harborline.example/case-studies/northwind-pick-accuracy"
+  },
+  {
+    "id": "hb-002",
+    "title": "Forecasting seasonal demand for a hardware wholesaler",
+    "client": "Cedar & Pine Supply (fictional)",
+    "industry": "Building supplies wholesale",
+    "challenge": "Buyers forecast from last year's sales in spreadsheets, which caused stockouts in spring and excess stock in autumn.",
+    "solution": "Built a weekly SKU-by-branch forecast with seasonality and promotion effects, and a buyer workbench to review and override it.",
+    "outcome": "Stockouts on top-500 SKUs fell 27% and working capital tied up in inventory dropped by $1.4M.",
+    "tags": ["forecasting", "inventory", "seasonality"],
+    "signal_match": ["DEMAND_FORECASTING", "INVENTORY_OPTIMIZATION"],
+    "url": "https://harborline.example/case-studies/cedar-pine-forecasting"
+  },
+  {
+    "id": "hb-003",
+    "title": "Carrier scorecards for a cross-border 3PL",
+    "client": "Bayline Logistics (fictional)",
+    "industry": "Third-party logistics",
+    "challenge": "On-time performance was argued from anecdotes because carrier data arrived in different formats and was never reconciled.",
+    "solution": "Standardised carrier and telematics feeds and built lane-level scorecards for on-time delivery, dwell time and cost per kilometre.",
+    "outcome": "Renegotiated three lanes using the scorecards, saving 9% on freight spend in the first year.",
+    "tags": ["transport", "carrier performance", "3PL"],
+    "signal_match": ["TRANSPORT_VISIBILITY"],
+    "url": "https://harborline.example/case-studies/bayline-carrier-scorecards"
+  },
+  {
+    "id": "hb-004",
+    "title": "Replacing 40 manual reports with one operations hub",
+    "client": "Summit Parts Group (fictional)",
+    "industry": "Industrial parts distribution",
+    "challenge": "Analysts spent most of each Monday rebuilding the same operational reports by hand from four systems.",
+    "solution": "Moved the reports onto a governed data model with scheduled refresh and one operations hub for leadership.",
+    "outcome": "Retired 40 manual reports, saving about 60 analyst hours a week.",
+    "tags": ["reporting", "data model", "automation"],
+    "signal_match": ["REPORTING_MODERNIZATION", "GENERAL_OPERATIONS"],
+    "url": "https://harborline.example/case-studies/summit-operations-hub"
+  },
+  {
+    "id": "hb-005",
+    "title": "Safety-stock tuning for a medical supplies distributor",
+    "client": "Clearwater Medical Supply (fictional)",
+    "industry": "Medical supplies distribution",
+    "challenge": "Blanket safety-stock rules over-stocked slow movers and still ran short on critical items.",
+    "solution": "Set safety stock per SKU from demand variability and supplier lead-time data, with a monthly review loop.",
+    "outcome": "Fill rate on critical items rose to 98.6% while total inventory fell 12%.",
+    "tags": ["inventory", "safety stock", "service level"],
+    "signal_match": ["INVENTORY_OPTIMIZATION"],
+    "url": "https://harborline.example/case-studies/clearwater-safety-stock"
+  }
+]

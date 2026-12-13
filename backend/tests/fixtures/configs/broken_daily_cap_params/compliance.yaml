@@ -1,0 +1,13 @@
+regions:
+  US:
+    law: CAN-SPAM
+    rules:
+      - {id: us-sender-identity, type: require_sender_identity}
+      - {id: us-unsubscribe, type: require_unsubscribe_link}
+      - {id: us-suppression, type: suppression}
+      - {id: us-cap, type: daily_send_cap, params: {}}
+footer_template: "{{ company.name }}, {{ company.sender.postal_address }}. Unsubscribe: {{ unsubscribe_url }}"
+allowed_providers:
+  llm: [anthropic]
+  enrichment: [hunter]
+  observability: []

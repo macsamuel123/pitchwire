@@ -27,6 +27,11 @@ os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["SEARCH_ON_STARTUP"] = "false"
 # Every provider is faked (INV-12), and nothing is traced or alerted unless a test opts in.
 os.environ["FAKE_PROVIDERS"] = "true"
+# Every test runs against the Harborline demo config unless it uses config_override (M6).
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEMO_CONFIG = REPO_ROOT / "config.demo"
+FIXTURE_CONFIGS = Path(__file__).resolve().parent / "fixtures" / "configs"
+os.environ["CONSULTANCY_CONFIG"] = str(DEMO_CONFIG)
 # The shared bearer token the backend requires (M4). The client fixture sends it.
 TEST_API_TOKEN = "test-token-0123456789abcdef0123456789"
 os.environ["API_TOKEN"] = TEST_API_TOKEN
@@ -85,6 +90,31 @@ def _isolated_providers() -> Iterator[None]:
     fake_smtp.sent.clear()
     yield
     llm.reset_langfuse_client()
+
+
+@pytest.fixture
+def config():  # type: ignore[no-untyped-def]
+    """The loaded demo consultancy config."""
+    from consultancy.loader import get_config
+
+    return get_config()
+
+
+@pytest.fixture
+def config_override(monkeypatch: pytest.MonkeyPatch) -> Iterator:  # type: ignore[type-arg]
+    """Call with a fixture name to load backend/tests/fixtures/configs/<name> instead.
+
+    The cache is reset before and after, so later tests see the demo config again.
+    """
+    from consultancy import loader
+
+    def use(name: str):  # type: ignore[no-untyped-def]
+        monkeypatch.setenv("CONSULTANCY_CONFIG", str(FIXTURE_CONFIGS / name))
+        loader.reset_cache()
+        return loader.get_config()
+
+    yield use
+    loader.reset_cache()
 
 
 @pytest.fixture

@@ -184,7 +184,7 @@ This is BRD M1 (R1–R4). It defines and validates the five config files and shi
 - updates the `acme_legal_ops` fixture;
 - updates `docs/CONFIGURING.md` (from M17);
 - includes tests for the change.
-- [ ] M6-C1: `backend/consultancy/schema.py` defines one Pydantic v2 model per config file:
+- [x] M6-C1: `backend/consultancy/schema.py` defines one Pydantic v2 model per config file:
   - **`company.yaml`:** `name`, `tagline`, `website`, `sender{name,email,postal_address}`, `services[]`, `tone`, `region` (ISO 3166-1 alpha-2 country code), `banned_strings[]` and `matching{top_n}` (default 3). `name`, `sender.*` and `region` are required and have no defaults.
   - **`case_studies.json`:** a list of `{id, title, client, industry, challenge, solution, outcome, tags[], signal_match[], url}`.
   - **`signals.yaml`:** `categories[{key,label,color,keywords[]}]`, `fallback_category`, `technologies[]`, `job_titles[]`, `keywords[]`, `relevance{min_description_matches}`, `search{regions[{country,location}], max_age_days, results_per_query}`, `excluded_companies[]`, `competitors[]` and `noise_gate{staffing_agencies[], recruiter_terms[], domain_patterns[], llm_layer{enabled, min_confidence}}`.
@@ -195,7 +195,7 @@ This is BRD M1 (R1–R4). It defines and validates the five config files and shi
     - `footer_template`.
     - `allowed_providers{llm[], enrichment[], observability[]}`.
     - `unknown_region_policy` (`all_regions`).
-- [ ] M6-C2: Each compliance rule is `{id, type, params}`. `id` is unique across the file. `params` is validated per `type`, and unknown keys are rejected:
+- [x] M6-C2: Each compliance rule is `{id, type, params}`. `id` is unique across the file. `params` is validated per `type`, and unknown keys are rejected:
 
   | `type` | Required `params` |
   |---|---|
@@ -207,12 +207,12 @@ This is BRD M1 (R1–R4). It defines and validates the five config files and shi
   | `forbidden_phrases` | `{phrases: [str]}`, at least 1 |
 
   Tests cover a valid rule of each type.
-- [ ] M6-C3: `backend/consultancy/loader.py` loads the folder named by `CONSULTANCY_CONFIG` once at startup, caches it, and exposes `get_config()`.
+- [x] M6-C3: `backend/consultancy/loader.py` loads the folder named by `CONSULTANCY_CONFIG` once at startup, caches it, and exposes `get_config()`.
   - An absolute path is used as is.
   - A relative path resolves against the repo root (the parent of `backend/`), never against the working directory. A test runs from `backend/` and from `/tmp` with `CONSULTANCY_CONFIG=config.demo`, and both load.
   - If `CONSULTANCY_CONFIG` is unset, startup raises `ConfigError`, and the message names the variable.
   - An AST/grep test asserts that no other module calls `yaml.safe_load` or `json.load` on paths under the config folder.
-- [ ] M6-C4: Every invalid config makes startup raise `ConfigError` with a readable message that names the file and the field path. Each case below has its own broken fixture under `backend/tests/fixtures/configs/broken_*`:
+- [x] M6-C4: Every invalid config makes startup raise `ConfigError` with a readable message that names the file and the field path. Each case below has its own broken fixture under `backend/tests/fixtures/configs/broken_*`:
   - a missing file;
   - a missing required field;
   - a wrong type;
@@ -227,17 +227,17 @@ This is BRD M1 (R1–R4). It defines and validates the five config files and shi
   - a duplicate rule `id`;
   - a `region_membership` value that is not a defined region;
   - a `company.region` that resolves to no configured region.
-- [ ] M6-C5: If a pack's weights do not sum to 1.0 (±0.001), the loader normalises them and logs a WARNING naming the pack. A test checks both the normalised weights and the log line.
-- [ ] M6-C6: `make config-check` (`python -m consultancy.check`) exits 0 for `config.demo/`. It exits 1 with the readable error for each `broken_*` fixture.
-- [ ] M6-C7: `config.demo/` is complete for Harborline Analytics:
+- [x] M6-C5: If a pack's weights do not sum to 1.0 (±0.001), the loader normalises them and logs a WARNING naming the pack. A test checks both the normalised weights and the log line.
+- [x] M6-C6: `make config-check` (`python -m consultancy.check`) exits 0 for `config.demo/`. It exits 1 with the readable error for each `broken_*` fixture.
+- [x] M6-C7: `config.demo/` is complete for Harborline Analytics:
   - **Signals:** at least 4 signal categories.
   - **Case studies:** at least 4 fictional case studies, all with URLs on `harborline.example`.
   - **Scoring:** two packs. The active pack is vendor-neutral operations maturity with at least 5 dimensions. The second is the rewritten example pack for vendor data-platform maturity (decision 6).
   - **Compliance:** regions CA (CASL), US (CAN-SPAM) and EU (GDPR), with `region_membership` mapping at least DE, FR, IE, NL, ES and IT to EU. `allowed_providers` lists `anthropic` and `openai` (llm), `apollo` and `hunter` (enrichment), and `langfuse` (observability).
   - **Company:** a non-sensitive demo `banned_strings` list.
-- [ ] M6-C8: A second, minimal fixture config, `backend/tests/fixtures/configs/acme_legal_ops/`, covers a different niche, uses region US with US rules only, and passes validation. Later portability tests reuse it.
-- [ ] M6-C9: `conftest.py` sets `CONSULTANCY_CONFIG` to the absolute path of `config.demo` for every test. It also adds two fixtures: `config` (the loaded config) and `config_override(name)` (reloads from `backend/tests/fixtures/configs/<name>` and resets the cache afterwards). The M1 `/health` test still passes. A test shows `config_override("acme_legal_ops")` changes `get_config().company.name` and restores it afterwards.
-- [ ] M6-C10: `GET /config/public` returns exactly `{company: {name, tagline, website, sender_name, sender_email}, signals: [{key,label,color}], fallback_signal, scoring: {pack_id, label, dimensions: [{key,label}], tiers}, sources: [{key,label,configured}]}`. A test asserts the exact top-level and nested keys. It also asserts the response contains no banned strings, rubrics, compliance rules or env values.
+- [x] M6-C8: A second, minimal fixture config, `backend/tests/fixtures/configs/acme_legal_ops/`, covers a different niche, uses region US with US rules only, and passes validation. Later portability tests reuse it.
+- [x] M6-C9: `conftest.py` sets `CONSULTANCY_CONFIG` to the absolute path of `config.demo` for every test. It also adds two fixtures: `config` (the loaded config) and `config_override(name)` (reloads from `backend/tests/fixtures/configs/<name>` and resets the cache afterwards). The M1 `/health` test still passes. A test shows `config_override("acme_legal_ops")` changes `get_config().company.name` and restores it afterwards.
+- [x] M6-C10: `GET /config/public` returns exactly `{company: {name, tagline, website, sender_name, sender_email}, signals: [{key,label,color}], fallback_signal, scoring: {pack_id, label, dimensions: [{key,label}], tiers}, sources: [{key,label,configured}]}`. A test asserts the exact top-level and nested keys. It also asserts the response contains no banned strings, rubrics, compliance rules or env values.
 
 ## M7: Config-driven branding and wording in the UI; rename to Pitchwire; drop removed features from the frontend
 ui: true

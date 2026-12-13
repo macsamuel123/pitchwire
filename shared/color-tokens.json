@@ -1,0 +1,4 @@
+{
+  "description": "Colour tokens a config may use for signal categories. The frontend maps each token to fixed Tailwind classes in lib/signal-colors.ts.",
+  "tokens": ["blue", "violet", "cyan", "teal", "green", "amber", "orange", "red", "pink", "indigo", "slate"]
+}

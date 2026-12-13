@@ -1,0 +1,58 @@
+# What counts as a buying signal for Harborline, and how to search for and filter postings.
+categories:
+  - key: WAREHOUSE_ANALYTICS
+    label: Warehouse analytics
+    color: teal
+    keywords: [warehouse management, WMS, pick accuracy, fulfilment, fulfillment, slotting]
+  - key: DEMAND_FORECASTING
+    label: Demand forecasting
+    color: violet
+    keywords: [demand planning, forecasting, S&OP, sales and operations planning]
+  - key: INVENTORY_OPTIMIZATION
+    label: Inventory optimisation
+    color: amber
+    keywords: [inventory optimization, safety stock, replenishment, stockouts]
+  - key: TRANSPORT_VISIBILITY
+    label: Transport visibility
+    color: cyan
+    keywords: [TMS, transportation management, carrier performance, freight, telematics]
+  - key: REPORTING_MODERNIZATION
+    label: Reporting modernisation
+    color: blue
+    keywords: [manual reporting, Excel reports, KPI dashboard, single source of truth]
+  - key: GENERAL_OPERATIONS
+    label: General operations
+    color: slate
+    keywords: [operations analytics, supply chain analytics]
+fallback_category: GENERAL_OPERATIONS
+
+technologies: [SQL, Python, dbt, Snowflake, Power BI, Tableau, WMS, TMS, ERP]
+job_titles:
+  - Supply Chain Analyst
+  - Operations Analyst
+  - Inventory Analyst
+  - Demand Planner
+  - Logistics Data Analyst
+  - Head of Operations Analytics
+keywords: [supply chain, logistics, distribution, warehouse, 3PL, inventory]
+relevance:
+  min_description_matches: 2
+
+search:
+  regions:
+    - {country: CA, location: Vancouver}
+    - {country: CA, location: Toronto}
+    - {country: US, location: Seattle}
+  max_age_days: 14
+  results_per_query: 20
+
+excluded_companies: [Harborline Analytics]
+competitors: [Example Supply Chain Advisors, Example Logistics Consulting]
+
+noise_gate:
+  staffing_agencies: [Example Staffing Group, Example Talent Partners]
+  recruiter_terms: [our client, on behalf of our client, recruitment agency, contract-to-hire]
+  domain_patterns: ["*staffing*", "*recruit*", "*talent*"]
+  llm_layer:
+    enabled: true
+    min_confidence: 0.7

@@ -18,6 +18,8 @@ select = ["E", "F", "W", "I"]
 "services/job_searcher.py" = ["E402", "E501"]
 "services/maturity_assessor.py" = ["E501"]
 "routers/scraper.py" = ["E501"]
+# Generator for one-line config edits; the long lines are the YAML fragments being swapped.
+"tests/fixtures/configs/make_broken.py" = ["E501"]
 
 [tool.mypy]
 # No python_version pin: mypy checks for the interpreter it runs on. CI runs Python 3.11

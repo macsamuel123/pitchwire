@@ -1,0 +1,13 @@
+active_pack: no_such_pack
+packs:
+  - id: legal_ops
+    name: Legal operations maturity
+    label: Legal ops
+    scale: {min: 1, max: 5}
+    dimensions:
+      - {key: intake, label: Intake, weight: 0.5, rubric: "Score {{ dimension.label }} for {{ company.name }}."}
+      - {key: reporting, label: Reporting, weight: 0.5, rubric: "Score {{ dimension.label }}."}
+    tiers:
+      - {min_total: 0, label: Early}
+      - {min_total: 60, label: Mature}
+    gap_threshold: 2

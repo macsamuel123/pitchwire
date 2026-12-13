@@ -15,9 +15,11 @@ from fastapi.responses import JSONResponse
 
 import auth
 import runtime
+from consultancy.loader import get_config
 from routers import (
     assessments,
     capabilities,
+    config_public,
     contacts,
     leads,
     media,
@@ -55,6 +57,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Nothing that costs money or calls the network runs at import or startup unless asked to.
     runtime.check_startup()
     auth.check_token_config()
+    config = get_config()  # fail fast on a missing or invalid consultancy config
+    logger.info("Consultancy config loaded: %s (%s)", config.company.name, config.path)
     scheduler = AsyncIOScheduler()
     app.state.scheduler = scheduler
     if _flag("SCHEDULER_ENABLED"):
@@ -131,6 +135,7 @@ app.include_router(media.router)
 app.include_router(scraper.router)
 app.include_router(noise_gate.router)
 app.include_router(spend.router)
+app.include_router(config_public.router)
 app.include_router(static_files.router)
 
 

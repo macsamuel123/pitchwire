@@ -1,0 +1,313 @@
+"""Pydantic v2 models for the five consultancy config files (M6).
+
+Every model rejects unknown keys, so a typo in a config file fails loudly instead of being
+ignored. Rules that span several files (signal keys, colour tokens, template variables,
+regions) are checked by ``consultancy.loader``.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+IsoCountry = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
+SignalKey = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]*$")]
+RegionKey = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]*$")]
+NonEmpty = Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+# ── company.yaml ──────────────────────────────────────────────────────────────
+
+
+class Sender(Strict):
+    name: NonEmpty
+    email: Annotated[str, StringConstraints(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
+    postal_address: NonEmpty
+
+
+class Matching(Strict):
+    top_n: int = Field(default=3, ge=1, le=20)
+
+
+class Company(Strict):
+    name: NonEmpty
+    tagline: str = ""
+    website: str = ""
+    sender: Sender
+    services: list[NonEmpty] = []
+    tone: str = ""
+    region: IsoCountry
+    banned_strings: list[NonEmpty] = []
+    matching: Matching = Matching()
+
+
+# ── case_studies.json ─────────────────────────────────────────────────────────
+
+
+class CaseStudy(Strict):
+    id: NonEmpty
+    title: NonEmpty
+    client: NonEmpty
+    industry: NonEmpty
+    challenge: NonEmpty
+    solution: NonEmpty
+    outcome: NonEmpty
+    tags: list[NonEmpty] = []
+    signal_match: list[SignalKey] = []
+    url: NonEmpty
+
+
+class CaseStudies(Strict):
+    items: list[CaseStudy]
+
+    @model_validator(mode="after")
+    def _unique_ids(self) -> CaseStudies:
+        _no_duplicates([c.id for c in self.items], "id")
+        return self
+
+
+# ── signals.yaml ──────────────────────────────────────────────────────────────
+
+
+class SignalCategory(Strict):
+    key: SignalKey
+    label: NonEmpty
+    color: NonEmpty
+    keywords: list[NonEmpty] = []
+
+
+class Relevance(Strict):
+    min_description_matches: int = Field(default=1, ge=0)
+
+
+class SearchRegion(Strict):
+    country: IsoCountry
+    location: NonEmpty
+
+
+class Search(Strict):
+    regions: list[SearchRegion] = Field(min_length=1)
+    max_age_days: int = Field(default=14, ge=1, le=90)
+    results_per_query: int = Field(default=20, ge=1, le=100)
+
+
+class LlmLayer(Strict):
+    enabled: bool = False
+    min_confidence: float = Field(default=0.7, ge=0.0, le=1.0)
+
+
+class NoiseGate(Strict):
+    staffing_agencies: list[NonEmpty] = []
+    recruiter_terms: list[NonEmpty] = []
+    domain_patterns: list[NonEmpty] = []
+    llm_layer: LlmLayer = LlmLayer()
+
+
+class Signals(Strict):
+    categories: list[SignalCategory] = Field(min_length=1)
+    fallback_category: SignalKey
+    technologies: list[NonEmpty] = []
+    job_titles: list[NonEmpty] = Field(min_length=1)
+    keywords: list[NonEmpty] = []
+    relevance: Relevance = Relevance()
+    search: Search
+    excluded_companies: list[NonEmpty] = []
+    competitors: list[NonEmpty] = []
+    noise_gate: NoiseGate = NoiseGate()
+
+    @model_validator(mode="after")
+    def _categories_consistent(self) -> Signals:
+        keys = [c.key for c in self.categories]
+        _no_duplicates(keys, "categories.key")
+        if self.fallback_category not in keys:
+            raise ValueError(
+                f"fallback_category: {self.fallback_category!r} is not one of the categories "
+                f"({', '.join(keys)})"
+            )
+        return self
+
+    def category_keys(self) -> set[str]:
+        return {c.key for c in self.categories}
+
+
+# ── scoring.yaml ──────────────────────────────────────────────────────────────
+
+
+class Scale(Strict):
+    min: int
+    max: int
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Scale:
+        if self.max <= self.min:
+            raise ValueError("scale.max: must be greater than scale.min")
+        return self
+
+
+class Dimension(Strict):
+    key: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$")]
+    label: NonEmpty
+    weight: float = Field(gt=0)
+    rubric: NonEmpty
+
+
+class Tier(Strict):
+    min_total: int = Field(ge=0)
+    label: NonEmpty
+
+
+class Pack(Strict):
+    id: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$")]
+    name: NonEmpty
+    label: NonEmpty
+    scale: Scale
+    dimensions: list[Dimension] = Field(min_length=1)
+    tiers: list[Tier] = Field(min_length=1)
+    gap_threshold: int
+    gap_recommendations: dict[str, NonEmpty] = {}
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Pack:
+        keys = [d.key for d in self.dimensions]
+        _no_duplicates(keys, "dimensions.key")
+        unknown = sorted(set(self.gap_recommendations) - set(keys))
+        if unknown:
+            raise ValueError(f"gap_recommendations: unknown dimensions: {', '.join(unknown)}")
+        return self
+
+
+class Scoring(Strict):
+    active_pack: NonEmpty
+    packs: list[Pack] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _active_exists(self) -> Scoring:
+        ids = [p.id for p in self.packs]
+        _no_duplicates(ids, "packs.id")
+        if self.active_pack not in ids:
+            raise ValueError(
+                f"active_pack: {self.active_pack!r} is not one of the packs ({', '.join(ids)})"
+            )
+        return self
+
+    def active(self) -> Pack:
+        return next(p for p in self.packs if p.id == self.active_pack)
+
+
+# ── compliance.yaml ───────────────────────────────────────────────────────────
+
+
+class NoParams(Strict):
+    pass
+
+
+class FooterTextParams(Strict):
+    text: NonEmpty
+
+
+class DailySendCapParams(Strict):
+    max_per_day: int = Field(ge=1)
+
+
+class ForbiddenPhrasesParams(Strict):
+    phrases: list[NonEmpty] = Field(min_length=1)
+
+
+class _Rule(Strict):
+    id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9_.-]*$")]
+
+
+class RequireSenderIdentity(_Rule):
+    type: Literal["require_sender_identity"]
+    params: NoParams = NoParams()
+
+
+class RequireUnsubscribeLink(_Rule):
+    type: Literal["require_unsubscribe_link"]
+    params: NoParams = NoParams()
+
+
+class RequireFooterText(_Rule):
+    type: Literal["require_footer_text"]
+    params: FooterTextParams
+
+
+class Suppression(_Rule):
+    type: Literal["suppression"]
+    params: NoParams = NoParams()
+
+
+class DailySendCap(_Rule):
+    type: Literal["daily_send_cap"]
+    params: DailySendCapParams
+
+
+class ForbiddenPhrases(_Rule):
+    type: Literal["forbidden_phrases"]
+    params: ForbiddenPhrasesParams
+
+
+Rule = Annotated[
+    RequireSenderIdentity
+    | RequireUnsubscribeLink
+    | RequireFooterText
+    | Suppression
+    | DailySendCap
+    | ForbiddenPhrases,
+    Field(discriminator="type"),
+]
+
+
+class Region(Strict):
+    law: NonEmpty
+    rules: list[Rule] = []
+
+
+class AllowedProviders(Strict):
+    llm: list[NonEmpty] = []
+    enrichment: list[NonEmpty] = []
+    observability: list[NonEmpty] = []
+
+
+class Compliance(Strict):
+    regions: dict[RegionKey, Region] = Field(min_length=1)
+    region_membership: dict[IsoCountry, RegionKey] = {}
+    footer_template: NonEmpty
+    allowed_providers: AllowedProviders = AllowedProviders()
+    unknown_region_policy: Literal["all_regions"] = "all_regions"
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Compliance:
+        _no_duplicates(
+            [r.id for region in self.regions.values() for r in region.rules], "regions.*.rules.id"
+        )
+        for country, region in self.region_membership.items():
+            if region not in self.regions:
+                raise ValueError(
+                    f"region_membership.{country}: {region!r} is not a defined region "
+                    f"({', '.join(self.regions)})"
+                )
+        return self
+
+    def region_for(self, country: str | None) -> str | None:
+        """The region a country belongs to, or None when unknown or unmapped."""
+        if not country:
+            return None
+        if country in self.region_membership:
+            return self.region_membership[country]
+        return country if country in self.regions else None
+
+
+# ── helpers ───────────────────────────────────────────────────────────────────
+
+
+def _no_duplicates(values: list[str], what: str) -> None:
+    seen: set[str] = set()
+    dupes = sorted({v for v in values if v in seen or seen.add(v)})  # type: ignore[func-returns-value]
+    if dupes:
+        raise ValueError(f"{what}: duplicate values: {', '.join(dupes)}")
