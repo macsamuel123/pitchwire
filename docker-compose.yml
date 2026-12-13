@@ -4,15 +4,15 @@ services:
   db:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_USER: signalhunter
-      POSTGRES_PASSWORD: signalhunter_dev
-      POSTGRES_DB: signalhunter
+      POSTGRES_USER: pitchwire
+      POSTGRES_PASSWORD: pitchwire_dev
+      POSTGRES_DB: pitchwire
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U signalhunter"]
+      test: ["CMD-SHELL", "pg_isready -U pitchwire"]
       interval: 5s
       timeout: 3s
       retries: 5

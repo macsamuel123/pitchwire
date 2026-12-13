@@ -10,17 +10,31 @@ import {
   Calendar, Globe, BookOpen, AlertCircle, FileText, Mail, Upload
 } from "lucide-react";
 import { StatusDot } from "@/components/ui/status-dot";
+import { ScoreCard } from "@/components/dashboard/score-card";
+import { resolveSignal, useConfig } from "@/lib/use-config";
 import { SignalBadge } from "@/components/leads/signal-badge";
 import { AppleButton } from "@/components/ui/apple-button";
 import { PitchEditor } from "@/components/leads/pitch-editor";
 import { formatDate, cn } from "@/lib/utils";
 import { api } from "@/lib/api";
 
+
+// Files a user may upload as their own deck: PDF, slide decks (by MIME type) and documents.
+const DECK_UPLOAD_TYPES = [
+  ".pdf",
+  ".docx",
+  ".doc",
+  ".key",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.ms-powerpoint",
+].join(",");
+
 export default function LeadDetailPage() {
   const { id } = useParams();
   const router = useRouter();
   const qc = useQueryClient();
   const leadId = Number(id);
+  const { data: config } = useConfig();
 
   const { data: lead, isLoading } = useQuery({
     queryKey: ["leads", leadId],
@@ -353,7 +367,7 @@ export default function LeadDetailPage() {
                   size="sm"
                   onClick={() => uploadRef.current?.click()}
                   disabled={uploadMutation.isPending}
-                  title="Upload your own deck (PDF, PPTX, DOCX, KEY)"
+                  title="Upload your own deck (PDF, slides or document)"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   {uploadMutation.isPending ? "Uploading…" : "Upload"}
@@ -372,7 +386,7 @@ export default function LeadDetailPage() {
               <input
                 ref={uploadRef}
                 type="file"
-                accept=".pdf,.pptx,.ppt,.docx,.doc,.key"
+                accept={DECK_UPLOAD_TYPES}
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
@@ -413,11 +427,14 @@ export default function LeadDetailPage() {
                 </div>
               ) : !deckMutation.isPending ? (
                 <p className="text-xs text-apple-subtext">
-                  No deck yet — generate one or upload your own (PDF, PPTX, DOCX).
+                  No deck yet — generate one or upload your own (PDF, slides or document).
                 </p>
               ) : null}
             </div>
           </div>
+
+          {/* Score (labels from the active scoring pack) */}
+          <ScoreCard />
 
           {/* Lead metadata */}
           <div className="apple-card p-5">
@@ -427,7 +444,7 @@ export default function LeadDetailPage() {
                 { label: "ID",       value: `#${lead.id}` },
                 { label: "Source",   value: lead.source },
                 { label: "Status",   value: lead.status },
-                { label: "Signal",   value: lead.signal_category.replace("_", " ") },
+                { label: "Signal",   value: resolveSignal(config, lead.signal_category).label },
                 { label: "Recruiter?", value: lead.is_recruiter ? "Yes (filtered)" : "No" },
                 { label: "Created",  value: formatDate(lead.created_at) },
               ].map(({ label, value }) => (

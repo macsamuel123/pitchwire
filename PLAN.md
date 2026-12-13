@@ -242,13 +242,13 @@ This is BRD M1 (R1–R4). It defines and validates the five config files and shi
 ## M7: Config-driven branding and wording in the UI; rename to Pitchwire; drop removed features from the frontend
 ui: true
 This is the UI half of BRD M2 (R5, R6). Every page keeps its layout, navigation and components. Branding, signal labels and colours, sender identity, score labels and the source list come from `/config/public`. The product name becomes Pitchwire. The frontend stops referencing the features the backend removes in M8 (decision 7). The milestone is built against a Harborline mock config first, then wired to the M6 endpoint.
-- [ ] M7-C1: In `frontend/lib/types.ts`, `SignalCategory` is `string`. A vitest test parses `types.ts` with the TypeScript compiler API and asserts that `SignalCategory` is not a union of string literals.
-- [ ] M7-C2: The sidebar shows `company.name` and `company.tagline` from config, and no "by <firm>" text is hard-coded. A Playwright (`mock`) test asserts the sidebar contains "Harborline Analytics".
-- [ ] M7-C3: `SignalBadge` shows the label and colour from config for a known key. For an unknown key, it shows the fallback category's label (vitest).
-- [ ] M7-C4: Colour tokens map to full Tailwind class strings through a static map in `frontend/lib/signal-colors.ts`. A vitest test reads `shared/color-tokens.json` and asserts every token has a map entry. A Playwright test asserts the badge has a non-transparent computed background colour.
-- [ ] M7-C5: The send button on the lead card reads "Send from <sender_email>", taken from config. A vitest test checks this with the mock sender `outreach@harborline.example`. On the settings page, the source list comes from `config.sources`, and sources with no keys show "not configured" (vitest).
-- [ ] M7-C6: The dashboard and lead-detail score headings use `scoring.label` and the dimension labels from config instead of hard-coded score names (Playwright text assertions).
-- [ ] M7-C7: The product name changes to "Pitchwire" in five places, each covered by a test:
+- [x] M7-C1: In `frontend/lib/types.ts`, `SignalCategory` is `string`. A vitest test parses `types.ts` with the TypeScript compiler API and asserts that `SignalCategory` is not a union of string literals.
+- [x] M7-C2: The sidebar shows `company.name` and `company.tagline` from config, and no "by <firm>" text is hard-coded. A Playwright (`mock`) test asserts the sidebar contains "Harborline Analytics".
+- [x] M7-C3: `SignalBadge` shows the label and colour from config for a known key. For an unknown key, it shows the fallback category's label (vitest).
+- [x] M7-C4: Colour tokens map to full Tailwind class strings through a static map in `frontend/lib/signal-colors.ts`. A vitest test reads `shared/color-tokens.json` and asserts every token has a map entry. A Playwright test asserts the badge has a non-transparent computed background colour.
+- [x] M7-C5: The send button on the lead card reads "Send from <sender_email>", taken from config. A vitest test checks this with the mock sender `outreach@harborline.example`. On the settings page, the source list comes from `config.sources`, and sources with no keys show "not configured" (vitest).
+- [x] M7-C6: The dashboard and lead-detail score headings use `scoring.label` and the dimension labels from config instead of hard-coded score names (Playwright text assertions).
+- [x] M7-C7: The product name changes to "Pitchwire" in five places, each covered by a test:
   - the page `<title>`;
   - the sidebar logo text;
   - `frontend/package.json` `name`;
@@ -256,9 +256,9 @@ This is the UI half of BRD M2 (R5, R6). Every page keeps its layout, navigation 
   - the `/health` `service` field, which equals "Pitchwire API".
 
   A grep test asserts no tracked file under `frontend/` or `backend/` contains "SignalHunter".
-- [ ] M7-C8: The frontend no longer references the removed features. These are deleted: the `VideoAsset` and `VideoStatus` types, `video_asset_id`, `queryKeys.media.videos`, every video, Gamma and Graph/OneDrive deck control, and their mock data. The deck call keeps sending `provider: "claude"`. A grep test over `frontend/app`, `frontend/components` and `frontend/lib` finds none of `video`, `gamma`, `onedrive`, `msgraph`, `pptx` or `heygen` (case-insensitive). `npm run typecheck` and `npm run build` exit 0.
-- [ ] M7-C9: With `NEXT_PUBLIC_USE_MOCKS` unset, the frontend fetches `/config/public` through `lib/api.ts` under one query key, `queryKeys.config`. A `live` Playwright test with `CONSULTANCY_CONFIG=config.demo` shows "Harborline Analytics" in the sidebar.
-- [ ] M7-C10: The route test passes on all 8 routes. Refreshed desktop and phone screenshots are saved for every route.
+- [x] M7-C8: The frontend no longer references the removed features. These are deleted: the `VideoAsset` and `VideoStatus` types, `video_asset_id`, `queryKeys.media.videos`, every video, Gamma and Graph/OneDrive deck control, and their mock data. The deck call keeps sending `provider: "claude"`. A grep test over `frontend/app`, `frontend/components` and `frontend/lib` finds none of `video`, `gamma`, `onedrive`, `msgraph`, `pptx` or `heygen` (case-insensitive). `npm run typecheck` and `npm run build` exit 0.
+- [x] M7-C9: With `NEXT_PUBLIC_USE_MOCKS` unset, the frontend fetches `/config/public` through `lib/api.ts` under one query key, `queryKeys.config`. A `live` Playwright test with `CONSULTANCY_CONFIG=config.demo` shows "Harborline Analytics" in the sidebar.
+- [x] M7-C10: The route test passes on all 8 routes. Refreshed desktop and phone screenshots are saved for every route.
 
 ## M8: Remove vendor-specific and unused backend integrations
 ui: false

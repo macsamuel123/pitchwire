@@ -13,6 +13,7 @@ import {
   Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useConfig } from "@/lib/use-config";
 
 const NAV_SECTIONS = [
   {
@@ -38,6 +39,7 @@ const NAV_SECTIONS = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const { data: config } = useConfig();
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -50,8 +52,10 @@ export function Sidebar() {
           <Zap className="h-4 w-4 text-white fill-white" />
         </div>
         <div>
-          <p className="text-[13px] font-semibold text-apple-ink leading-none">SignalHunter</p>
-          <p className="text-[10px] text-apple-subtext leading-none mt-0.5">by Curate Analytics</p>
+          <p className="text-[13px] font-semibold text-apple-ink leading-none" data-testid="product-name">Pitchwire</p>
+          <p className="text-[10px] text-apple-subtext leading-none mt-0.5 truncate max-w-[9.5rem]" data-testid="company-name">
+            {config?.company.name ?? ""}
+          </p>
         </div>
       </div>
 
@@ -90,6 +94,14 @@ export function Sidebar() {
           </div>
         ))}
       </nav>
+
+      {/* Consultancy (from config) */}
+      {config && (
+        <div className="px-5 py-4 border-t border-[#E8E8ED]" data-testid="company-footer">
+          <p className="text-[11px] font-semibold text-apple-ink truncate">{config.company.name}</p>
+          <p className="text-[10px] text-apple-subtext leading-snug mt-0.5 line-clamp-2">{config.company.tagline}</p>
+        </div>
+      )}
     </aside>
   );
 }

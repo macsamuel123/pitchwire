@@ -4,6 +4,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { PipelineFunnel } from "@/components/dashboard/pipeline-funnel";
 import { SignalBreakdown } from "@/components/dashboard/signal-breakdown";
 import { RecentLeads } from "@/components/dashboard/recent-leads";
+import { ScoreCard } from "@/components/dashboard/score-card";
 import { MOCK_LEADS, MOCK_STATS } from "@/lib/mocks/data";
 
 const QUICK_ACTIONS = [
@@ -44,7 +45,7 @@ export default function DashboardPage() {
         <p className="text-xs font-semibold text-apple-subtext uppercase tracking-widest mb-1">Overview</p>
         <h1 className="text-[28px] font-semibold text-apple-ink tracking-tight">Good morning.</h1>
         <p className="text-sm text-apple-subtext mt-1">
-          Here&apos;s the state of your Microsoft Data prospecting pipeline.
+          Here&apos;s the state of your prospecting pipeline.
         </p>
       </div>
 
@@ -106,28 +107,8 @@ export default function DashboardPage() {
             ))}
           </div>
 
-          {/* Phase roadmap */}
-          <div className="apple-card p-5">
-            <h3 className="text-sm font-semibold text-apple-ink mb-3">Build Roadmap</h3>
-            <div className="space-y-2">
-              {[
-                { phase: "1", label: "UI Shell",    done: true  },
-                { phase: "2", label: "Scraper",     done: false },
-                { phase: "3", label: "Noise Gate",  done: false },
-                { phase: "4", label: "Pitch Gen",   done: false },
-                { phase: "5", label: "Send Pitch",  done: false },
-              ].map(({ phase, label, done }) => (
-                <div key={phase} className="flex items-center gap-2.5">
-                  <div className={`h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0 ${done ? "bg-apple-green text-white" : "bg-apple-bg text-apple-subtext border border-apple-divider"}`}>
-                    {done ? "✓" : phase}
-                  </div>
-                  <span className={`text-xs ${done ? "text-apple-ink font-medium" : "text-apple-subtext"}`}>
-                    Phase {phase}: {label}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
+          {/* Active scoring pack */}
+          <ScoreCard showTiers />
         </div>
       </div>
     </div>

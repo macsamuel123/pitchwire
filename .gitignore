@@ -11,7 +11,7 @@ __pycache__/
 venv/
 .venv/
 *.egg-info/
-signalhunter_dev.db
+pitchwire_dev.db
 
 # Environment
 .env
@@ -39,5 +39,3 @@ docs/*-BRD.md
 frontend/test-results/
 frontend/playwright-report/
 frontend/e2e/.tmp/
-# Screenshots show legacy branding until M13 renames the UI; CI uploads them as an artifact.
-frontend/e2e/__screenshots__/

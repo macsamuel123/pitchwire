@@ -25,3 +25,14 @@ test("M4-C5: the backend rejects a direct call without the token", async ({ requ
   expect(response.status()).toBe(401);
   expect((await request.get(`${BACKEND_URL}/health`)).status()).toBe(200);
 });
+
+test("M7-C9: the sidebar shows the consultancy from config.demo via /config/public", async ({ page }) => {
+  const configCalls: number[] = [];
+  page.on("response", (response) => {
+    if (response.url().includes("/api/backend/config/public")) configCalls.push(response.status());
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.getByTestId("sidebar")).toContainText("Harborline Analytics");
+  expect(configCalls).toEqual([200]);
+});

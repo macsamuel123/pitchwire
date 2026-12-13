@@ -85,8 +85,8 @@ app = FastAPI(
     lifespan=lifespan,
     # Every route requires the API token except GET /health and GET /unsubscribe (auth.EXEMPT).
     dependencies=[Depends(auth.require_token)],
-    title="SignalHunter API",
-    description="Microsoft-stack SMB lead intelligence and pitch management.",
+    title="Pitchwire API",
+    description="Lead intelligence and pitch drafting for consultancies.",
     version="0.2.0",
 )
 
@@ -141,4 +141,4 @@ app.include_router(static_files.router)
 
 @app.get("/health", tags=["meta"])
 def health_check():
-    return {"status": "ok", "service": "SignalHunter API", "version": "0.2.0"}
+    return {"status": "ok", "service": "Pitchwire API", "version": "0.2.0"}
