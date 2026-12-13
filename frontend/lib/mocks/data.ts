@@ -1,6 +1,6 @@
-import type { Capability, Outreach, OutreachWithLead, BlacklistEntry, RedFlagRule, Lead, PipelineStats } from "./types";
+import type { Capability, Outreach, OutreachWithLead, BlacklistEntry, RedFlagRule, Lead, PipelineStats } from "../types";
 
-export { MOCK_LEADS, MOCK_STATS } from "./mock-leads";
+export { MOCK_LEADS, MOCK_STATS } from "./leads";
 
 export const MOCK_CAPABILITIES: Capability[] = [
   {

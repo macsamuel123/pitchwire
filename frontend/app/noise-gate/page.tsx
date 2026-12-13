@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ShieldAlert, Plus, Trash2, ToggleLeft, ToggleRight, AlertTriangle } from "lucide-react";
-import { MOCK_BLACKLIST, MOCK_RED_FLAG_RULES } from "@/lib/mock-data";
+import { MOCK_BLACKLIST, MOCK_RED_FLAG_RULES } from "@/lib/mocks/data";
 import { AppleButton } from "@/components/ui/apple-button";
 import { cn } from "@/lib/utils";
 import type { BlacklistEntry, RedFlagRule } from "@/lib/types";

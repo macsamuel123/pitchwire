@@ -144,15 +144,15 @@ All paid calls go through one place:
 ## M3: Frontend mock mode and Playwright e2e harness
 ui: false
 This milestone adds a mock mode so every screen can be built and checked on mock data, plus Playwright `mock` and `live` projects that later milestones use for screenshots. Screens do not change.
-- [ ] M3-C1: With `NEXT_PUBLIC_USE_MOCKS=1`, `frontend/lib/api.ts` serves every response from `frontend/lib/mocks/`, and the existing `frontend/lib/mock-data.ts` moves into that folder. A vitest test asserts every exported function in `api.ts` resolves in mock mode with no `fetch` call.
-- [ ] M3-C2: `frontend/playwright.config.ts` defines two projects:
+- [x] M3-C1: With `NEXT_PUBLIC_USE_MOCKS=1`, `frontend/lib/api.ts` serves every response from `frontend/lib/mocks/`, and the existing `frontend/lib/mock-data.ts` moves into that folder. A vitest test asserts every exported function in `api.ts` resolves in mock mode with no `fetch` call.
+- [x] M3-C2: `frontend/playwright.config.ts` defines two projects:
   - `mock` starts the frontend with `NEXT_PUBLIC_USE_MOCKS=1`.
   - `live` first runs `alembic upgrade head` on a fresh SQLite file. It then starts uvicorn with `FAKE_PROVIDERS=true` and starts the frontend against it.
 
   `make e2e` runs both projects.
-- [ ] M3-C3: A `mock` e2e test visits `/`, `/leads`, `/leads/1`, `/capabilities`, `/noise-gate`, `/outreach` and `/settings`. On each page it asserts that `data-testid="sidebar"` is visible. It saves a desktop screenshot and a phone screenshot (iPhone 13 viewport) to `frontend/e2e/__screenshots__/`.
-- [ ] M3-C4: A `live` e2e test loads `/leads` and asserts that every request to the API returned 2xx.
-- [ ] M3-C5: CI also runs `make e2e`, and a test asserts the workflow invokes the target.
+- [x] M3-C3: A `mock` e2e test visits `/`, `/leads`, `/leads/1`, `/capabilities`, `/noise-gate`, `/outreach` and `/settings`. On each page it asserts that `data-testid="sidebar"` is visible. It saves a desktop screenshot and a phone screenshot (iPhone 13 viewport) to `frontend/e2e/__screenshots__/`.
+- [x] M3-C4: A `live` e2e test loads `/leads` and asserts that every request to the API returned 2xx.
+- [x] M3-C5: CI also runs `make e2e`, and a test asserts the workflow invokes the target.
 
 ## M4: Backend access token and server-side API proxy
 ui: false

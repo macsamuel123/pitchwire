@@ -1,4 +1,5 @@
 import type { Lead, PipelineStats, Capability, PitchDeck, OutreachWithLead } from "./types";
+import { mockApi } from "./mocks/api";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -16,7 +17,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 // ── Leads ────────────────────────────────────────────────────────────────────
 
-export const api = {
+export const liveApi = {
   leads: {
     list: (status?: string): Promise<Lead[]> =>
       request(`/leads/${status ? `?status=${status}` : ""}`),
@@ -160,3 +161,11 @@ export const api = {
       request(`/capabilities/${id}`, { method: "DELETE" }),
   },
 };
+
+export type Api = typeof liveApi;
+
+/** True when the UI should run on lib/mocks/ instead of the backend (dev and e2e only). */
+export const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "1";
+
+/** The only way client code reaches the backend. */
+export const api: Api = USE_MOCKS ? mockApi : liveApi;
