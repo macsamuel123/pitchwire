@@ -1,7 +1,8 @@
 import type { Lead, PipelineStats, Capability, PitchDeck, OutreachWithLead } from "./types";
 import { mockApi } from "./mocks/api";
 
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+/** Live mode talks only to the same-origin proxy, which adds the API token on the server. */
+export const BASE = "/api/backend";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {

@@ -1,0 +1,56 @@
+/**
+ * Server-side proxy from the browser to the backend (M4).
+ *
+ * The browser calls /api/backend/<path>. This handler forwards the method, query string and
+ * body to BACKEND_URL and adds `Authorization: Bearer <API_TOKEN>`. Both variables are read
+ * on the server only, so the token never reaches the client bundle.
+ */
+import { NextRequest } from "next/server";
+
+export const dynamic = "force-dynamic";
+
+const FORWARDED_REQUEST_HEADERS = ["content-type", "accept"];
+const FORWARDED_RESPONSE_HEADERS = ["content-type", "content-disposition", "cache-control"];
+
+type Context = { params: { path: string[] } };
+
+async function proxy(request: NextRequest, { params }: Context): Promise<Response> {
+  const backend = process.env.BACKEND_URL;
+  const token = process.env.API_TOKEN;
+  if (!backend || !token) {
+    return Response.json({ detail: "Backend proxy is not configured" }, { status: 500 });
+  }
+
+  const target = new URL(`${backend.replace(/\/$/, "")}/${params.path.map(encodeURIComponent).join("/")}`);
+  // FastAPI list routes end in a slash; keep the caller's trailing slash.
+  if (request.nextUrl.pathname.endsWith("/")) target.pathname += "/";
+  target.search = request.nextUrl.search;
+
+  const headers = new Headers({ Authorization: `Bearer ${token}` });
+  for (const name of FORWARDED_REQUEST_HEADERS) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+
+  const hasBody = !["GET", "HEAD"].includes(request.method);
+  const upstream = await fetch(target, {
+    method: request.method,
+    headers,
+    body: hasBody ? await request.arrayBuffer() : undefined,
+    cache: "no-store",
+    redirect: "manual",
+  });
+
+  const responseHeaders = new Headers();
+  for (const name of FORWARDED_RESPONSE_HEADERS) {
+    const value = upstream.headers.get(name);
+    if (value) responseHeaders.set(name, value);
+  }
+  return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+}
+
+export const GET = proxy;
+export const POST = proxy;
+export const PUT = proxy;
+export const PATCH = proxy;
+export const DELETE = proxy;

@@ -21,7 +21,7 @@ test:
 	npm --prefix frontend test
 
 build:
-	npm --prefix frontend run build
+	cd frontend && BUILD_LEAK_TEST=1 npx vitest run lib/build-leak.test.ts
 
 e2e:
 	cd frontend && E2E_TARGET=mock PYTHON=$(PYTHON) npx playwright test --project=mock

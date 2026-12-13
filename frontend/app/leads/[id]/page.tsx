@@ -398,7 +398,7 @@ export default function LeadDetailPage() {
                         <ExternalLink className="h-3.5 w-3.5 flex-shrink-0 text-apple-blue" />
                       )}
                       <a
-                        href={`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001"}${deck.deck_url}`}
+                        href={`/api/backend${deck.deck_url}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-sm text-apple-blue hover:underline truncate"

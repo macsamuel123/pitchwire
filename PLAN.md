@@ -157,11 +157,11 @@ This milestone adds a mock mode so every screen can be built and checked on mock
 ## M4: Backend access token and server-side API proxy
 ui: false
 This milestone closes the unauthenticated public backend. The backend requires a shared bearer token. The browser calls a Next.js route handler, which adds the token on the server, so the token never ships to the client. Screens do not change.
-- [ ] M4-C1: `backend/auth.py` adds a dependency on every router. When `Authorization: Bearer <API_TOKEN>` is missing or wrong, the request gets 401. Only `GET /health` and `GET /unsubscribe` are exempt. A test walks `app.routes` and asserts every route except those two returns 401 without the header and passes auth with it. The comparison uses `hmac.compare_digest` (AST test).
-- [ ] M4-C2: Startup raises if `API_TOKEN` is unset or shorter than 32 characters, unless `ENVIRONMENT=dev` and `FAKE_PROVIDERS=true`. Tests cover all three cases. The `client` fixture sends a test token.
-- [ ] M4-C3: `frontend/app/api/backend/[...path]/route.ts` forwards the method, query string and body to `BACKEND_URL` and adds the bearer header from the server-only `API_TOKEN`. In live mode, `lib/api.ts` calls only `/api/backend/...`. `NEXT_PUBLIC_API_URL` no longer appears in any tracked file (grep test). A vitest test checks that the proxy forwards a request and sets the header.
-- [ ] M4-C4: A build-time test runs `npm run build` with `API_TOKEN=sentinel-token-0123456789abcdef0123` and asserts the sentinel appears nowhere under `frontend/.next/static/`.
-- [ ] M4-C5: The `live` Playwright project starts the backend with `API_TOKEN` set and the frontend with `BACKEND_URL` and `API_TOKEN` set, and the M3 live test still passes. A second live test calls the backend directly without a token and gets 401.
+- [x] M4-C1: `backend/auth.py` adds a dependency on every router. When `Authorization: Bearer <API_TOKEN>` is missing or wrong, the request gets 401. Only `GET /health` and `GET /unsubscribe` are exempt. A test walks `app.routes` and asserts every route except those two returns 401 without the header and passes auth with it. The comparison uses `hmac.compare_digest` (AST test).
+- [x] M4-C2: Startup raises if `API_TOKEN` is unset or shorter than 32 characters, unless `ENVIRONMENT=dev` and `FAKE_PROVIDERS=true`. Tests cover all three cases. The `client` fixture sends a test token.
+- [x] M4-C3: `frontend/app/api/backend/[...path]/route.ts` forwards the method, query string and body to `BACKEND_URL` and adds the bearer header from the server-only `API_TOKEN`. In live mode, `lib/api.ts` calls only `/api/backend/...`. `NEXT_PUBLIC_API_URL` no longer appears in any tracked file (grep test). A vitest test checks that the proxy forwards a request and sets the header.
+- [x] M4-C4: A build-time test runs `npm run build` with `API_TOKEN=sentinel-token-0123456789abcdef0123` and asserts the sentinel appears nowhere under `frontend/.next/static/`.
+- [x] M4-C5: The `live` Playwright project starts the backend with `API_TOKEN` set and the frontend with `BACKEND_URL` and `API_TOKEN` set, and the M3 live test still passes. A second live test calls the backend directly without a token and gets 401.
 
 ## M5: Spend view
 ui: true

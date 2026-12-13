@@ -14,7 +14,9 @@ export ENVIRONMENT=dev
 export CONSULTANCY_CONFIG=../config.demo
 export SCHEDULER_ENABLED=false
 export SEARCH_ON_STARTUP=false
-export ALLOWED_ORIGINS="${FRONTEND_ORIGIN:-http://localhost:3200}"
+# API_TOKEN comes from playwright.config.ts; the browser never talks to this server directly.
+: "${API_TOKEN:?API_TOKEN must be set for the live e2e backend}"
+export API_TOKEN
 
 PYTHON="${PYTHON:-python}"
 "$PYTHON" -m alembic -c alembic/alembic.ini upgrade head
