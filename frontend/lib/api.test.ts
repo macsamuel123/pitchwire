@@ -1,0 +1,107 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/** Sample arguments for every api function, keyed by "group.fn". */
+const ARGS: Record<string, unknown[]> = {
+  "leads.list": [],
+  "leads.stats": [],
+  "leads.get": [1],
+  "leads.create": [{ company_name: "Northwind Freight Example", job_title: "Data Analyst" }],
+  "leads.approve": [1],
+  "leads.reject": [2, "Not a fit"],
+  "leads.delete": [3],
+  "pitch.generate": [1],
+  "contacts.get": [1],
+  "contacts.enrich": [1],
+  "scraper.fetchJob": ["https://jobs.example/1"],
+  "scraper.run": [],
+  "scraper.status": [],
+  "scraper.getQueries": [],
+  "scraper.setQueries": [["analyst"]],
+  "outreach.list": [],
+  "outreach.sendPitch": [1, "jane@client.example", "Hello"],
+  "decks.create": [1],
+  "decks.list": [1],
+  "decks.upload": [1, new File(["deck"], "deck.pdf")],
+  "blacklist.add": ["Example Staffing"],
+  "capabilities.list": [],
+  "capabilities.create": [
+    {
+      asset_name: "Example",
+      description: "Example",
+      tech_tags: [],
+      asset_type: "case_study",
+      url: "https://example.com",
+      signal_match: [],
+      client_industry: "Retail",
+    },
+  ],
+  "capabilities.update": [
+    1,
+    {
+      asset_name: "Example",
+      description: "Example",
+      tech_tags: [],
+      asset_type: "case_study",
+      url: "https://example.com",
+      signal_match: [],
+      client_industry: "Retail",
+    },
+  ],
+  "capabilities.delete": [1],
+};
+
+describe("api in mock mode", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_USE_MOCKS", "1");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("M3-C1: every exported api function resolves without calling fetch", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const { api, USE_MOCKS } = await import("./api");
+    expect(USE_MOCKS).toBe(true);
+
+    const called: string[] = [];
+    for (const [group, fns] of Object.entries(api)) {
+      for (const [name, fn] of Object.entries(fns as Record<string, (...a: unknown[]) => Promise<unknown>>)) {
+        const key = `${group}.${name}`;
+        expect(ARGS, `add sample args for ${key}`).toHaveProperty(key);
+        await fn(...ARGS[key]); // rejects (and fails the test) if the mock throws
+        called.push(key);
+      }
+    }
+
+    expect(called.sort()).toEqual(Object.keys(ARGS).sort());
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("M3-C1: mutations are visible to later reads", async () => {
+    const { api } = await import("./api");
+    await api.leads.approve(1);
+    expect((await api.leads.get(1)).status).toBe("APPROVED");
+  });
+});
+
+describe("api in live mode", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("uses fetch when mocks are off", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_USE_MOCKS", "");
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify([]), { status: 200 }));
+    const { api, USE_MOCKS } = await import("./api");
+    expect(USE_MOCKS).toBe(false);
+    await api.leads.list();
+    expect(fetchSpy).toHaveBeenCalledOnce();
+  });
+});

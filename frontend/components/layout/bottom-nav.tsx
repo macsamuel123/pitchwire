@@ -20,7 +20,7 @@ export function BottomNav() {
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-50 md:hidden bg-white/90 backdrop-blur-xl border-t border-[#E8E8ED] safe-area-bottom">
+    <nav data-testid="bottom-nav" className="fixed bottom-0 inset-x-0 z-50 md:hidden bg-white/90 backdrop-blur-xl border-t border-[#E8E8ED] safe-area-bottom">
       <div className="flex items-stretch h-16">
         {NAV_ITEMS.map(({ href, label, icon: Icon, badge }) => {
           const active = isActive(href);

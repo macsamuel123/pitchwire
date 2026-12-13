@@ -41,7 +41,7 @@ export function Sidebar() {
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
   return (
-    <aside className="fixed inset-y-0 left-0 w-56 bg-[#FAFAFA] border-r border-[#E8E8ED] hidden md:flex flex-col z-40">
+    <aside data-testid="sidebar" className="fixed inset-y-0 left-0 w-56 bg-[#FAFAFA] border-r border-[#E8E8ED] hidden md:flex flex-col z-40">
       {/* Logo */}
       <div className="h-14 flex items-center gap-2.5 px-5 border-b border-[#E8E8ED]">
         <div className="h-7 w-7 rounded-lg bg-apple-blue flex items-center justify-center shadow-apple-button flex-shrink-0">

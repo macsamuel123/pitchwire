@@ -1,4 +1,4 @@
-import type { Lead } from "./types";
+import type { Lead } from "../types";
 
 const nullContact = {
   contact_name: null,

@@ -1,11 +1,12 @@
-# Pitchwire developer commands. CI runs: make install lint typecheck test build
+# Pitchwire developer commands. CI runs: make install lint typecheck test build e2e
 PYTHON ?= python
 
-.PHONY: install lint typecheck test build migrate dev cost
+.PHONY: install lint typecheck test build e2e migrate dev cost
 
 install:
 	$(PYTHON) -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 	npm ci --prefix frontend
+	cd frontend && npx playwright install chromium
 
 lint:
 	cd backend && ruff check . && ruff format --check .
@@ -21,6 +22,10 @@ test:
 
 build:
 	npm --prefix frontend run build
+
+e2e:
+	cd frontend && E2E_TARGET=mock PYTHON=$(PYTHON) npx playwright test --project=mock
+	cd frontend && E2E_TARGET=live PYTHON=$(PYTHON) npx playwright test --project=live
 
 migrate:
 	cd backend && alembic -c alembic/alembic.ini upgrade head

@@ -34,3 +34,10 @@ frontend/tsconfig.tsbuildinfo
 .banned-strings
 docs/BUILD_BRIEF.md
 docs/*-BRD.md
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e/.tmp/
+# Screenshots show legacy branding until M13 renames the UI; CI uploads them as an artifact.
+frontend/e2e/__screenshots__/

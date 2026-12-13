@@ -4,7 +4,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { PipelineFunnel } from "@/components/dashboard/pipeline-funnel";
 import { SignalBreakdown } from "@/components/dashboard/signal-breakdown";
 import { RecentLeads } from "@/components/dashboard/recent-leads";
-import { MOCK_LEADS, MOCK_STATS } from "@/lib/mock-data";
+import { MOCK_LEADS, MOCK_STATS } from "@/lib/mocks/data";
 
 const QUICK_ACTIONS = [
   {
