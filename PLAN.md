@@ -166,16 +166,16 @@ This milestone closes the unauthenticated public backend. The backend requires a
 ## M5: Spend view
 ui: true
 This milestone adds the brief's Spend view: one new page, `/spend`, reachable from the existing sidebar and bottom nav and built with existing components. It is built on mock data first, then wired to the backend. On a phone it only needs to be readable.
-- [ ] M5-C1: In the `mock` project, `/spend` shows four things:
+- [x] M5-C1: In the `mock` project, `/spend` shows four things:
   - spend today;
   - spend over the last 7 days;
   - the per-run and per-day caps, with today's remaining budget;
   - a by-feature table.
 
   It uses the existing `StatCard` and table components. Desktop and phone (iPhone 13 viewport) screenshots are saved.
-- [ ] M5-C2: `GET /spend` returns `{today_micros, week_micros, by_feature: [{feature, micros}], caps: {per_run_micros, per_day_micros}, remaining_today_micros, paid_api_calls_today: [{provider, count}]}`, and every value is an integer. An API test seeds usage rows and asserts the values.
-- [ ] M5-C3: The frontend formats micros as dollars only for display. A vitest test checks that `1234567` micros renders as `$1.23`. Spend data is fetched through `lib/api.ts` using `queryKeys.spend`.
-- [ ] M5-C4: The sidebar and the bottom nav each have a "Spend" link (Playwright). The M3 route test now covers 8 routes, including `/spend`.
+- [x] M5-C2: `GET /spend` returns `{today_micros, week_micros, by_feature: [{feature, micros}], caps: {per_run_micros, per_day_micros}, remaining_today_micros, paid_api_calls_today: [{provider, count}]}`, and every value is an integer. An API test seeds usage rows and asserts the values.
+- [x] M5-C3: The frontend formats micros as dollars only for display. A vitest test checks that `1234567` micros renders as `$1.23`. Spend data is fetched through `lib/api.ts` using `queryKeys.spend`.
+- [x] M5-C4: The sidebar and the bottom nav each have a "Spend" link (Playwright). The M3 route test now covers 8 routes, including `/spend`.
 
 ## M6: Config layer: schemas, loader, fail-fast validation and the Harborline demo config
 ui: false

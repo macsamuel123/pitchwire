@@ -22,6 +22,7 @@ const ARGS: Record<string, unknown[]> = {
   "decks.create": [1],
   "decks.list": [1],
   "decks.upload": [1, new File(["deck"], "deck.pdf")],
+  "spend.get": [],
   "blacklist.add": ["Example Staffing"],
   "capabilities.list": [],
   "capabilities.create": [

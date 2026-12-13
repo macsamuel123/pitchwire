@@ -1,4 +1,4 @@
-import type { Capability, Outreach, OutreachWithLead, BlacklistEntry, RedFlagRule, Lead, PipelineStats } from "../types";
+import type { Capability, Outreach, OutreachWithLead, BlacklistEntry, RedFlagRule, Lead, PipelineStats, SpendSummary } from "../types";
 
 export { MOCK_LEADS, MOCK_STATS } from "./leads";
 
@@ -205,3 +205,24 @@ export const MOCK_RED_FLAG_RULES: RedFlagRule[] = [
     category: "staffing_model",
   },
 ];
+
+// ─── Spend (integer micro-dollars) ───────────────────────────────────────────
+
+export const MOCK_SPEND: SpendSummary = {
+  today_micros: 412_350,
+  week_micros: 3_168_900,
+  by_feature: [
+    { feature: "deck_html", micros: 2_401_200 },
+    { feature: "pitch", micros: 611_450 },
+    { feature: "deck_use_cases", micros: 98_100 },
+    { feature: "deck_research", micros: 52_300 },
+    { feature: "lead_embedding", micros: 5_850 },
+  ],
+  caps: { per_run_micros: 2_000_000, per_day_micros: 10_000_000 },
+  remaining_today_micros: 9_587_650,
+  paid_api_calls_today: [
+    { provider: "adzuna", count: 18 },
+    { provider: "hunter", count: 6 },
+    { provider: "serpapi", count: 4 },
+  ],
+};

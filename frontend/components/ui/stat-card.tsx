@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 interface StatCardProps {
   label: string;
-  value: number;
+  value: number | string;
   color?: "default" | "blue" | "green" | "red" | "orange";
 }
 

@@ -92,7 +92,7 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _today_start() -> datetime:
+def today_start() -> datetime:
     now = utcnow()
     return now.replace(hour=0, minute=0, second=0, microsecond=0)
 
@@ -233,7 +233,7 @@ def check_llm_budget(estimate_micros: int) -> RunState:
     run = current_run()
     with _session() as session:
         run_spent = _llm_spend(session, run_id=run.run_id)
-        day_spent = _llm_spend(session, since=_today_start())
+        day_spent = _llm_spend(session, since=today_start())
     run_cap = usd_cap_micros("MAX_COST_PER_RUN_USD")
     if run_spent + estimate_micros > run_cap:
         raise _trip(run, CAP_PER_RUN, run_spent, run_cap)
@@ -299,7 +299,7 @@ def check_and_record_api_call(provider: str, feature: str) -> RunState:
             if used >= limit:
                 raise _trip(run, CAP_ENRICH_CALLS, used, limit)
         if provider not in FREE_PROVIDERS:
-            used = _api_calls(session, since=_today_start(), paid_only=True)
+            used = _api_calls(session, since=today_start(), paid_only=True)
             limit = call_cap("MAX_PAID_API_CALLS_PER_DAY")
             if used >= limit:
                 raise _trip(run, CAP_PAID_API_DAY, used, limit)

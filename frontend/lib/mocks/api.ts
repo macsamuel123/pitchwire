@@ -7,7 +7,7 @@
  */
 import type { Api } from "../api";
 import type { Capability, Lead, PitchDeck } from "../types";
-import { MOCK_CAPABILITIES, MOCK_LEADS, MOCK_OUTREACH, MOCK_STATS } from "./data";
+import { MOCK_CAPABILITIES, MOCK_LEADS, MOCK_OUTREACH, MOCK_SPEND, MOCK_STATS } from "./data";
 
 const MOCK_QUERIES = [
   "data engineer",
@@ -167,6 +167,10 @@ export const mockApi: Api = {
       decks.push(deck);
       return resolve(deck);
     },
+  },
+
+  spend: {
+    get: async () => resolve(MOCK_SPEND),
   },
 
   blacklist: {
