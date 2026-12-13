@@ -25,6 +25,21 @@ os.environ["DATABASE_URL"] = f"sqlite:///{UNMIGRATED_DB_PATH}"
 os.environ["ENVIRONMENT"] = "test"
 os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["SEARCH_ON_STARTUP"] = "false"
+# Every provider is faked (INV-12), and nothing is traced or alerted unless a test opts in.
+os.environ["FAKE_PROVIDERS"] = "true"
+for _name in (
+    "LANGFUSE_PUBLIC_KEY",
+    "LANGFUSE_SECRET_KEY",
+    "OWNER_ALERT_WEBHOOK_URL",
+    "LLM_MODEL_DEFAULT",
+    "LLM_MODEL_FAST",
+    "MAX_COST_PER_RUN_USD",
+    "MAX_COST_PER_DAY_USD",
+    "MAX_SEARCH_CALLS_PER_RUN",
+    "MAX_ENRICH_CALLS_PER_RUN",
+    "MAX_PAID_API_CALLS_PER_DAY",
+):
+    os.environ.pop(_name, None)
 
 LOCALHOST = ["127.0.0.1", "localhost", "::1"]
 
@@ -52,12 +67,36 @@ def downgrade(url: str, revision: str = "base") -> None:
     command.downgrade(alembic_config(url), revision)
 
 
+@pytest.fixture(autouse=True)
+def _isolated_providers() -> Iterator[None]:
+    """Each test starts with no tracing client and empty fake call logs."""
+    from fakes.http import fake_calls
+    from fakes.llm import fake_embeddings, fake_llm
+    from fakes.smtp import fake_smtp
+    from services import llm
+
+    llm.set_langfuse_client(None)
+    fake_llm.calls.clear()
+    fake_embeddings.calls.clear()
+    fake_calls.clear()
+    fake_smtp.sent.clear()
+    yield
+    llm.reset_langfuse_client()
+
+
 @pytest.fixture
-def db_engine(tmp_path: Path) -> Iterator[Engine]:
-    """A fresh SQLite database, migrated with ``alembic upgrade head``, one per test."""
+def db_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
+    """A fresh SQLite database, migrated with ``alembic upgrade head``, one per test.
+
+    ``db.SessionLocal`` points at it too, so code that opens its own sessions (run scopes,
+    usage rows) writes here.
+    """
+    import db as app_db
+
     url = f"sqlite:///{tmp_path / 'test.db'}"
     migrate(url)
     engine = create_engine(url)
+    monkeypatch.setattr(app_db, "SessionLocal", sessionmaker(bind=engine, autoflush=False))
     yield engine
     engine.dispose()
 

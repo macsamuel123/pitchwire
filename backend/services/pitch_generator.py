@@ -1,21 +1,11 @@
-import os
 from typing import List, Optional
 
-import anthropic
-
-_client: Optional[anthropic.Anthropic] = None
+from services import llm
 
 SYSTEM_PROMPT = """You are a pitch writer for a Microsoft-focused data analytics boutique.
 Write concise, high-value cold outreach emails. Keep them under 150 words.
 Lead with the prospect's pain, match it to a specific capability, end with one clear CTA.
 No fluff. No generic lines. Sound like a peer, not a vendor."""
-
-
-def _get_client() -> anthropic.Anthropic:
-    global _client
-    if _client is None:
-        _client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
-    return _client
 
 
 def generate_pitch(
@@ -51,10 +41,4 @@ Greeting: {greeting}
 
 Output ONLY the email body. No subject line. No metadata."""
 
-    message = _get_client().messages.create(
-        model="claude-sonnet-4-6",
-        max_tokens=400,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": user_prompt}],
-    )
-    return message.content[0].text.strip()  # type: ignore[union-attr]  # replaced by llm.py in M2
+    return llm.complete("pitch", user_prompt, max_tokens=400, system=SYSTEM_PROMPT)

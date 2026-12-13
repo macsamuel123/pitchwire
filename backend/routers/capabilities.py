@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from db import get_db
-from services import embedding_service, vector_search
+from services import budget, embedding_service, vector_search
 
 router = APIRouter(prefix="/capabilities", tags=["capabilities"])
 
@@ -25,12 +25,15 @@ def get_capability(cap_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/", response_model=schemas.CapabilityRead, status_code=201)
+@budget.run_scoped("api:capabilities_create")
 def create_capability(body: schemas.CapabilityCreate, db: Session = Depends(get_db)):
     cap = models.Capability(**body.model_dump())
     # Auto-embed description if OPENAI_API_KEY is set
     if body.description:
         try:
-            cap.vector_embedding = embedding_service.embed(body.description)
+            cap.vector_embedding = embedding_service.embed(body.description, "capability_embedding")
+        except budget.BudgetExceeded:
+            raise
         except Exception:
             pass
     db.add(cap)
@@ -40,6 +43,7 @@ def create_capability(body: schemas.CapabilityCreate, db: Session = Depends(get_
 
 
 @router.post("/{cap_id}/embed", response_model=schemas.CapabilityRead)
+@budget.run_scoped("api:capabilities_embed")
 def embed_capability(cap_id: int, db: Session = Depends(get_db)):
     """(Re-)generate the vector embedding for a capability."""
     cap = db.get(models.Capability, cap_id)
@@ -47,7 +51,7 @@ def embed_capability(cap_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail=f"Capability {cap_id} not found")
     if not cap.description:
         raise HTTPException(status_code=400, detail="Capability has no description to embed")
-    cap.vector_embedding = embedding_service.embed(cap.description)
+    cap.vector_embedding = embedding_service.embed(cap.description, "capability_embedding")
     db.commit()
     db.refresh(cap)
     return cap
@@ -71,17 +75,19 @@ def find_similar(
 
 
 @router.post("/search", response_model=List[schemas.SimilarCapability])
+@budget.run_scoped("api:capabilities_search")
 def search_by_text(
     query: str = Body(..., embed=True),
     top_k: int = Body(5, embed=True),
     db: Session = Depends(get_db),
 ):
     """Semantic search: embed a free-text query and return similar capabilities."""
-    embedding = embedding_service.embed(query)
+    embedding = embedding_service.embed(query, "capability_search")
     return vector_search.find_similar_capabilities(db, embedding, top_k=top_k)
 
 
 @router.put("/{cap_id}", response_model=schemas.CapabilityRead)
+@budget.run_scoped("api:capabilities_update")
 def update_capability(cap_id: int, body: schemas.CapabilityCreate, db: Session = Depends(get_db)):
     cap = db.get(models.Capability, cap_id)
     if not cap:
@@ -90,7 +96,9 @@ def update_capability(cap_id: int, body: schemas.CapabilityCreate, db: Session =
         setattr(cap, field, value)
     if body.description:
         try:
-            cap.vector_embedding = embedding_service.embed(body.description)
+            cap.vector_embedding = embedding_service.embed(body.description, "capability_embedding")
+        except budget.BudgetExceeded:
+            raise
         except Exception:
             pass
     db.commit()

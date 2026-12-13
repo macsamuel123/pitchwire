@@ -9,7 +9,7 @@ load_dotenv()
 
 import models
 from db import SessionLocal
-from services import embedding_service
+from services import budget, embedding_service, llm
 
 CAPABILITIES = [
     {
@@ -133,8 +133,12 @@ def seed():
         for data in CAPABILITIES:
             cap = models.Capability(**data)
             try:
-                cap.vector_embedding = embedding_service.embed(data["description"])
+                cap.vector_embedding = embedding_service.embed(
+                    data["description"], "capability_embedding"
+                )
                 print(f"  Embedded: {data['asset_name']}")
+            except budget.BudgetExceeded:
+                raise
             except Exception as e:
                 print(f"  Embedding failed for {data['asset_name']}: {e}")
             db.add(cap)
@@ -146,4 +150,8 @@ def seed():
 
 
 if __name__ == "__main__":
-    seed()
+    try:
+        with budget.run_scope("cli:seed_capabilities"):
+            seed()
+    finally:
+        llm.flush()

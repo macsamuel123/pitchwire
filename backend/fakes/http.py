@@ -1,0 +1,49 @@
+"""Fake job-board, enrichment and web responses for paid_api when FAKE_PROVIDERS=true."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+import httpx
+
+FAKE_POSTING = {
+    "company": {"display_name": "Northwind Freight Example"},
+    "title": "Supply Chain Data Analyst",
+    "redirect_url": "https://jobs.example/postings/1",
+    "description": "Fictional posting used by the fake job board.",
+    "created": "2026-12-01T00:00:00Z",
+}
+
+CANNED_JSON: dict[str, Any] = {
+    "adzuna": {"results": [FAKE_POSTING]},
+    "theirstack": {"data": []},
+    "serpapi": {"jobs_results": [], "organic_results": []},
+    "jsearch": {"data": []},
+    "careerjet": {"jobs": []},
+    "apollo": {"people": []},
+    "hunter": {"data": {"domain": None, "emails": [], "email": None}},
+    "scraperapi": {},
+    "heygen": {"data": {"video_id": "fake-video", "status": "processing"}},
+    "msgraph": {"id": "fake-item", "link": {"webUrl": "https://example.com/fake-deck"}},
+}
+
+
+@dataclass
+class FakeHttpClient:
+    """Stands in for httpx.AsyncClient and records every request."""
+
+    provider: str
+    calls: list[dict[str, Any]] = field(default_factory=list)
+
+    async def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        self.calls.append({"provider": self.provider, "method": method, "url": url, **kwargs})
+        fake_calls.append({"provider": self.provider, "method": method, "url": url})
+        request = httpx.Request(method, url)
+        if self.provider in CANNED_JSON:
+            return httpx.Response(200, json=CANNED_JSON[self.provider], request=request)
+        return httpx.Response(200, text="<html><body>Fake page</body></html>", request=request)
+
+
+# Every fake HTTP call in this process, for assertions.
+fake_calls: list[dict[str, Any]] = []

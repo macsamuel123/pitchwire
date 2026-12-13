@@ -1,7 +1,7 @@
 # Pitchwire developer commands. CI runs: make install lint typecheck test build
 PYTHON ?= python
 
-.PHONY: install lint typecheck test build migrate dev
+.PHONY: install lint typecheck test build migrate dev cost
 
 install:
 	$(PYTHON) -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
@@ -29,3 +29,6 @@ dev:
 	trap 'kill 0' EXIT; \
 	(cd backend && uvicorn main:app --reload --port 8000) & \
 	npm --prefix frontend run dev
+
+cost:
+	cd backend && $(PYTHON) -m cli.cost

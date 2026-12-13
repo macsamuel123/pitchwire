@@ -10,12 +10,15 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+import runtime
 from routers import assessments, capabilities, contacts, leads, media, noise_gate, outreach, scraper
-from services import job_searcher
+from services import budget, job_searcher, llm
+from services.errors import ProviderError
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -26,14 +29,26 @@ def _flag(name: str) -> bool:
     return os.environ.get(name, "false").strip().lower() == "true"
 
 
+async def scheduled_search(name: str = "cron:job_search") -> None:
+    """One scheduled search cycle in its own run scope, so its spend is capped and traced."""
+    try:
+        with budget.run_scope(name):
+            await job_searcher.run_search_cycle()
+    except budget.BudgetExceeded as exc:
+        logger.error("Scheduled search stopped: %s", exc)
+    finally:
+        llm.flush()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Nothing that costs money or calls the network runs at import or startup unless asked to.
+    runtime.check_startup()
     scheduler = AsyncIOScheduler()
     app.state.scheduler = scheduler
     if _flag("SCHEDULER_ENABLED"):
         scheduler.add_job(
-            job_searcher.run_search_cycle,
+            scheduled_search,
             "interval",
             hours=6,
             id="job_search",
@@ -42,12 +57,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         scheduler.start()
         logger.info("APScheduler started: job search runs every 6 hours")
     if _flag("SEARCH_ON_STARTUP"):
-        asyncio.create_task(job_searcher.run_search_cycle())
+        asyncio.create_task(scheduled_search("cron:startup_search"))
     try:
         yield
     finally:
         if scheduler.running:
             scheduler.shutdown(wait=False)
+        llm.flush()
 
 
 app = FastAPI(
@@ -56,6 +72,25 @@ app = FastAPI(
     description="Microsoft-stack SMB lead intelligence and pitch management.",
     version="0.2.0",
 )
+
+
+@app.exception_handler(budget.BudgetExceeded)
+async def _budget_exceeded(request: Request, exc: budget.BudgetExceeded) -> JSONResponse:
+    return JSONResponse(
+        status_code=402,
+        content={
+            "detail": "Budget cap reached",
+            "cap": exc.cap,
+            "spent": exc.spent,
+            "limit": exc.limit,
+        },
+    )
+
+
+@app.exception_handler(ProviderError)
+async def _provider_error(request: Request, exc: ProviderError) -> JSONResponse:
+    return JSONResponse(status_code=502, content={"detail": str(exc)})
+
 
 _extra_origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 

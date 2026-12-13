@@ -3,7 +3,7 @@ import os
 import urllib.parse
 from typing import Any, Dict, Optional
 
-import httpx
+from services import budget, paid_api
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +54,7 @@ async def _resolve_domain(company_name: str, company_domain: str, hunter_key: st
         return company_domain or ""
 
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with paid_api.client("hunter", "enrich", timeout=10) as client:
             resp = await client.get(
                 f"{HUNTER_URL}/domain-search",
                 params={"company": company_name, "api_key": hunter_key, "limit": 1},
@@ -63,6 +63,8 @@ async def _resolve_domain(company_name: str, company_domain: str, hunter_key: st
                 found = resp.json().get("data", {}).get("domain", "")
                 if found:
                     return found
+    except budget.BudgetExceeded:
+        raise
     except Exception:
         pass
 
@@ -89,7 +91,7 @@ async def enrich_from_apollo(
 
     async def _search(extra: dict) -> list:
         payload = {**base_payload, **extra}
-        async with httpx.AsyncClient(timeout=15) as client:
+        async with paid_api.client("apollo", "enrich", timeout=15) as client:
             resp = await client.post(
                 f"{APOLLO_URL}/people/search",
                 json=payload,
@@ -141,7 +143,7 @@ async def enrich_from_hunter(
     else:
         return None
 
-    async with httpx.AsyncClient(timeout=15) as client:
+    async with paid_api.client("hunter", "enrich", timeout=15) as client:
         resp = await client.get(f"{HUNTER_URL}/domain-search", params=params)
         if resp.status_code != 200:
             return None
@@ -195,7 +197,7 @@ async def enrich_email_by_name(
         return None
 
     try:
-        async with httpx.AsyncClient(timeout=15) as client:
+        async with paid_api.client("hunter", "enrich", timeout=15) as client:
             resp = await client.get(f"{HUNTER_URL}/email-finder", params=params)
             if resp.status_code != 200:
                 logger.warning(
@@ -208,6 +210,8 @@ async def enrich_email_by_name(
             if email and confidence >= 50:
                 logger.info(f"Hunter email-finder: {email} ({confidence}% confidence)")
                 return email
+    except budget.BudgetExceeded:
+        raise
     except Exception as e:
         logger.warning(f"Hunter email-finder error: {e}")
     return None
@@ -238,7 +242,7 @@ async def enrich_from_serpapi(
 
     query = f'site:linkedin.com/in "{company_name}"'
 
-    async with httpx.AsyncClient(timeout=15) as client:
+    async with paid_api.client("serpapi", "enrich", timeout=15) as client:
         resp = await client.get(
             "https://serpapi.com/search",
             params={"q": query, "api_key": key, "engine": "google", "num": 5},
@@ -336,11 +340,15 @@ async def enrich_from_duckduckgo(company_name: str) -> Optional[Dict[str, Any]]:
     }
 
     try:
-        async with httpx.AsyncClient(timeout=15, headers=headers, follow_redirects=True) as client:
+        async with paid_api.client(
+            "duckduckgo", "enrich", timeout=15, headers=headers, follow_redirects=True
+        ) as client:
             resp = await client.post("https://html.duckduckgo.com/html/", data={"q": query})
             if resp.status_code != 200:
                 logger.debug(f"DuckDuckGo returned {resp.status_code} for '{company_name}'")
                 return None
+    except budget.BudgetExceeded:
+        raise
     except Exception as e:
         logger.warning(f"DuckDuckGo LinkedIn search error: {e}")
         return None
@@ -357,6 +365,8 @@ async def enrich_from_duckduckgo(company_name: str) -> Optional[Dict[str, Any]]:
             try:
                 params = urllib.parse.parse_qs(urllib.parse.urlparse(href).query)
                 real_url = urllib.parse.unquote(params.get("uddg", [""])[0])
+            except budget.BudgetExceeded:
+                raise
             except Exception:
                 real_url = href
         else:
@@ -409,7 +419,7 @@ async def enrich_from_scraperapi(
     target = f"https://www.google.com/search?q={urllib.parse.quote(query)}&num=10&hl=en"
 
     try:
-        async with httpx.AsyncClient(timeout=30) as client:
+        async with paid_api.client("scraperapi", "enrich", timeout=30) as client:
             resp = await client.get(
                 "https://api.scraperapi.com/",
                 params={"api_key": key, "url": target, "country_code": "ca"},
@@ -417,6 +427,8 @@ async def enrich_from_scraperapi(
             if resp.status_code != 200:
                 logger.warning(f"ScraperAPI returned {resp.status_code} for '{company_name}'")
                 return None
+    except budget.BudgetExceeded:
+        raise
     except Exception as e:
         logger.warning(f"ScraperAPI error: {e}")
         return None

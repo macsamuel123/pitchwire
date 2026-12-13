@@ -17,7 +17,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-import httpx
 from dotenv import load_dotenv
 from sqlalchemy.orm import Session
 
@@ -25,7 +24,7 @@ load_dotenv()
 
 import models
 from db import SessionLocal
-from services import ai_readiness_scorer, embedding_service
+from services import ai_readiness_scorer, budget, embedding_service, paid_api
 from services.job_scraper import _extract_domain, _extract_tech_stack
 from services.noise_gate import run as noise_gate_run
 from services.signal_detector import classify_signal
@@ -173,7 +172,7 @@ async def _fetch_adzuna(
         params["full_time"] = 1
     elif job_type == "contract":
         params["contract"] = 1
-    async with httpx.AsyncClient(timeout=20) as client:
+    async with paid_api.client("adzuna", "job_search", timeout=20) as client:
         resp = await client.get(url, params=params)
         resp.raise_for_status()
     raw = resp.json().get("results", [])
@@ -226,7 +225,7 @@ async def _fetch_theirstack() -> list[dict]:
         "page": 0,
     }
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-    async with httpx.AsyncClient(timeout=30) as client:
+    async with paid_api.client("theirstack", "job_search", timeout=30) as client:
         resp = await client.post(THEIRSTACK_URL, json=payload, headers=headers)
         resp.raise_for_status()
     results: list[dict[str, Any]] = []
@@ -269,7 +268,7 @@ async def _fetch_serpapi(
         "api_key": api_key,
         "num": 10,
     }
-    async with httpx.AsyncClient(timeout=25) as client:
+    async with paid_api.client("serpapi", "job_search", timeout=25) as client:
         resp = await client.get(SERPAPI_URL, params=params)
         resp.raise_for_status()
     results: list[dict[str, Any]] = []
@@ -315,7 +314,7 @@ async def _fetch_jsearch(
         "date_posted": "week",
         "num_pages": "1",
     }
-    async with httpx.AsyncClient(timeout=25) as client:
+    async with paid_api.client("jsearch", "job_search", timeout=25) as client:
         resp = await client.get(JSEARCH_URL, headers=headers, params=params)
         resp.raise_for_status()
     results: list[dict[str, Any]] = []
@@ -354,11 +353,15 @@ async def _fetch_jooble(query: str) -> list[dict]:
         "Upgrade-Insecure-Requests": "1",
     }
     try:
-        async with httpx.AsyncClient(timeout=25, headers=headers, follow_redirects=True) as client:
+        async with paid_api.client(
+            "jooble", "job_search", timeout=25, headers=headers, follow_redirects=True
+        ) as client:
             resp = await client.get(url)
             if resp.status_code != 200:
                 logger.warning(f"Jooble blocked: {resp.status_code} for '{query}'")
                 return []
+    except budget.BudgetExceeded:
+        raise
     except Exception as e:
         logger.warning(f"Jooble fetch error: {e}")
         return []
@@ -422,7 +425,7 @@ async def _fetch_indeed(
         "start": "1",
     }
     try:
-        async with httpx.AsyncClient(timeout=25) as client:
+        async with paid_api.client("indeed", "job_search", timeout=25) as client:
             resp = await client.get(
                 "https://indeed12.p.rapidapi.com/jobs/search",
                 headers=headers,
@@ -434,6 +437,8 @@ async def _fetch_indeed(
 
         data = resp.json()
         jobs = data.get("hits", data.get("data", data.get("jobs", [])))
+    except budget.BudgetExceeded:
+        raise
     except Exception as e:
         logger.warning(f"Indeed exception for '{query}': {type(e).__name__}: {e}")
         return []
@@ -480,7 +485,7 @@ async def _fetch_careerjet(
         "url": "http://signalhunter.app",
         "user_agent": "SignalHunter/1.0",
     }
-    async with httpx.AsyncClient(timeout=20) as client:
+    async with paid_api.client("careerjet", "job_search", timeout=20) as client:
         resp = await client.get(CAREERJET_URL, params=params)
         resp.raise_for_status()
     return [
@@ -581,7 +586,9 @@ async def _process_and_save(
     db.flush()
 
     try:
-        lead.jd_embedding = embedding_service.embed(summary)
+        lead.jd_embedding = embedding_service.embed(summary, "lead_embedding")
+    except budget.BudgetExceeded:
+        raise
     except Exception:
         pass
 
@@ -604,42 +611,51 @@ async def _auto_enrich_new_leads(lead_ids: list[int]) -> None:
 
     db: Session = SessionLocal()
     try:
-        for lead_id in lead_ids[:8]:
-            lead = db.get(models.Lead, lead_id)
-            if not lead:
-                continue
-            if db.query(models.ContactIntel).filter(models.ContactIntel.lead_id == lead_id).first():
-                continue
-            # Skip if already found via TheirStack hiring_name (has contact_name but no email)
-            # We still want to enrich those for a LinkedIn URL at minimum.
-
-            try:
-                data = await contact_finder.enrich(
-                    lead.company_domain or "", lead.company_name or ""
-                )
-                if data:
-                    row = models.ContactIntel(
-                        lead_id=lead_id,
-                        enriched_at=datetime.utcnow(),
-                        **data,
-                    )
-                    db.add(row)
-                    lead.contact_name = (
-                        f"{data.get('first_name', '')} {data.get('last_name', '')}".strip()
-                        or lead.contact_name
-                    )
-                    lead.contact_email = data.get("email") or lead.contact_email
-                    lead.contact_title = data.get("title") or lead.contact_title
-                    lead.updated_at = datetime.utcnow()
-                    db.commit()
-                    logger.info(f"Auto-enriched lead {lead_id}: {lead.contact_name}")
-            except Exception as e:
-                logger.warning(f"Auto-enrichment failed for lead {lead_id}: {e}")
-                db.rollback()
-
-            await asyncio.sleep(3)
+        with budget.run_scope("task:auto_enrich"):
+            await _enrich_leads(db, contact_finder, lead_ids)
+    except budget.BudgetExceeded:
+        logger.error("Auto-enrichment stopped: budget cap reached")
     finally:
         db.close()
+
+
+async def _enrich_leads(db: Session, contact_finder: Any, lead_ids: list[int]) -> None:
+    for lead_id in lead_ids[:8]:
+        lead = db.get(models.Lead, lead_id)
+        if not lead:
+            continue
+        if db.query(models.ContactIntel).filter(models.ContactIntel.lead_id == lead_id).first():
+            continue
+        # Skip if already found via TheirStack hiring_name (has contact_name but no email)
+        # We still want to enrich those for a LinkedIn URL at minimum.
+
+        try:
+            data = await contact_finder.enrich(lead.company_domain or "", lead.company_name or "")
+            if data:
+                row = models.ContactIntel(
+                    lead_id=lead_id,
+                    enriched_at=datetime.utcnow(),
+                    **data,
+                )
+                db.add(row)
+                lead.contact_name = (
+                    f"{data.get('first_name', '')} {data.get('last_name', '')}".strip()
+                    or lead.contact_name
+                )
+                lead.contact_email = data.get("email") or lead.contact_email
+                lead.contact_title = data.get("title") or lead.contact_title
+                lead.updated_at = datetime.utcnow()
+                db.commit()
+                logger.info(f"Auto-enriched lead {lead_id}: {lead.contact_name}")
+        except budget.BudgetExceeded:
+            logger.error("Auto-enrichment stopped: budget cap reached")
+            db.rollback()
+            break
+        except Exception as e:
+            logger.warning(f"Auto-enrichment failed for lead {lead_id}: {e}")
+            db.rollback()
+
+        await asyncio.sleep(3)
 
 
 # ── Main cycle ────────────────────────────────────────────────────────────────
@@ -675,6 +691,8 @@ async def run_search_cycle(
                 return_exceptions=True,
             )
             for source_name, res in zip(["adzuna", "serpapi", "indeed", "careerjet"], results):
+                if isinstance(res, budget.BudgetExceeded):
+                    raise res
                 if isinstance(res, BaseException):
                     logger.warning(f"{source_name} query '{query}' failed: {res}")
                 else:
@@ -685,6 +703,8 @@ async def run_search_cycle(
                 js_res = await _fetch_jsearch(query, location, country, job_type)
                 all_jobs.extend(js_res)
                 await asyncio.sleep(3)
+            except budget.BudgetExceeded:
+                raise
             except Exception as e:
                 logger.warning(f"jsearch query '{query}' failed: {e}")
                 if "429" in str(e):
@@ -694,6 +714,8 @@ async def run_search_cycle(
         # ── 2: TheirStack ─────────────────────────────────────────────────────
         try:
             ts_results = await _fetch_theirstack()
+        except budget.BudgetExceeded:
+            raise
         except Exception as e:
             logger.warning(f"TheirStack failed: {e}")
             ts_results = []

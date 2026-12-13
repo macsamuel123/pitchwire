@@ -1,49 +1,131 @@
-# Observability & cost standard (every project that calls an LLM or any paid API)
+# Observability and cost control
 
-The owner tracks every project in one Langfuse account and must never be surprised by API spend.
-This is a hard requirement, not a nice-to-have.
+Pitchwire must never surprise its owner with API spend. Every LLM call and every paid HTTP call
+goes through one of two modules. Each call is capped before it is made, recorded after it is
+made, and, for LLM calls, traced to Langfuse.
 
-## How to implement
-Use the installed `langfuse` skill (`.claude/skills/langfuse`, invoke it with the Skill tool) for ALL Langfuse work:
-it fetches the current docs before coding, uses the latest SDK, and has you run the app and self-audit the
-traces. Follow it; the snippet below is only a reminder of the shape, not a substitute.
+## The two gateways
 
-## Required
-1. **Langfuse tracing on every LLM call.** Env vars: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`,
-   `LANGFUSE_HOST` (default https://cloud.langfuse.com). All three go in `.env.example`.
-   If the keys are unset, tracing is a silent no-op; it must never crash the app.
-2. **One wrapper, one place.** Put all LLM calls behind a single module
-   (`app/llm.py` / `src/lib/llm.ts`). Nothing else imports the provider SDK directly.
-   The wrapper records, per call: model, input/output tokens (`usage_details`), latency, and
-   `cost_details` (use Langfuse's built-in model pricing, or compute in integer micro-dollars; no floats for money).
-3. **Tag everything.** Every trace carries `project=<repo name>`, `feature=<e.g. research_run>`,
-   `environment` (dev|prod), and a `session_id` that groups one user action / scheduled run.
-   Scheduled and background jobs get their own trace names (`cron:<job>`).
-4. **Budget guards (enforced in code).**
-   - Per-run cap and per-day cap, configurable by env (`MAX_COST_PER_RUN_USD`, `MAX_COST_PER_DAY_USD`).
-   - Before each call, check spend so far; when a cap is hit, stop, mark the run `budget_exceeded`,
-     alert the owner, and do not retry automatically.
-   - Hard limits on loop iterations / tool calls / search calls per run.
-5. **Cost is visible to the owner.** A `make cost` (or `/cost` in a Telegram bot) prints spend today /
-   this week / by feature, from Langfuse or the local usage table.
-6. **Tests.** Unit test that the budget guard stops a run at the cap; unit test that the wrapper
-   works with Langfuse keys unset; no test ever calls a real provider.
+| Module | Handles | Nothing else may |
+|---|---|---|
+| `backend/services/llm.py` | Claude completions (`llm.complete`) and OpenAI embeddings (`llm.embed`, `llm.embed_batch`) | import `anthropic` or `openai`, or build a Langfuse client |
+| `backend/services/paid_api.py` | job boards, enrichment providers, page fetches and other external HTTP (`paid_api.request`, or `paid_api.client` as a drop-in for `httpx.AsyncClient`) | import or call `httpx` (the one exception is `services/alerts.py`) |
 
-## Python snippet (Langfuse SDK v3)
-```python
-from langfuse import get_client, observe
+AST tests enforce both rules.
 
-@observe(as_type="generation", name="llm.call")
-def call_llm(client, *, model, messages, feature, session_id=None, **kw):
-    lf = get_client()
-    lf.update_current_trace(session_id=session_id, tags=[PROJECT, feature, ENV],
-                            metadata={"project": PROJECT, "feature": feature})
-    resp = client.messages.create(model=model, messages=messages, **kw)
-    lf.update_current_generation(
-        model=model, input=messages, output=resp.content[0].text,
-        usage_details={"input": resp.usage.input_tokens, "output": resp.usage.output_tokens},
-    )
-    spend.record(feature, resp.usage)   # feeds the budget guard
-    return resp
+Every call names a `feature` (for example `pitch`, `deck_html`, `lead_embedding`, `job_search`,
+`enrich`). Default models are `claude-sonnet-4-6` (`LLM_MODEL_DEFAULT`) and
+`claude-haiku-4-5-20251001` (`LLM_MODEL_FAST`). Prices live in `backend/services/pricing.py` as
+integer micro-dollars per million tokens. An unknown model is priced at the most expensive entry
+and logs a WARNING.
+
+## Run scopes
+
+Every call must run inside `budget.run_scope(name)`. Calling `llm` or `paid_api` outside one raises
+`NoRunScope`. A scope is one user action or one job:
+
+- API endpoints use `@budget.run_scoped("api:<endpoint>")`, for example `api:generate_pitch`,
+  `api:decks_create` and `api:scraper_run`.
+- The scheduled search runs as `cron:job_search`, and the optional startup search as
+  `cron:startup_search`.
+- Background contact enrichment runs as `task:auto_enrich`, and the seed script as
+  `cli:seed_capabilities`.
+
+Each scope writes a `runs` row with a fresh `session_id`. Its status is `running`, then
+`completed`, `failed` or `budget_exceeded`.
+
+## Usage tables
+
+| Table | One row per | Columns |
+|---|---|---|
+| `runs` | run scope | `id`, `name`, `session_id`, `status`, `created_at`, `finished_at` |
+| `llm_usage` | LLM or embedding call | `run_id`, `feature`, `model`, `input_tokens`, `output_tokens`, `cost_micros` (INTEGER), `created_at` |
+| `api_usage` | paid HTTP call | `run_id`, `provider`, `feature`, `created_at` |
+
+Money is always integer micro-dollars. Floats appear only when formatting for display.
+
+## Caps
+
+Before each call, the code checks the caps below against what is already recorded. An unset or
+empty value uses the default; it never means unlimited.
+
+| Env var | Default | Limits |
+|---|---|---|
+| `MAX_COST_PER_RUN_USD` | 2.00 | LLM spend in one run |
+| `MAX_COST_PER_DAY_USD` | 10.00 | LLM spend since 00:00 UTC, across all runs |
+| `MAX_SEARCH_CALLS_PER_RUN` | 50 | `job_search` HTTP calls in one run |
+| `MAX_ENRICH_CALLS_PER_RUN` | 50 | `enrich` HTTP calls in one run |
+| `MAX_PAID_API_CALLS_PER_DAY` | 500 | paid HTTP calls since 00:00 UTC (the free `web` and `duckduckgo` providers are recorded but not counted) |
+
+LLM calls are checked with their worst-case cost, in integer micros:
+
+- **complete:** `ceil(prompt_chars / 4)` input tokens × input price + `max_tokens` × output price
+  (`prompt_chars` includes the system prompt)
+- **embed:** `ceil(chars / 4)` input tokens × input price
+
+After the call, the real token counts from the provider are recorded.
+
+When a cap would be exceeded:
+
+1. The call is not made, and `BudgetExceeded` is raised. The API returns **402**.
+2. The run is marked `budget_exceeded`.
+3. The owner is alerted once per run.
+4. Nothing retries automatically. Search and enrichment loops stop instead of swallowing it.
+
+## Owner alert
+
+`backend/services/alerts.py` always logs the alert at ERROR. If `OWNER_ALERT_WEBHOOK_URL` is set,
+it also POSTs this JSON, and nothing more:
+
+```json
+{"run_id": 42, "run_name": "api:generate_pitch", "cap": "per_run",
+ "spent_micros": 1990000, "limit_micros": 2000000}
 ```
-Call `get_client().flush()` before a short-lived process exits.
+
+`cap` is one of `per_run`, `per_day`, `search_calls`, `enrich_calls` or `paid_api_day`. The payload
+never contains lead, contact or company data.
+
+## Langfuse tracing
+
+Langfuse Python SDK v3. Set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_HOST`
+(default `https://cloud.langfuse.com`). Without the keys, tracing is a silent no-op. Any Langfuse
+error is caught and logged at WARNING, never raised.
+
+Each LLM call creates one generation, named after its feature. It records `model`,
+`usage_details` (`input`, `output`) and `cost_details` (`total`, in USD). Its trace has:
+
+- **name:** the run name, for example `api:generate_pitch` or `cron:job_search`
+- **session_id:** the run's `session_id`, so every call from one action groups together
+- **tags:** `project=pitchwire`, `feature=<feature>` and `environment=<ENVIRONMENT>`
+
+**Masking.** Before anything leaves the process, input, output and metadata are masked. Email
+addresses become `[email]`, phone numbers become `[phone]`, and any string longer than 4,000
+characters is truncated. The same function is passed to the Langfuse client as its `mask`.
+
+`llm.flush()` runs on app shutdown and at the end of every CLI, so short-lived processes don't
+drop traces.
+
+## Fake providers
+
+`FAKE_PROVIDERS=true` routes `llm.py`, `paid_api.py` and `email_sender.py` to the deterministic
+fakes in `backend/fakes/`. Use it for tests, e2e runs and local demos. The app refuses to start
+with `FAKE_PROVIDERS=true` and `ENVIRONMENT=prod`. Calls through fakes are still capped and recorded.
+
+## Seeing spend: `make cost`
+
+```
+$ make cost
+LLM spend today (UTC):      $0.42
+LLM spend last 7 days:      $3.17
+
+By feature (last 7 days):
+  deck_html                    12 calls  $2.40
+  pitch                        40 calls  $0.61
+  ...
+
+Paid-API calls by provider (last 7 days):
+  adzuna                       96 calls
+  hunter                       18 calls
+```
+
+It reads `llm_usage` and `api_usage` from the database at `DATABASE_URL` (`python -m cli.cost`).

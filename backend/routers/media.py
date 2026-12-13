@@ -10,6 +10,7 @@ import models
 import schemas
 from db import get_db
 from services import (
+    budget,
     deck_generator,
     pitch_generator,
     vector_search,
@@ -25,6 +26,7 @@ _ALLOWED_SUFFIXES = {".pdf", ".pptx", ".ppt", ".docx", ".doc", ".key"}
 
 
 @router.post("/leads/{lead_id}/generate-pitch")
+@budget.run_scoped("api:generate_pitch")
 async def generate_pitch(
     lead_id: int,
     cta_type: str = Body("dashboard_demo", embed=True),
@@ -50,6 +52,8 @@ async def generate_pitch(
             cta_type=cta_type,
             contact_name=lead.contact_name,
         )
+    except budget.BudgetExceeded:
+        raise
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Claude API error: {e}")
 
@@ -63,6 +67,7 @@ async def generate_pitch(
 
 
 @router.post("/leads/{lead_id}/videos", response_model=schemas.VideoAssetRead, status_code=201)
+@budget.run_scoped("api:videos_create")
 async def create_video(
     lead_id: int,
     avatar_id: str = Body(None, embed=True),
@@ -100,6 +105,7 @@ def list_videos(lead_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/videos/{asset_id}/poll", response_model=schemas.VideoAssetRead)
+@budget.run_scoped("api:videos_poll")
 async def poll_video(asset_id: int, db: Session = Depends(get_db)):
     """Poll HeyGen for the latest status of a video job."""
     asset = db.get(models.VideoAsset, asset_id)
@@ -131,6 +137,7 @@ async def poll_video(asset_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/leads/{lead_id}/decks", response_model=schemas.PitchDeckRead, status_code=201)
+@budget.run_scoped("api:decks_create")
 async def create_deck(
     lead_id: int,
     provider: str = Body("claude", embed=True),
