@@ -27,6 +27,9 @@ os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["SEARCH_ON_STARTUP"] = "false"
 # Every provider is faked (INV-12), and nothing is traced or alerted unless a test opts in.
 os.environ["FAKE_PROVIDERS"] = "true"
+# The shared bearer token the backend requires (M4). The client fixture sends it.
+TEST_API_TOKEN = "test-token-0123456789abcdef0123456789"
+os.environ["API_TOKEN"] = TEST_API_TOKEN
 for _name in (
     "LANGFUSE_PUBLIC_KEY",
     "LANGFUSE_SECRET_KEY",
@@ -129,7 +132,7 @@ def client(db_engine: Engine) -> Iterator:  # type: ignore[type-arg]
 
     app.dependency_overrides[get_db] = _get_test_db
     try:
-        with TestClient(app) as test_client:
+        with TestClient(app, headers={"Authorization": f"Bearer {TEST_API_TOKEN}"}) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)

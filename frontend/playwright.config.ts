@@ -5,7 +5,8 @@ import { defineConfig, devices } from "@playwright/test";
  *
  * - `mock`: the frontend alone, with NEXT_PUBLIC_USE_MOCKS=1 (no backend).
  * - `live`: a fresh SQLite database migrated with `alembic upgrade head`, the backend on
- *   FAKE_PROVIDERS=true, and the frontend pointed at it.
+ *   FAKE_PROVIDERS=true with an API token, and the frontend reaching it through its
+ *   server-side proxy (BACKEND_URL and API_TOKEN are server-only).
  *
  * E2E_TARGET picks which servers to start. Running the projects one after the other lets them
  * share the frontend's build folder.
@@ -16,6 +17,8 @@ export const MOCK_PORT = 3100;
 export const LIVE_PORT = 3200;
 export const BACKEND_PORT = 8100;
 export const BACKEND_URL = `http://localhost:${BACKEND_PORT}`;
+// A throwaway token for e2e only. The live frontend passes it to the backend from the server.
+export const E2E_API_TOKEN = "e2e-token-0123456789abcdef0123456789";
 
 const frontend = (port: number, env: Record<string, string>) => ({
   command: `npm run build && npx next start -p ${port}`,
@@ -32,11 +35,11 @@ const webServer =
         {
           command: "sh e2e/start-backend.sh",
           url: `${BACKEND_URL}/health`,
-          env: { BACKEND_PORT: String(BACKEND_PORT), FRONTEND_ORIGIN: `http://localhost:${LIVE_PORT}` },
+          env: { BACKEND_PORT: String(BACKEND_PORT), API_TOKEN: E2E_API_TOKEN },
           timeout: 120_000,
           reuseExistingServer: false,
         },
-        frontend(LIVE_PORT, { NEXT_PUBLIC_USE_MOCKS: "", NEXT_PUBLIC_API_URL: BACKEND_URL }),
+        frontend(LIVE_PORT, { NEXT_PUBLIC_USE_MOCKS: "", BACKEND_URL, API_TOKEN: E2E_API_TOKEN }),
       ];
 
 export default defineConfig({

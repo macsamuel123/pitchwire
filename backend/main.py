@@ -3,20 +3,29 @@ import logging
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from dotenv import load_dotenv
 
 load_dotenv()
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 
+import auth
 import runtime
-from routers import assessments, capabilities, contacts, leads, media, noise_gate, outreach, scraper
+from routers import (
+    assessments,
+    capabilities,
+    contacts,
+    leads,
+    media,
+    noise_gate,
+    outreach,
+    scraper,
+    static_files,
+)
 from services import budget, job_searcher, llm
 from services.errors import ProviderError
 
@@ -44,6 +53,7 @@ async def scheduled_search(name: str = "cron:job_search") -> None:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Nothing that costs money or calls the network runs at import or startup unless asked to.
     runtime.check_startup()
+    auth.check_token_config()
     scheduler = AsyncIOScheduler()
     app.state.scheduler = scheduler
     if _flag("SCHEDULER_ENABLED"):
@@ -68,6 +78,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     lifespan=lifespan,
+    # Every route requires the API token except GET /health and GET /unsubscribe (auth.EXEMPT).
+    dependencies=[Depends(auth.require_token)],
     title="SignalHunter API",
     description="Microsoft-stack SMB lead intelligence and pitch management.",
     version="0.2.0",
@@ -117,10 +129,7 @@ app.include_router(contacts.router)
 app.include_router(media.router)
 app.include_router(scraper.router)
 app.include_router(noise_gate.router)
-
-static_dir = Path(__file__).parent / "static"
-static_dir.mkdir(exist_ok=True)
-app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+app.include_router(static_files.router)
 
 
 @app.get("/health", tags=["meta"])
