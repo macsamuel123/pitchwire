@@ -20,7 +20,9 @@ select = ["E", "F", "W", "I"]
 "routers/scraper.py" = ["E501"]
 
 [tool.mypy]
-python_version = "3.11"
+# No python_version pin: mypy checks for the interpreter it runs on. CI runs Python 3.11
+# (the deploy target); pinning 3.11 broke local runs on newer Pythons, whose numpy stubs use
+# 3.12+ syntax.
 ignore_missing_imports = true
 warn_unused_configs = true
 exclude = ["^\\.venv/", "^static/"]
