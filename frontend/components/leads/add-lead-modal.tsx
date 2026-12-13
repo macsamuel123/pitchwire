@@ -5,8 +5,10 @@ import { useMutation } from "@tanstack/react-query";
 import { Upload, FileText, Check, AlertCircle } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { Modal } from "@/components/ui/modal";
 
 interface Props {
+  open: boolean;
   onClose: () => void;
   onCreated: () => void;
 }
@@ -320,12 +322,12 @@ function CsvImport({ onCreated }: { onCreated: () => void }) {
 
 // ── Modal shell ───────────────────────────────────────────────────────────────
 
-export function AddLeadModal({ onClose, onCreated }: Props) {
+export function AddLeadModal({ open, onClose, onCreated }: Props) {
   const [tab, setTab] = useState<Tab>("manual");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm">
-      <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-lg p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
+    <Modal open={open} onClose={onClose} label="Add lead" maxWidth="max-w-lg">
+      <div className="bg-white rounded-2xl shadow-2xl p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-apple-ink">Add Lead</h2>
           <button onClick={onClose} className="text-apple-subtext hover:text-apple-ink text-xl leading-none">×</button>
@@ -349,6 +351,6 @@ export function AddLeadModal({ onClose, onCreated }: Props) {
 
         {tab === "manual" ? <ManualForm onCreated={onCreated} /> : <CsvImport onCreated={onCreated} />}
       </div>
-    </div>
+    </Modal>
   );
 }

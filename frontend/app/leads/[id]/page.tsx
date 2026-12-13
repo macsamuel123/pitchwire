@@ -3,7 +3,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft, ExternalLink, Check, X, Building2,
@@ -13,6 +12,7 @@ import { StatusDot } from "@/components/ui/status-dot";
 import { ScoreCard } from "@/components/dashboard/score-card";
 import { resolveSignal, useConfig } from "@/lib/use-config";
 import { SignalBadge } from "@/components/leads/signal-badge";
+import { Modal } from "@/components/ui/modal";
 import { AppleButton } from "@/components/ui/apple-button";
 import { PitchEditor } from "@/components/leads/pitch-editor";
 import { formatDate, cn } from "@/lib/utils";
@@ -134,7 +134,7 @@ export default function LeadDetailPage() {
 
       {/* Header card */}
       <div className="apple-card p-6">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-2">
               <StatusDot status={lead.status} />
@@ -169,7 +169,7 @@ export default function LeadDetailPage() {
 
           {/* Action buttons */}
           {!isTerminal && (
-            <div className="flex flex-col items-end gap-2 flex-shrink-0">
+            <div className="flex flex-col items-start sm:items-end gap-2 flex-shrink-0">
               <div className="flex items-center gap-2">
                 <AppleButton variant="danger" size="sm" onClick={() => setShowRejectModal(true)}>
                   <X className="h-3.5 w-3.5" /> Reject
@@ -459,53 +459,34 @@ export default function LeadDetailPage() {
       </div>
 
       {/* Reject modal */}
-      <AnimatePresence>
-        {showRejectModal && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/30 z-50 backdrop-blur-sm"
-              onClick={() => setShowRejectModal(false)}
+      <Modal open={showRejectModal} onClose={() => setShowRejectModal(false)} label="Reject lead" maxWidth="max-w-sm">
+          <div className="apple-card p-6 shadow-2xl">
+            <h3 className="text-base font-semibold text-apple-ink mb-1">Reject this lead?</h3>
+            <p className="text-sm text-apple-subtext mb-4">
+              Optional: tell the AI why so it can improve future pitches.
+            </p>
+            <textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder='e.g. "Wrong asset matched", "Tone too aggressive"'
+              rows={3}
+              className="w-full rounded-apple-input bg-apple-bg border border-apple-divider px-3 py-2 text-sm text-apple-ink placeholder:text-apple-subtext/50 focus:outline-none focus:ring-2 focus:ring-apple-blue resize-none mb-4"
             />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              transition={{ duration: 0.2, ease: [0.25, 0.46, 0.45, 0.94] }}
-              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-full max-w-sm"
-            >
-              <div className="apple-card p-6 shadow-2xl">
-                <h3 className="text-base font-semibold text-apple-ink mb-1">Reject this lead?</h3>
-                <p className="text-sm text-apple-subtext mb-4">
-                  Optional: tell the AI why so it can improve future pitches.
-                </p>
-                <textarea
-                  value={rejectReason}
-                  onChange={(e) => setRejectReason(e.target.value)}
-                  placeholder='e.g. "Wrong asset matched", "Tone too aggressive"'
-                  rows={3}
-                  className="w-full rounded-apple-input bg-apple-bg border border-apple-divider px-3 py-2 text-sm text-apple-ink placeholder:text-apple-subtext/50 focus:outline-none focus:ring-2 focus:ring-apple-blue resize-none mb-4"
-                />
-                {rejectMutation.isError && (
-                  <p className="text-xs text-apple-red mb-3">
-                    {(rejectMutation.error as Error)?.message ?? "Rejection failed — check backend is running"}
-                  </p>
-                )}
-                <div className="flex gap-2 justify-end">
-                  <AppleButton variant="ghost" size="sm" onClick={() => setShowRejectModal(false)}>
-                    Cancel
-                  </AppleButton>
-                  <AppleButton variant="danger" size="sm" onClick={() => rejectMutation.mutate()} disabled={rejectMutation.isPending}>
-                    <X className="h-3.5 w-3.5" /> {rejectMutation.isPending ? "Rejecting…" : "Confirm Reject"}
-                  </AppleButton>
-                </div>
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+            {rejectMutation.isError && (
+              <p className="text-xs text-apple-red mb-3">
+                {(rejectMutation.error as Error)?.message ?? "Rejection failed — check backend is running"}
+              </p>
+            )}
+            <div className="flex gap-2 justify-end">
+              <AppleButton variant="ghost" size="sm" onClick={() => setShowRejectModal(false)}>
+                Cancel
+              </AppleButton>
+              <AppleButton variant="danger" size="sm" onClick={() => rejectMutation.mutate()} disabled={rejectMutation.isPending}>
+                <X className="h-3.5 w-3.5" /> {rejectMutation.isPending ? "Rejecting…" : "Confirm Reject"}
+              </AppleButton>
+            </div>
+          </div>
+      </Modal>
     </div>
   );
 }

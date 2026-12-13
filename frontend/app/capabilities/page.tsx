@@ -94,7 +94,7 @@ export default function CapabilitiesPage() {
       )}
 
       {/* Stats row */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           { label: "Total Assets",  value: capabilities.length },
           { label: "Case Studies",  value: capabilities.filter((c) => c.asset_type === "case_study").length },
@@ -109,8 +109,8 @@ export default function CapabilitiesPage() {
       </div>
 
       {/* Search + filter */}
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="relative w-full sm:flex-1 sm:max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-apple-subtext pointer-events-none" />
           <input
             value={search}
@@ -119,7 +119,7 @@ export default function CapabilitiesPage() {
             className="w-full pl-9 pr-3 py-2 rounded-apple-input bg-white border border-apple-divider text-sm text-apple-ink placeholder:text-apple-subtext/50 focus:outline-none focus:ring-2 focus:ring-apple-blue transition-apple"
           />
         </div>
-        <div className="flex items-center gap-1 p-1 bg-apple-surface rounded-apple-input shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
+        <div className="flex flex-wrap items-center gap-1 p-1 max-w-full bg-apple-surface rounded-apple-input shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
           {TYPE_FILTERS.map(({ value, label }) => (
             <button
               key={value}

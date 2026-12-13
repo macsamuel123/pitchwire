@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { X, Plus } from "lucide-react";
 import { AppleButton } from "@/components/ui/apple-button";
+import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 import type { Capability, AssetType, SignalCategory } from "@/lib/types";
 import { useConfig } from "@/lib/use-config";
@@ -64,23 +64,7 @@ export function AddCapabilityModal({ open, onClose, onSave, initial }: AddCapabi
   };
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/30 z-50 backdrop-blur-sm"
-            onClick={onClose}
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 16 }}
-            transition={{ duration: 0.22, ease: [0.25, 0.46, 0.45, 0.94] }}
-            className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-full max-w-lg max-h-[90vh] overflow-y-auto"
-          >
+    <Modal open={open} onClose={onClose} label="Capability" maxWidth="max-w-lg">
             <div className="apple-card p-6 shadow-2xl">
               <div className="flex items-center justify-between mb-5">
                 <h3 className="text-base font-semibold text-apple-ink">
@@ -186,9 +170,6 @@ export function AddCapabilityModal({ open, onClose, onSave, initial }: AddCapabi
                 </AppleButton>
               </div>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+    </Modal>
   );
 }
