@@ -1,0 +1,21 @@
+You are researching a prospect before {{ company.name }} pitches them. From the signals below, describe their industry context and the most pressing problems that companies like them typically face in the areas we work in.
+
+== What we do ==
+{% for service in company.services %}
+- {{ service }}
+{% endfor %}
+
+== Signals ==
+Company: {{ lead.company_name }}
+Role they are hiring for: {{ job.title }}
+Problem detected in the job posting: {{ lead.pain_point_summary or "not identified yet" }}
+Tools mentioned: {{ job.tech_stack | join(", ") if job.tech_stack else "unknown" }}
+
+Return a JSON object (no markdown, no explanation) with exactly these keys:
+{
+  "industry": "the prospect's industry, in a few words",
+  "company_profile": "2 sentences on what this type of company does and why our kind of work matters to them",
+  "top_pain_points": ["specific problem 1", "specific problem 2", "specific problem 3, from the job posting"],
+  "fit": "1-2 sentences on how our services address their problems",
+  "urgency_signal": "1 sentence on why they likely need help now, based on the role they are hiring"
+}

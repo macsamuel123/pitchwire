@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 import models
 import schemas
+from consultancy.loader import get_config
 from db import get_db
 from services import (
     budget,
@@ -15,10 +16,23 @@ from services import (
     pitch_generator,
     vector_search,
 )
+from services.pitch_generator import CaseStudyMatch
 
 router = APIRouter(prefix="/media", tags=["media"])
 
 _ALLOWED_SUFFIXES = {".pdf", ".pptx", ".ppt", ".docx", ".doc", ".key"}
+
+
+def _capability_matches(db: Session, lead: models.Lead, top_k: int) -> List[CaseStudyMatch]:
+    """Capabilities most similar to the lead's job description. M10 replaces this with the
+    case-study matcher built on case_studies.json."""
+    if lead.jd_embedding is None:
+        return []
+    similar = vector_search.find_similar_capabilities(db, lead.jd_embedding, top_k=top_k)
+    return [
+        CaseStudyMatch(title=c.asset_name, summary=c.description or "", url=c.url or "")
+        for c in similar
+    ]
 
 
 # ── Pitch generation ──────────────────────────────────────────────────────────
@@ -31,30 +45,13 @@ async def generate_pitch(
     cta_type: str = Body("dashboard_demo", embed=True),
     db: Session = Depends(get_db),
 ):
-    """Generate a pitch email using Claude and save it onto the lead."""
+    """Write a pitch email for the lead and save it as its draft. LLM failures return 502."""
     lead = db.get(models.Lead, lead_id)
     if not lead:
         raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
 
-    # Find matching capabilities via vector similarity
-    cap_names: List[str] = []
-    if lead.jd_embedding is not None:
-        similar = vector_search.find_similar_capabilities(db, lead.jd_embedding, top_k=3)
-        cap_names = [f"{c.asset_name}: {c.description}" for c in similar]
-
-    try:
-        pitch_text = pitch_generator.generate_pitch(
-            company_name=lead.company_name,
-            job_title=lead.job_title,
-            pain_point_summary=lead.pain_point_summary or "",
-            matched_capabilities=cap_names,
-            cta_type=cta_type,
-            contact_name=lead.contact_name,
-        )
-    except budget.BudgetExceeded:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Claude API error: {e}")
+    matches = _capability_matches(db, lead, top_k=get_config().company.matching.top_n)
+    pitch_text = pitch_generator.generate(lead, matches, cta_type=cta_type)
 
     lead.draft_pitch_text = pitch_text
     lead.updated_at = datetime.utcnow()
@@ -77,27 +74,13 @@ async def create_deck(
     if not lead:
         raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
 
-    pain = lead.pain_point_summary or "data modernisation challenges"
-
-    # Pull matched capabilities for richer deck context
-    cap_dicts: List[dict] = []
-    if lead.jd_embedding is not None:
-        similar = vector_search.find_similar_capabilities(db, lead.jd_embedding, top_k=2)
-        cap_dicts = [{"asset_name": c.asset_name, "description": c.description} for c in similar]
-
-    deck_url, error = deck_generator.generate_claude_deck(
-        company_name=lead.company_name,
-        pain_point=pain,
-        job_title=lead.job_title or "",
-        tech_stack=lead.tech_stack or [],
-        capabilities=cap_dicts,
-        contact_name=lead.contact_name,
-    )
+    matches = _capability_matches(db, lead, top_k=get_config().company.matching.top_n)
+    deck_url, error = deck_generator.generate(lead, matches)
 
     deck = models.PitchDeck(
         lead_id=lead_id,
         provider="claude",
-        title=f"{lead.company_name} — Data Partnership Proposal",
+        title=f"{lead.company_name} · proposal from {get_config().company.name}",
         status=models.DeckStatus.READY if deck_url else models.DeckStatus.FAILED,
         deck_url=deck_url,
         error_message=error,

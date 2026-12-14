@@ -272,14 +272,14 @@ This is part of BRD M2 (decision 7). It deletes backend code paths the product n
 ## M9: Prompt templates, pitch and deck generators from config
 ui: false
 This is part of BRD M2 (R5). The pitch and deck generators read the company, niche and services from config. Prompts become vendor-neutral Jinja2 templates in `backend/prompts/`, filled from config. Case-study matching arrives in M10; until then, the generators receive the list of matches as an argument.
-- [ ] M9-C1: `pitch_generator.generate(lead, matches)` renders `backend/prompts/pitch.j2` with Jinja2 `StrictUndefined`, using `{company, lead, job, case_studies}`, and calls `llm.complete(feature="pitch")`. A test with a fake provider asserts three things:
+- [x] M9-C1: `pitch_generator.generate(lead, matches)` renders `backend/prompts/pitch.j2` with Jinja2 `StrictUndefined`, using `{company, lead, job, case_studies}`, and calls `llm.complete(feature="pitch")`. A test with a fake provider asserts three things:
   - The prompt contains `company.name`, `company.tone` and the titles of the matched case studies.
   - The prompt contains no consultancy name from the `acme_legal_ops` fixture.
   - Lead text containing `{{ 7*7 }}` appears in the prompt literally, not as `49`.
-- [ ] M9-C2: `deck_generator` renders `backend/prompts/deck_*.j2`. Footers, the cover subtitle and the CTA email come from `company.yaml`. Its three LLM passes use the `feature` values `deck_research`, `deck_use_cases` and `deck_html`, all under one `session_id`. A test asserts that the HTML from a fake LLM that echoes the template contains "Harborline Analytics" and `harborline.example`. A second test trips the cap mid-deck and asserts the run status is `budget_exceeded`.
-- [ ] M9-C3: Switching to `config_override("acme_legal_ops")` changes the pitch prompt's company name, tone and services with no code change (test).
-- [ ] M9-C4: No model ID string literal appears outside `services/llm.py` and `services/pricing.py` (AST test).
-- [ ] M9-C5: `pitch_generator.py` and `deck_generator.py` contain no string literal longer than 200 characters (AST test). Prompt text lives only in `backend/prompts/`.
+- [x] M9-C2: `deck_generator` renders `backend/prompts/deck_*.j2`. Footers, the cover subtitle and the CTA email come from `company.yaml`. Its three LLM passes use the `feature` values `deck_research`, `deck_use_cases` and `deck_html`, all under one `session_id`. A test asserts that the HTML from a fake LLM that echoes the template contains "Harborline Analytics" and `harborline.example`. A second test trips the cap mid-deck and asserts the run status is `budget_exceeded`.
+- [x] M9-C3: Switching to `config_override("acme_legal_ops")` changes the pitch prompt's company name, tone and services with no code change (test).
+- [x] M9-C4: No model ID string literal appears outside `services/llm.py` and `services/pricing.py` (AST test).
+- [x] M9-C5: `pitch_generator.py` and `deck_generator.py` contain no string literal longer than 200 characters (AST test). Prompt text lives only in `backend/prompts/`.
 
 ## M10: Case studies from config: seed, embeddings and matcher
 ui: false
