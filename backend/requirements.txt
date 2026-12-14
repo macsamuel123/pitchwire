@@ -1,7 +1,7 @@
 fastapi==0.111.0
 uvicorn[standard]==0.29.0
 sqlalchemy>=2.0.36,<2.1  # 2.1 defaults postgresql:// to psycopg 3, which is not installed
-psycopg2-binary==2.9.10
+psycopg2-binary==2.9.11  # 2.9.11+ ships wheels for Python 3.14, including Windows
 pgvector==0.3.2
 alembic==1.13.1
 pydantic>=2.9.0
