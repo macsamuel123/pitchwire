@@ -1,7 +1,7 @@
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import List
+from typing import List, Literal
 
 from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
@@ -14,7 +14,6 @@ from services import (
     deck_generator,
     pitch_generator,
     vector_search,
-    video_generator,
 )
 
 router = APIRouter(prefix="/media", tags=["media"])
@@ -63,76 +62,6 @@ async def generate_pitch(
     return {"lead_id": lead_id, "draft_pitch_text": pitch_text}
 
 
-# ── Video assets ──────────────────────────────────────────────────────────────
-
-
-@router.post("/leads/{lead_id}/videos", response_model=schemas.VideoAssetRead, status_code=201)
-@budget.run_scoped("api:videos_create")
-async def create_video(
-    lead_id: int,
-    avatar_id: str = Body(None, embed=True),
-    db: Session = Depends(get_db),
-):
-    """Submit a HeyGen video generation job for this lead."""
-    lead = db.get(models.Lead, lead_id)
-    if not lead:
-        raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
-
-    script = video_generator.build_script(
-        company_name=lead.company_name,
-        pain_point=lead.pain_point_summary or "data fragmentation",
-    )
-    provider_id, error = await video_generator.generate_video(script, avatar_id=avatar_id)
-
-    asset = models.VideoAsset(
-        lead_id=lead_id,
-        provider="heygen",
-        provider_video_id=provider_id,
-        script_text=script,
-        avatar_id=avatar_id,
-        status=models.VideoStatus.QUEUED if provider_id else models.VideoStatus.FAILED,
-        error_message=error,
-    )
-    db.add(asset)
-    db.commit()
-    db.refresh(asset)
-    return asset
-
-
-@router.get("/leads/{lead_id}/videos", response_model=List[schemas.VideoAssetRead])
-def list_videos(lead_id: int, db: Session = Depends(get_db)):
-    return db.query(models.VideoAsset).filter(models.VideoAsset.lead_id == lead_id).all()
-
-
-@router.post("/videos/{asset_id}/poll", response_model=schemas.VideoAssetRead)
-@budget.run_scoped("api:videos_poll")
-async def poll_video(asset_id: int, db: Session = Depends(get_db)):
-    """Poll HeyGen for the latest status of a video job."""
-    asset = db.get(models.VideoAsset, asset_id)
-    if not asset:
-        raise HTTPException(status_code=404, detail=f"VideoAsset {asset_id} not found")
-    if not asset.provider_video_id:
-        raise HTTPException(status_code=400, detail="No provider_video_id to poll")
-
-    status_str, video_url, thumbnail_url = await video_generator.poll_video_status(
-        asset.provider_video_id
-    )
-    asset.status = (
-        models.VideoStatus[status_str]
-        if status_str in models.VideoStatus.__members__
-        else models.VideoStatus.PROCESSING
-    )
-    if video_url:
-        asset.video_url = video_url
-    if thumbnail_url:
-        asset.thumbnail_url = thumbnail_url
-    if asset.status == models.VideoStatus.READY:
-        asset.completed_at = datetime.utcnow()
-    db.commit()
-    db.refresh(asset)
-    return asset
-
-
 # ── Pitch decks ───────────────────────────────────────────────────────────────
 
 
@@ -140,10 +69,10 @@ async def poll_video(asset_id: int, db: Session = Depends(get_db)):
 @budget.run_scoped("api:decks_create")
 async def create_deck(
     lead_id: int,
-    provider: str = Body("claude", embed=True),
+    provider: Literal["claude"] = Body("claude", embed=True),
     db: Session = Depends(get_db),
 ):
-    """Generate a pitch deck using Claude (default) or MS Graph PowerPoint."""
+    """Generate an HTML pitch deck with Claude. "claude" is the only provider; others get 422."""
     lead = db.get(models.Lead, lead_id)
     if not lead:
         raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")

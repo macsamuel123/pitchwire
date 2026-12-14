@@ -263,11 +263,11 @@ This is the UI half of BRD M2 (R5, R6). Every page keeps its layout, navigation 
 ## M8: Remove vendor-specific and unused backend integrations
 ui: false
 This is part of BRD M2 (decision 7). It deletes backend code paths the product no longer supports, before the remaining services are made config-driven.
-- [ ] M8-C1: The Graph/OneDrive deck path is removed: `generate_graph_deck` is deleted, and a migration drops the `onedrive_item_id` column. The downgrade re-adds it as nullable. The migration roundtrip test passes.
-- [ ] M8-C2: The Gamma provider, `services/video_generator.py`, the `/media/.../videos` routes and any video-asset table or column are removed, with a migration whose downgrade recreates them empty. The Instantly, SendGrid and Slack code is also removed. `POST /media/leads/{id}/decks` accepts only `provider: "claude"` (the HTML deck path) and returns 422 for any other value (API test).
-- [ ] M8-C3: `job_searcher` supports only Adzuna, TheirStack, SerpApi and JSearch. Code for any other job source is deleted. A test asserts that the registered source keys are exactly `adzuna`, `theirstack`, `serpapi` and `jsearch`.
-- [ ] M8-C4: A grep test finds none of `MSGRAPH_`, `GAMMA_API_KEY`, `HEYGEN`, `INSTANTLY_`, `SENDGRID_` or `SLACK_WEBHOOK` in tracked files outside `PLAN.md`. The removed packages are dropped from `backend/requirements.txt`.
-- [ ] M8-C5: The M3 route test and the `live` e2e test still pass.
+- [x] M8-C1: The Graph/OneDrive deck path is removed: `generate_graph_deck` is deleted, and a migration drops the `onedrive_item_id` column. The downgrade re-adds it as nullable. The migration roundtrip test passes.
+- [x] M8-C2: The Gamma provider, `services/video_generator.py`, the `/media/.../videos` routes and any video-asset table or column are removed, with a migration whose downgrade recreates them empty. The Instantly, SendGrid and Slack code is also removed. `POST /media/leads/{id}/decks` accepts only `provider: "claude"` (the HTML deck path) and returns 422 for any other value (API test).
+- [x] M8-C3: `job_searcher` supports only Adzuna, TheirStack, SerpApi and JSearch. Code for any other job source is deleted. A test asserts that the registered source keys are exactly `adzuna`, `theirstack`, `serpapi` and `jsearch`.
+- [x] M8-C4: A grep test finds none of `MSGRAPH_`, `GAMMA_API_KEY`, `HEYGEN`, `INSTANTLY_`, `SENDGRID_` or `SLACK_WEBHOOK` in tracked files outside `PLAN.md`. The removed packages are dropped from `backend/requirements.txt`.
+- [x] M8-C5: The M3 route test and the `live` e2e test still pass.
 
 ## M9: Prompt templates, pitch and deck generators from config
 ui: false

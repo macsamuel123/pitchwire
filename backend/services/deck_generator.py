@@ -1,12 +1,11 @@
-"""Pitch deck generation — Claude (primary) and MS Graph PowerPoint (secondary).
+"""HTML pitch deck generation with Claude (the only deck provider).
 
-Three-pass approach:
-  Pass 1 — Research:   Haiku identifies the company's industry, typical pain points,
-                       and the right Microsoft solutions before writing a single slide.
-  Pass 2 — Use Cases:  Haiku generates 3 concrete use cases anchored to real Curate
-                       Analytics case studies, specific to this company's reality.
-  Pass 3 — Design:     Sonnet generates a polished self-contained HTML deck with the
-                       use cases as the commercial spine (problem → solution → proof).
+Three passes:
+  Pass 1 — Research:   the fast model outlines the company's industry and likely pain points.
+  Pass 2 — Use cases:  the fast model writes concrete use cases anchored to matched case studies.
+  Pass 3 — Design:     the default model writes a self-contained HTML deck around those use cases.
+
+M9 moves the prompt text into backend/prompts/ and fills it from config.
 """
 
 import json
@@ -15,7 +14,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 import runtime
-from services import llm, paid_api
+from services import llm
 
 STATIC_DIR = Path(__file__).parent.parent / "static" / "decks"
 
@@ -352,39 +351,3 @@ Return ONLY the complete HTML document starting with <!DOCTYPE html>. No explana
     (STATIC_DIR / filename).write_text(html, encoding="utf-8")
 
     return f"/static/decks/{filename}", None
-
-
-async def generate_graph_deck(
-    company_name: str,
-    pain_point: str,
-    access_token: Optional[str] = None,
-) -> Tuple[Optional[str], Optional[str], Optional[str]]:
-    """Create a PowerPoint in OneDrive via Microsoft Graph. Requires OAuth2 token."""
-    GRAPH_BASE = "https://graph.microsoft.com/v1.0"
-
-    if not access_token:
-        return None, None, "MS Graph access token not provided"
-
-    headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
-    async with paid_api.client("msgraph", "deck", timeout=30) as client:
-        resp = await client.post(
-            f"{GRAPH_BASE}/me/drive/root/children",
-            headers=headers,
-            json={
-                "name": f"{company_name} - Curate Analytics Pitch.pptx",
-                "file": {},
-                "@microsoft.graph.conflictBehavior": "rename",
-            },
-        )
-        resp.raise_for_status()
-        item_id = resp.json()["id"]
-
-        link_resp = await client.post(
-            f"{GRAPH_BASE}/me/drive/items/{item_id}/createLink",
-            headers=headers,
-            json={"type": "view", "scope": "anonymous"},
-        )
-        link_resp.raise_for_status()
-        share_url = link_resp.json().get("link", {}).get("webUrl")
-
-    return share_url, item_id, None

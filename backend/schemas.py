@@ -8,7 +8,6 @@ from models import (
     LeadStatus,
     OutreachStatus,
     SignalCategory,
-    VideoStatus,
 )
 
 # ── Lead ──────────────────────────────────────────────────────────────────────
@@ -159,36 +158,8 @@ class OutreachRead(OutreachBase):
     opened_at: Optional[datetime] = None
     clicked_at: Optional[datetime] = None
     replied_at: Optional[datetime] = None
-    video_asset_id: Optional[int] = None
     deck_id: Optional[int] = None
     created_at: datetime
-    model_config = {"from_attributes": True}
-
-
-# ── Video Asset ───────────────────────────────────────────────────────────────
-
-
-class VideoAssetBase(BaseModel):
-    lead_id: int
-    provider: str = "heygen"
-    script_text: Optional[str] = None
-    avatar_id: Optional[str] = None
-
-
-class VideoAssetCreate(VideoAssetBase):
-    pass
-
-
-class VideoAssetRead(VideoAssetBase):
-    id: int
-    provider_video_id: Optional[str] = None
-    status: VideoStatus
-    video_url: Optional[str] = None
-    thumbnail_url: Optional[str] = None
-    duration_seconds: Optional[float] = None
-    error_message: Optional[str] = None
-    created_at: datetime
-    completed_at: Optional[datetime] = None
     model_config = {"from_attributes": True}
 
 
@@ -197,7 +168,7 @@ class VideoAssetRead(VideoAssetBase):
 
 class PitchDeckBase(BaseModel):
     lead_id: int
-    provider: str = "gamma"
+    provider: str = "claude"
     title: Optional[str] = None
 
 
@@ -210,7 +181,6 @@ class PitchDeckRead(PitchDeckBase):
     status: DeckStatus
     slide_count: Optional[int] = None
     deck_url: Optional[str] = None
-    onedrive_item_id: Optional[str] = None
     outline: Optional[List[Any]] = None
     error_message: Optional[str] = None
     created_at: datetime
