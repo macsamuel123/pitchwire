@@ -24,8 +24,6 @@ CANNED_JSON: dict[str, Any] = {
     "apollo": {"people": []},
     "hunter": {"data": {"domain": None, "emails": [], "email": None}},
     "scraperapi": {},
-    "heygen": {"data": {"video_id": "fake-video", "status": "processing"}},
-    "msgraph": {"id": "fake-item", "link": {"webUrl": "https://example.com/fake-deck"}},
 }
 
 

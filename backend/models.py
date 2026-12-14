@@ -38,13 +38,6 @@ class LeadStatus(str, enum.Enum):
     SENT = "SENT"
 
 
-class VideoStatus(str, enum.Enum):
-    QUEUED = "QUEUED"
-    PROCESSING = "PROCESSING"
-    READY = "READY"
-    FAILED = "FAILED"
-
-
 class DeckStatus(str, enum.Enum):
     DRAFT = "DRAFT"
     GENERATING = "GENERATING"
@@ -116,7 +109,6 @@ class Lead(Base):
     contact_intel: Mapped["ContactIntel | None"] = relationship(
         "ContactIntel", back_populates="lead", uselist=False
     )
-    video_assets: Mapped[list["VideoAsset"]] = relationship("VideoAsset", back_populates="lead")
     pitch_decks: Mapped[list["PitchDeck"]] = relationship("PitchDeck", back_populates="lead")
     maturity_assessments: Mapped[list["MaturityAssessment"]] = relationship(
         "MaturityAssessment", back_populates="lead"
@@ -178,9 +170,6 @@ class Outreach(Base):
     clicked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     replied_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
-    video_asset_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("video_assets.id"), nullable=True
-    )
     deck_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("pitch_decks.id"), nullable=True
     )
@@ -193,7 +182,6 @@ class Outreach(Base):
     sequence: Mapped["OutreachSequence | None"] = relationship(
         "OutreachSequence", back_populates="outreach_items"
     )
-    video_asset: Mapped["VideoAsset | None"] = relationship("VideoAsset")
     deck: Mapped["PitchDeck | None"] = relationship("PitchDeck")
 
 
@@ -231,38 +219,12 @@ class ContactIntel(Base):
 # ── Media tables ──────────────────────────────────────────────────────────────
 
 
-class VideoAsset(Base):
-    __tablename__ = "video_assets"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    lead_id: Mapped[int] = mapped_column(Integer, ForeignKey("leads.id"), nullable=False)
-    provider: Mapped[str | None] = mapped_column(
-        String(64), default="heygen"
-    )  # heygen | synthesia | d-id
-    provider_video_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    status: Mapped[VideoStatus] = mapped_column(
-        Enum(VideoStatus), default=VideoStatus.QUEUED, nullable=False
-    )
-
-    script_text: Mapped[str | None] = mapped_column(Text, nullable=True)
-    avatar_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    video_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
-    thumbnail_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
-    duration_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
-    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-    created_at: Mapped[datetime | None] = mapped_column(DateTime, default=datetime.utcnow)
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-
-    lead: Mapped["Lead"] = relationship("Lead", back_populates="video_assets")
-
-
 class PitchDeck(Base):
     __tablename__ = "pitch_decks"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     lead_id: Mapped[int] = mapped_column(Integer, ForeignKey("leads.id"), nullable=False)
-    provider: Mapped[str | None] = mapped_column(String(64), default="gamma")  # graph | gamma
+    provider: Mapped[str | None] = mapped_column(String(64), default="claude")  # claude | upload
     status: Mapped[DeckStatus] = mapped_column(
         Enum(DeckStatus), default=DeckStatus.DRAFT, nullable=False
     )
@@ -270,9 +232,6 @@ class PitchDeck(Base):
     title: Mapped[str | None] = mapped_column(String(255), nullable=True)
     slide_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     deck_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
-    onedrive_item_id: Mapped[str | None] = mapped_column(
-        String(255), nullable=True
-    )  # MS Graph only
     outline: Mapped[Any] = mapped_column(JSON, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 

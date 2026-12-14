@@ -100,7 +100,6 @@ def list_outreach(db: Session = Depends(get_db)):
                 "opened_at": item.opened_at,
                 "clicked_at": item.clicked_at,
                 "replied_at": item.replied_at,
-                "video_asset_id": item.video_asset_id,
                 "deck_id": item.deck_id,
                 "created_at": item.created_at,
                 "company_name": lead.company_name if lead else None,

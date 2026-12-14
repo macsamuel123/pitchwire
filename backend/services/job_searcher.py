@@ -1,12 +1,11 @@
 """
-Autonomous job searcher — polls 4 sources for Canadian Microsoft-stack job
-postings and creates new leads in the database automatically.
+Autonomous job searcher: polls the supported job boards and creates new leads.
 
-Sources:
-  1. Adzuna Canada       — ADZUNA_APP_ID + ADZUNA_APP_KEY
-  2. TheirStack          — THEIRSTACK_API_KEY
-  3. SerpApi Google Jobs — SERPAPI_KEY
-  4. JSearch (RapidAPI)  — JSEARCH_RAPIDAPI_KEY
+Supported sources (keys and labels live in services/sources.py):
+  adzuna     — ADZUNA_APP_ID + ADZUNA_APP_KEY
+  theirstack — THEIRSTACK_KEY
+  serpapi    — SERPAPI_KEY (Google Jobs)
+  jsearch    — RAPIDAPI_KEY (JSearch on RapidAPI)
 """
 
 import asyncio
@@ -28,6 +27,7 @@ from services import ai_readiness_scorer, budget, embedding_service, paid_api
 from services.job_scraper import _extract_domain, _extract_tech_stack
 from services.noise_gate import run as noise_gate_run
 from services.signal_detector import classify_signal
+from services.sources import SOURCES
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +36,6 @@ ADZUNA_URL = "https://api.adzuna.com/v1/api/jobs/ca/search/1"
 THEIRSTACK_URL = "https://api.theirstack.com/v1/jobs/search"
 SERPAPI_URL = "https://serpapi.com/search.json"
 JSEARCH_URL = "https://jsearch.p.rapidapi.com/search"
-CAREERJET_URL = "http://public.api.careerjet.net/search"
 
 # TheirStack job-title patterns (Microsoft data roles)
 THEIRSTACK_TITLE_PATTERNS = [
@@ -194,7 +193,7 @@ async def _fetch_adzuna(
 
 async def _fetch_theirstack() -> list[dict]:
     """TheirStack — LinkedIn-derived, includes hiring team hints."""
-    api_key = os.environ.get("THEIRSTACK_API_KEY", "")
+    api_key = os.environ.get("THEIRSTACK_KEY", "")
     if not api_key:
         logger.warning("THEIRSTACK_API_KEY not set — skipping")
         return []
@@ -297,7 +296,7 @@ async def _fetch_jsearch(
     query: str, location: str = "Canada", country: str = "ca", job_type: str = "any"
 ) -> list[dict]:
     """JSearch (RapidAPI) — LinkedIn + Indeed + Glassdoor aggregator."""
-    api_key = os.environ.get("JSEARCH_RAPIDAPI_KEY", "")
+    api_key = os.environ.get("RAPIDAPI_KEY", "")
     if not api_key:
         return []
     headers = {
@@ -335,176 +334,16 @@ async def _fetch_jsearch(
     return results
 
 
-async def _fetch_jooble(query: str) -> list[dict]:
-    """Jooble Canada — HTML scraper (no API key required)."""
-    import urllib.parse
-
-    params = urllib.parse.urlencode({"rgn": "canada", "ukw": query})
-    url = f"https://jooble.org/SearchJobForm.aspx?{params}"
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        "Accept": "text/html,application/xhtml+xml,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
-        "Accept-Language": "en-CA,en-US;q=0.9,en;q=0.8",
-        "Accept-Encoding": "gzip, deflate, br",
-        "Referer": "https://jooble.org/",
-        "Sec-Fetch-Dest": "document",
-        "Sec-Fetch-Mode": "navigate",
-        "Sec-Fetch-Site": "same-origin",
-        "Upgrade-Insecure-Requests": "1",
-    }
-    try:
-        async with paid_api.client(
-            "jooble", "job_search", timeout=25, headers=headers, follow_redirects=True
-        ) as client:
-            resp = await client.get(url)
-            if resp.status_code != 200:
-                logger.warning(f"Jooble blocked: {resp.status_code} for '{query}'")
-                return []
-    except budget.BudgetExceeded:
-        raise
-    except Exception as e:
-        logger.warning(f"Jooble fetch error: {e}")
-        return []
-
-    from bs4 import BeautifulSoup
-
-    soup = BeautifulSoup(resp.text, "html.parser")
-
-    results: list[dict[str, Any]] = []
-    for li in soup.select("li[class*='vacancy'], article[class*='vacancy'], li[id*='vacancy']"):
-        title_el = li.select_one("h2, h3, [class*='title'], [class*='position']")
-        company_el = li.select_one("[class*='company'], [class*='employer']")
-        desc_el = li.select_one("[class*='description'], [class*='snippet'], p")
-        link_el = li.select_one("a[href]")
-
-        title = title_el.get_text(strip=True) if title_el else ""
-        company = company_el.get_text(strip=True) if company_el else ""
-        desc = desc_el.get_text(strip=True) if desc_el else ""
-
-        href = link_el["href"] if link_el else ""
-        if href and not href.startswith("http"):
-            href = f"https://ca.jooble.org{href}"
-
-        if not title:
-            continue
-
-        results.append(
-            {
-                "company": company,
-                "title": title,
-                "url": href,
-                "description": desc,
-                "date_posted": "",
-                "company_domain": "",
-                "tech_stack": [],
-                "hiring_name": "",
-                "source": "jooble",
-            }
-        )
-
-    logger.info(f"Jooble scraped {len(results)} jobs for '{query}'")
-    return results
-
-
-async def _fetch_indeed(
-    query: str, location: str = "Canada", country: str = "ca", job_type: str = "any"
-) -> list[dict]:
-    """Indeed Job Search (RapidAPI — indeed12)."""
-    api_key = os.environ.get("INDEED_RAPIDAPI_KEY", "")
-    if not api_key:
-        return []
-    headers = {
-        "X-RapidAPI-Key": api_key,
-        "X-RapidAPI-Host": "indeed12.p.rapidapi.com",
-    }
-    q = f"{query} remote" if job_type == "remote" else query
-    params: dict[str, Any] = {
-        "query": q,
-        "location": location,
-        "locality": country,
-        "start": "1",
-    }
-    try:
-        async with paid_api.client("indeed", "job_search", timeout=25) as client:
-            resp = await client.get(
-                "https://indeed12.p.rapidapi.com/jobs/search",
-                headers=headers,
-                params=params,
-            )
-        if resp.status_code != 200:
-            logger.warning(f"Indeed {resp.status_code} for '{query}': {resp.text[:150]}")
-            return []
-
-        data = resp.json()
-        jobs = data.get("hits", data.get("data", data.get("jobs", [])))
-    except budget.BudgetExceeded:
-        raise
-    except Exception as e:
-        logger.warning(f"Indeed exception for '{query}': {type(e).__name__}: {e}")
-        return []
-    results: list[dict[str, Any]] = []
-    for j in jobs:
-        link = j.get("link", "")
-        if link and not link.startswith("http"):
-            link = f"https://ca.indeed.com{link}"
-        ts = j.get("pub_date_ts_milli")
-        date_str = datetime.fromtimestamp(ts / 1000, tz=timezone.utc).isoformat() if ts else ""
-        results.append(
-            {
-                "company": j.get("company_name", "") or j.get("company", ""),
-                "title": j.get("title", ""),
-                "url": link,
-                "description": j.get("description", "") or j.get("snippet", ""),
-                "date_posted": date_str,
-                "company_domain": "",
-                "tech_stack": [],
-                "hiring_name": "",
-                "source": "indeed",
-            }
-        )
-    return results
-
-
-async def _fetch_careerjet(
-    query: str, location: str = "Canada", country: str = "ca", job_type: str = "any"
-) -> list[dict]:
-    """Careerjet — free API, no key required beyond affiliate ID."""
-    affid = os.environ.get("CAREERJET_AFFID", "")
-    if not affid:
-        return []
-    _locale_map = {"ca": "en_CA", "us": "en_US", "gb": "en_GB", "au": "en_AU"}
-    kw = f"{query} remote" if job_type == "remote" else query
-    params: dict[str, Any] = {
-        "keywords": kw,
-        "location": location,
-        "affid": affid,
-        "locale_code": _locale_map.get(country, "en_CA"),
-        "pagesize": RESULTS_PER_QUERY,
-        "page": 1,
-        "user_ip": "1.1.1.1",
-        "url": "https://pitchwire.example",
-        "user_agent": "Pitchwire/1.0",
-    }
-    async with paid_api.client("careerjet", "job_search", timeout=20) as client:
-        resp = await client.get(CAREERJET_URL, params=params)
-        resp.raise_for_status()
-    return [
-        {
-            "company": j.get("company", ""),
-            "title": j.get("title", ""),
-            "url": j.get("url", ""),
-            "description": j.get("description", ""),
-            "date_posted": j.get("date", ""),
-            "company_domain": "",
-            "tech_stack": [],
-            "hiring_name": "",
-            "source": "careerjet",
-        }
-        for j in resp.json().get("jobs", [])
-    ]
-
-
 # ── Save ──────────────────────────────────────────────────────────────────────
+
+
+# The only job sources Pitchwire supports. Keys match services.sources.SOURCES.
+SOURCE_FETCHERS = {
+    "adzuna": _fetch_adzuna,
+    "theirstack": _fetch_theirstack,
+    "serpapi": _fetch_serpapi,
+    "jsearch": _fetch_jsearch,
+}
 
 
 async def _process_and_save(
@@ -686,11 +525,9 @@ async def run_search_cycle(
             results = await asyncio.gather(
                 _fetch_adzuna(query, location, country, job_type),
                 _fetch_serpapi(query, location, country, job_type),
-                _fetch_indeed(query, location, country, job_type),
-                _fetch_careerjet(query, location, country, job_type),
                 return_exceptions=True,
             )
-            for source_name, res in zip(["adzuna", "serpapi", "indeed", "careerjet"], results):
+            for source_name, res in zip(["adzuna", "serpapi"], results):
                 if isinstance(res, budget.BudgetExceeded):
                     raise res
                 if isinstance(res, BaseException):
@@ -769,20 +606,9 @@ async def run_search_cycle(
 
 
 def get_status() -> dict:
-    active = ["adzuna"]
-    if os.environ.get("THEIRSTACK_API_KEY"):
-        active.append("theirstack")
-    if os.environ.get("SERPAPI_KEY"):
-        active.append("serpapi")
-    if os.environ.get("JSEARCH_RAPIDAPI_KEY"):
-        active.append("jsearch")
-    if os.environ.get("INDEED_RAPIDAPI_KEY"):
-        active.append("indeed")
-    if os.environ.get("CAREERJET_AFFID"):
-        active.append("careerjet")
     return {
         "last_run": last_run.isoformat() if last_run else None,
         "leads_found_total": leads_found_total,
         "queries": _load_queries(),
-        "sources": active,
+        "sources": [source.key for source in SOURCES if source.configured()],
     }
