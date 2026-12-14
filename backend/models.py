@@ -130,6 +130,9 @@ class Capability(Base):
     url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     client_industry: Mapped[str | None] = mapped_column(String(128), nullable=True)
     signal_match: Mapped[Any] = mapped_column(JSON, default=list)
+    # Case-study id from case_studies.json; NULL for capabilities added in the UI (M10).
+    external_id: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
+    outcome: Mapped[str | None] = mapped_column(Text, nullable=True)
     duration_weeks: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # pgvector — replaces previous JSON column
@@ -346,3 +349,23 @@ class ApiUsage(Base):
     provider: Mapped[str] = mapped_column(String(64), nullable=False)
     feature: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class LeadCaseStudyMatch(Base):
+    """A case study matched to a lead by services/matcher.py, best first (rank 1)."""
+
+    __tablename__ = "lead_case_study_matches"
+    __table_args__ = (UniqueConstraint("lead_id", "rank", name="uq_lead_case_study_matches_rank"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lead_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    capability_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("capabilities.id", ondelete="CASCADE"), nullable=False
+    )
+    rank: Mapped[int] = mapped_column(Integer, nullable=False)
+    similarity_milli: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    capability: Mapped[Capability] = relationship("Capability")

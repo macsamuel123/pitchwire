@@ -23,7 +23,7 @@ load_dotenv()
 
 import models
 from db import SessionLocal
-from services import ai_readiness_scorer, budget, embedding_service, paid_api
+from services import ai_readiness_scorer, budget, embedding_service, matcher, paid_api
 from services.job_scraper import _extract_domain, _extract_tech_stack
 from services.noise_gate import run as noise_gate_run
 from services.signal_detector import classify_signal
@@ -432,6 +432,12 @@ async def _process_and_save(
         pass
 
     db.commit()
+    try:
+        matcher.match(db, lead)
+    except budget.BudgetExceeded:
+        raise
+    except Exception:
+        logger.exception("[%s] Case-study matching failed for lead %s", source, lead.id)
     logger.info(f"[{source}] Created: {company} — {title}")
     return True, "", lead.id
 

@@ -284,14 +284,14 @@ This is part of BRD M2 (R5). The pitch and deck generators read the company, nic
 ## M10: Case studies from config: seed, embeddings and matcher
 ui: false
 This is BRD R8. Case studies are seeded from `case_studies.json`, embedded with `text-embedding-3-small`, and matched to leads. The lead-detail page already shows matched case studies, so its layout is unchanged.
-- [ ] M10-C1: A new `make seed` (`python -m consultancy.seed`) replaces `backend/seed_capabilities.py` and the root `capabilities/` folder, which are both deleted. It upserts `case_studies.json` into `capabilities`, keyed by a new unique `external_id` column added by migration. Running it twice leaves the row count unchanged (test).
-- [ ] M10-C2: Seeding calls `llm.embed(model="text-embedding-3-small", feature="seed_embeddings")` only when `OPENAI_API_KEY` is set or `FAKE_PROVIDERS=true`. Otherwise it seeds the rows without embeddings and logs one line. Tests cover both cases.
-- [ ] M10-C3: `matcher.match(lead)` returns up to `company.matching.top_n` case studies and stores them in a new `lead_case_study_matches` table (`lead_id`, `capability_id`, `rank`, `similarity_milli` INTEGER). Ranking works as follows:
+- [x] M10-C1: A new `make seed` (`python -m consultancy.seed`) replaces `backend/seed_capabilities.py` and the root `capabilities/` folder, which are both deleted. It upserts `case_studies.json` into `capabilities`, keyed by a new unique `external_id` column added by migration. Running it twice leaves the row count unchanged (test).
+- [x] M10-C2: Seeding calls `llm.embed(model="text-embedding-3-small", feature="seed_embeddings")` only when `OPENAI_API_KEY` is set or `FAKE_PROVIDERS=true`. Otherwise it seeds the rows without embeddings and logs one line. Tests cover both cases.
+- [x] M10-C3: `matcher.match(lead)` returns up to `company.matching.top_n` case studies and stores them in a new `lead_case_study_matches` table (`lead_id`, `capability_id`, `rank`, `similarity_milli` INTEGER). Ranking works as follows:
   - Case studies whose `signal_match` contains the lead's signal key rank first.
   - The rest follow by cosine similarity, computed by pgvector on PostgreSQL (`postgres`-marked test) or in Python on SQLite.
   - With no embeddings, matching falls back to tag overlap (test).
-- [ ] M10-C4: `GET /leads/{id}` returns the stored matches. The pitch generator receives them. An API test with fakes asserts a matched case-study title appears in the generated pitch's prompt.
-- [ ] M10-C5: Under `config_override("acme_legal_ops")`, seeding loads only that config's case studies and removes rows whose `external_id` is not in the active config (test).
+- [x] M10-C4: `GET /leads/{id}` returns the stored matches. The pitch generator receives them. An API test with fakes asserts a matched case-study title appears in the generated pitch's prompt.
+- [x] M10-C5: Under `config_override("acme_legal_ops")`, seeding loads only that config's case studies and removes rows whose `external_id` is not in the active config (test).
 
 ## M11: Pluggable scoring packs
 ui: true

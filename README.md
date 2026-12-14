@@ -35,7 +35,7 @@ npm run dev
 
 ### Capabilities
 
-Static JSON — no setup required. Edit `capabilities/case_studies.json` to add/update case studies.
+Case studies live in your config folder's `case_studies.json`. Load them with `make seed` (re-run it after editing).
 
 ## Environment Variables
 
