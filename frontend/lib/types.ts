@@ -1,14 +1,10 @@
 export type LeadStatus = "NEW" | "FILTERED" | "DRAFT" | "APPROVED" | "REJECTED" | "SENT";
 
-export type SignalCategory =
-  | "FABRIC_TRANSITION"
-  | "IOT_EDGE"
-  | "GOVERNANCE_GAP"
-  | "GENERAL_MSFT";
+/** A signal key from the consultancy config (signals.yaml). Unknown keys show as the fallback. */
+export type SignalCategory = string;
 
 export type AssetType = "case_study" | "dashboard" | "whitepaper" | "github" | "other";
 
-export type VideoStatus = "QUEUED" | "PROCESSING" | "READY" | "FAILED";
 export type DeckStatus = "DRAFT" | "GENERATING" | "READY" | "FAILED";
 export type OutreachStatus = "PENDING" | "SCHEDULED" | "SENT" | "BOUNCED";
 export type ReadinessTier = "Low" | "Medium" | "High" | "Leader";
@@ -70,7 +66,6 @@ export interface Outreach {
   opened_at: string | null;
   clicked_at: string | null;
   replied_at: string | null;
-  video_asset_id: number | null;
   deck_id: number | null;
   matched_capability_ids: number[];
   created_at: string;
@@ -111,23 +106,7 @@ export interface ContactIntel {
   enriched_at: string | null;
 }
 
-// ── Media interfaces ──────────────────────────────────────────────────────────
-
-export interface VideoAsset {
-  id: number;
-  lead_id: number;
-  provider: string;
-  provider_video_id: string | null;
-  status: VideoStatus;
-  script_text: string | null;
-  avatar_id: string | null;
-  video_url: string | null;
-  thumbnail_url: string | null;
-  duration_seconds: number | null;
-  error_message: string | null;
-  created_at: string;
-  completed_at: string | null;
-}
+// ── Deck interfaces ──────────────────────────────────────────────────────────
 
 export interface PitchDeck {
   id: number;
@@ -137,7 +116,6 @@ export interface PitchDeck {
   title: string | null;
   slide_count: number | null;
   deck_url: string | null;
-  onedrive_item_id: string | null;
   outline: unknown[] | null;
   error_message: string | null;
   created_at: string;
@@ -227,4 +205,24 @@ export interface SpendSummary {
   caps: { per_run_micros: number; per_day_micros: number };
   remaining_today_micros: number;
   paid_api_calls_today: Array<{ provider: string; count: number }>;
+}
+
+/** GET /config/public: the display parts of the consultancy config. */
+export interface PublicConfig {
+  company: {
+    name: string;
+    tagline: string;
+    website: string;
+    sender_name: string;
+    sender_email: string;
+  };
+  signals: Array<{ key: string; label: string; color: string }>;
+  fallback_signal: string;
+  scoring: {
+    pack_id: string;
+    label: string;
+    dimensions: Array<{ key: string; label: string }>;
+    tiers: Array<{ min_total: number; label: string }>;
+  };
+  sources: Array<{ key: string; label: string; configured: boolean }>;
 }

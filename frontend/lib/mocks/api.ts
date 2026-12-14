@@ -7,13 +7,9 @@
  */
 import type { Api } from "../api";
 import type { Capability, Lead, PitchDeck } from "../types";
-import { MOCK_CAPABILITIES, MOCK_LEADS, MOCK_OUTREACH, MOCK_SPEND, MOCK_STATS } from "./data";
+import { MOCK_CAPABILITIES, MOCK_CONFIG, MOCK_LEADS, MOCK_OUTREACH, MOCK_SPEND, MOCK_STATS } from "./data";
 
-const MOCK_QUERIES = [
-  "data engineer",
-  "analytics engineer",
-  "BI developer",
-];
+const MOCK_QUERIES = ["supply chain analyst", "demand planner", "warehouse operations analyst"];
 
 let leads: Lead[] = structuredClone(MOCK_LEADS);
 let capabilities: Capability[] = structuredClone(MOCK_CAPABILITIES);
@@ -139,7 +135,6 @@ export const mockApi: Api = {
         title: `${findLead(leadId).company_name} pitch deck (mock)`,
         slide_count: 6,
         deck_url: null,
-        onedrive_item_id: null,
         outline: null,
         error_message: null,
         created_at: now(),
@@ -158,7 +153,6 @@ export const mockApi: Api = {
         title: file.name,
         slide_count: null,
         deck_url: null,
-        onedrive_item_id: null,
         outline: null,
         error_message: null,
         created_at: now(),
@@ -167,6 +161,10 @@ export const mockApi: Api = {
       decks.push(deck);
       return resolve(deck);
     },
+  },
+
+  config: {
+    get: async () => resolve(MOCK_CONFIG),
   },
 
   spend: {

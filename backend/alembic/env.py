@@ -22,7 +22,7 @@ config = context.config
 _url: str = (
     config.attributes.get("sqlalchemy.url")
     or os.environ.get("DATABASE_URL")
-    or "postgresql://signalhunter:signalhunter_dev@localhost:5432/signalhunter"
+    or "postgresql://pitchwire:pitchwire_dev@localhost:5432/pitchwire"
 )
 config.set_main_option("sqlalchemy.url", _url.replace("%", "%%"))
 

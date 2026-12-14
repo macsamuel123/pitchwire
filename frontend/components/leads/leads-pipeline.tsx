@@ -7,6 +7,7 @@ import { Search, Plus, X, SlidersHorizontal } from "lucide-react";
 import { LeadCard } from "@/components/leads/lead-card";
 import { StatCard } from "@/components/ui/stat-card";
 import { AddLeadModal } from "@/components/leads/add-lead-modal";
+import { Modal } from "@/components/ui/modal";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { LeadStatus } from "@/lib/types";
@@ -48,10 +49,12 @@ interface SearchParams {
 }
 
 function SearchModal({
+  open,
   onClose,
   onRun,
   isPending,
 }: {
+  open: boolean;
   onClose: () => void;
   onRun: (p: SearchParams) => void;
   isPending: boolean;
@@ -72,24 +75,8 @@ function SearchModal({
     "w-full rounded-apple-input bg-apple-bg border border-apple-divider px-3 py-2 text-sm text-apple-ink focus:outline-none focus:ring-2 focus:ring-apple-blue transition-apple";
 
   return (
-    <>
-      {/* Backdrop */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black/30 z-50 backdrop-blur-sm"
-        onClick={onClose}
-      />
-      {/* Modal */}
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 8 }}
-        transition={{ duration: 0.2, ease: [0.25, 0.46, 0.45, 0.94] }}
-        className="fixed top-[5vh] left-1/2 -translate-x-1/2 z-50 w-full max-w-md px-4 sm:px-0"
-      >
-        <div className="apple-card shadow-2xl flex flex-col" style={{ maxHeight: "88vh", overflow: "hidden" }}>
+    <Modal open={open} onClose={onClose} label="Search settings" maxWidth="max-w-md">
+        <div className="apple-card shadow-2xl flex flex-col" style={{ maxHeight: "calc(100dvh - 2rem)", overflow: "hidden" }}>
           {/* Header — fixed, never scrolls */}
           <div className="flex items-center justify-between px-6 pt-6 pb-4 flex-shrink-0">
             <div className="flex items-center gap-2">
@@ -210,8 +197,7 @@ function SearchModal({
             </button>
           </div>
         </div>
-      </motion.div>
-    </>
+    </Modal>
   );
 }
 
@@ -355,25 +341,21 @@ export function LeadsPipeline() {
         </AnimatePresence>
       )}
 
-      <AnimatePresence>
-        {showSearchModal && (
-          <SearchModal
-            onClose={() => setShowSearchModal(false)}
-            onRun={(p) => runSearchMutation.mutate(p)}
-            isPending={runSearchMutation.isPending}
-          />
-        )}
-      </AnimatePresence>
+      <SearchModal
+        open={showSearchModal}
+        onClose={() => setShowSearchModal(false)}
+        onRun={(p) => runSearchMutation.mutate(p)}
+        isPending={runSearchMutation.isPending}
+      />
 
-      {showAddModal && (
-        <AddLeadModal
-          onClose={() => setShowAddModal(false)}
-          onCreated={() => {
-            qc.invalidateQueries({ queryKey: ["leads"] });
-            setShowAddModal(false);
-          }}
-        />
-      )}
+      <AddLeadModal
+        open={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        onCreated={() => {
+          qc.invalidateQueries({ queryKey: ["leads"] });
+          setShowAddModal(false);
+        }}
+      />
     </div>
   );
 }

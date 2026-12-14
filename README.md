@@ -1,4 +1,4 @@
-# SignalHunter
+# Pitchwire
 
 Microsoft-stack SMB lead intelligence and pitch management tool for a data boutique.
 
@@ -41,7 +41,7 @@ Static JSON — no setup required. Edit `capabilities/case_studies.json` to add/
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DATABASE_URL` | `sqlite:///./signalhunter_dev.db` | PostgreSQL connection string |
+| `DATABASE_URL` | `sqlite:///./pitchwire_dev.db` | PostgreSQL connection string |
 
 Copy `backend/.env.example` to `backend/.env` and set values.
 

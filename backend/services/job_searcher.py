@@ -482,8 +482,8 @@ async def _fetch_careerjet(
         "pagesize": RESULTS_PER_QUERY,
         "page": 1,
         "user_ip": "1.1.1.1",
-        "url": "http://signalhunter.app",
-        "user_agent": "SignalHunter/1.0",
+        "url": "https://pitchwire.example",
+        "user_agent": "Pitchwire/1.0",
     }
     async with paid_api.client("careerjet", "job_search", timeout=20) as client:
         resp = await client.get(CAREERJET_URL, params=params)

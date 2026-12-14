@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { X, Plus } from "lucide-react";
 import { AppleButton } from "@/components/ui/apple-button";
+import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 import type { Capability, AssetType, SignalCategory } from "@/lib/types";
+import { useConfig } from "@/lib/use-config";
 
 interface AddCapabilityModalProps {
   open: boolean;
@@ -22,16 +23,11 @@ const ASSET_TYPES: { value: AssetType; label: string }[] = [
   { value: "other",      label: "Other"      },
 ];
 
-const SIGNAL_CATEGORIES: { value: SignalCategory; label: string }[] = [
-  { value: "FABRIC_TRANSITION", label: "Fabric Transition" },
-  { value: "IOT_EDGE",          label: "IoT Edge"          },
-  { value: "GOVERNANCE_GAP",    label: "Governance Gap"    },
-  { value: "GENERAL_MSFT",      label: "General Microsoft" },
-];
-
 const inputClass = "w-full rounded-apple-input bg-apple-bg border border-apple-divider px-3 py-2 text-sm text-apple-ink placeholder:text-apple-subtext/50 focus:outline-none focus:ring-2 focus:ring-apple-blue focus:border-transparent transition-apple";
 
 export function AddCapabilityModal({ open, onClose, onSave, initial }: AddCapabilityModalProps) {
+  const { data: config } = useConfig();
+  const signalCategories = (config?.signals ?? []).map((s) => ({ value: s.key, label: s.label }));
   const [form, setForm] = useState({
     asset_name: initial?.asset_name ?? "",
     description: initial?.description ?? "",
@@ -68,23 +64,7 @@ export function AddCapabilityModal({ open, onClose, onSave, initial }: AddCapabi
   };
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/30 z-50 backdrop-blur-sm"
-            onClick={onClose}
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 16 }}
-            transition={{ duration: 0.22, ease: [0.25, 0.46, 0.45, 0.94] }}
-            className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-full max-w-lg max-h-[90vh] overflow-y-auto"
-          >
+    <Modal open={open} onClose={onClose} label="Capability" maxWidth="max-w-lg">
             <div className="apple-card p-6 shadow-2xl">
               <div className="flex items-center justify-between mb-5">
                 <h3 className="text-base font-semibold text-apple-ink">
@@ -101,7 +81,7 @@ export function AddCapabilityModal({ open, onClose, onSave, initial }: AddCapabi
                   <input
                     value={form.asset_name}
                     onChange={(e) => setForm((f) => ({ ...f, asset_name: e.target.value }))}
-                    placeholder="e.g. Retail Fabric Transition"
+                    placeholder="e.g. Cutting mis-picks at a regional distributor"
                     className={inputClass}
                   />
                 </div>
@@ -156,7 +136,7 @@ export function AddCapabilityModal({ open, onClose, onSave, initial }: AddCapabi
                   <input
                     value={form.tech_tags_raw}
                     onChange={(e) => setForm((f) => ({ ...f, tech_tags_raw: e.target.value }))}
-                    placeholder="Microsoft Fabric, Power BI, OneLake"
+                    placeholder="SQL, dashboards, forecasting"
                     className={inputClass}
                   />
                 </div>
@@ -164,7 +144,7 @@ export function AddCapabilityModal({ open, onClose, onSave, initial }: AddCapabi
                 <div>
                   <label className="text-xs font-medium text-apple-subtext mb-2 block">Signal Match</label>
                   <div className="flex flex-wrap gap-2">
-                    {SIGNAL_CATEGORIES.map(({ value, label }) => (
+                    {signalCategories.map(({ value, label }) => (
                       <button
                         key={value}
                         type="button"
@@ -190,9 +170,6 @@ export function AddCapabilityModal({ open, onClose, onSave, initial }: AddCapabi
                 </AppleButton>
               </div>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+    </Modal>
   );
 }

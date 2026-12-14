@@ -1,4 +1,4 @@
-import type { Lead, PipelineStats, Capability, PitchDeck, OutreachWithLead, SpendSummary } from "./types";
+import type { Lead, PipelineStats, Capability, PitchDeck, OutreachWithLead, PublicConfig, SpendSummary } from "./types";
 import { mockApi } from "./mocks/api";
 
 /** Live mode talks only to the same-origin proxy, which adds the API token on the server. */
@@ -137,6 +137,12 @@ export const liveApi = {
       if (!res.ok) { const t = await res.text().catch(() => res.statusText); throw new Error(`${res.status}: ${t}`); }
       return res.json();
     },
+  },
+
+  // ── Config ────────────────────────────────────────────────────────────────
+
+  config: {
+    get: () => request<PublicConfig>("/config/public"),
   },
 
   // ── Spend ─────────────────────────────────────────────────────────────────

@@ -32,8 +32,8 @@ export const queryKeys = {
     },
   },
   spend: ["spend"] as const,
+  config: ["config", "public"] as const,
   media: {
-    videos: (leadId: number) => ["media", "videos", leadId] as const,
     decks: (leadId: number) => ["media", "decks", leadId] as const,
   },
 };

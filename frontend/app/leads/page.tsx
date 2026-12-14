@@ -7,7 +7,7 @@ export default function LeadsPage() {
         <p className="text-xs font-semibold text-apple-subtext uppercase tracking-widest mb-1">Intelligence</p>
         <h1 className="text-[28px] font-semibold text-apple-ink tracking-tight">Lead Pipeline</h1>
         <p className="mt-1 text-sm text-apple-subtext">
-          Microsoft-stack SMB leads with AI-drafted pitches ready for review.
+          Leads from job postings that match your signals, with AI-drafted pitches ready for review.
         </p>
       </div>
       <LeadsPipeline />

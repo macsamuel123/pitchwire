@@ -52,7 +52,7 @@ export default defineConfig({
   projects: [
     {
       name: "mock",
-      testMatch: /mock\.spec\.ts/,
+      testMatch: /(mock|modals)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${MOCK_PORT}` },
     },
     {

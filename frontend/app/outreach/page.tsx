@@ -29,7 +29,7 @@ export default function OutreachPage() {
         <p className="mt-1 text-sm text-apple-subtext">Track your sent pitches and monitor engagement.</p>
       </div>
 
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           { label: "Total Drafted", value: outreach.length, icon: Send,        color: "text-apple-ink"    },
           { label: "Sent",          value: sent.length,     icon: CheckCircle,  color: "text-apple-blue"   },

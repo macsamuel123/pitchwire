@@ -10,6 +10,7 @@ import { AppleButton } from "@/components/ui/apple-button";
 import { StatusDot } from "@/components/ui/status-dot";
 import { SignalBadge } from "@/components/leads/signal-badge";
 import { api } from "@/lib/api";
+import { useConfig } from "@/lib/use-config";
 import type { Lead } from "@/lib/types";
 
 interface LeadCardProps {
@@ -21,8 +22,9 @@ interface LeadCardProps {
 
 export function LeadCard({ lead, onApprove, onReject, isLoading }: LeadCardProps) {
   const [sendEmail, setSendEmail] = useState(lead.contact_email ?? "");
-  const [sendSubject, setSendSubject] = useState(`Data analytics partnership — ${lead.company_name}`);
+  const [sendSubject, setSendSubject] = useState(`Quick idea for ${lead.company_name}`);
   const qc = useQueryClient();
+  const { data: config } = useConfig();
   const isTerminal = lead.status === "APPROVED" || lead.status === "REJECTED" || lead.status === "SENT";
 
   const contact = lead.contact_name
@@ -231,7 +233,7 @@ export function LeadCard({ lead, onApprove, onReject, isLoading }: LeadCardProps
             className="flex items-center gap-1.5 px-4 py-1.5 bg-apple-green text-white text-xs font-medium rounded-apple-input hover:bg-green-600 transition-colors disabled:opacity-50"
           >
             <Send className="h-3 w-3" />
-            {sendMutation.isPending ? "Sending..." : "Send from outreach@curateanalytics.ca"}
+            {sendMutation.isPending ? "Sending..." : `Send from ${config?.company.sender_email ?? "…"}`}
           </button>
           {sendMutation.isError && (
             <p className="text-xs text-apple-red">{(sendMutation.error as Error)?.message}</p>

@@ -14,8 +14,8 @@ const inter = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "SignalHunter",
-  description: "Microsoft-stack SMB lead intelligence and pitch management",
+  title: "Pitchwire",
+  description: "Lead intelligence and pitch drafting for consultancies",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
