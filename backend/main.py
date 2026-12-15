@@ -81,8 +81,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         llm.flush()
 
 
+class UTF8JSONResponse(JSONResponse):
+    """JSON with an explicit charset, so clients like Windows PowerShell decode "—" correctly."""
+
+    media_type = "application/json; charset=utf-8"
+
+
 app = FastAPI(
     lifespan=lifespan,
+    default_response_class=UTF8JSONResponse,
     # Every route requires the API token except GET /health and GET /unsubscribe (auth.EXEMPT).
     dependencies=[Depends(auth.require_token)],
     title="Pitchwire API",

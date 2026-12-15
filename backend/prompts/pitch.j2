@@ -1,0 +1,40 @@
+Write a cold outreach email from {{ company.name }} with this brief.
+
+== Who we are ==
+{{ company.name }}{% if company.website %} ({{ company.website }}){% endif %}
+
+What we do:
+{% for service in company.services %}
+- {{ service }}
+{% else %}
+- (no services listed)
+{% endfor %}
+
+== The prospect ==
+Company: {{ lead.company_name }}
+Role they are hiring for: {{ job.title }}
+{% if job.tech_stack %}
+Tools mentioned in the posting: {{ job.tech_stack | join(", ") }}
+{% endif %}
+Their likely problem: {{ lead.pain_point_summary or "not identified yet" }}
+
+== Our most relevant work ==
+{% for study in case_studies %}
+- {{ study.title }}: {{ study.outcome or study.summary }}{% if study.url %} ({{ study.url }}){% endif %}
+
+{% else %}
+- No matched case study yet. Do not invent one; speak to the problem instead.
+{% endfor %}
+
+== Call to action ==
+{% if cta_type == "strategy_call" %}
+Offer a 15-minute call to talk through their situation.
+{% else %}
+Offer a short walkthrough of a relevant piece of work we did for a similar company.
+{% endif %}
+
+== Greeting ==
+{% if lead.contact_name %}Hi {{ lead.contact_name }},{% else %}Hi,{% endif %}
+
+
+Output only the email body. No subject line and no notes.

@@ -1,0 +1,31 @@
+You are building a sales pitch for {{ company.name }} to {{ lead.company_name }}, a company in the {{ research.industry }} sector.
+
+Their top problems:
+{% for pain in research.top_pain_points[:3] %}
+- {{ pain }}
+{% endfor %}
+
+Our case studies you may reference:
+{% for study in case_studies %}
+- {{ study.title }}: {{ study.summary }}{% if study.outcome %} Result: {{ study.outcome }}{% endif %}
+
+{% else %}
+- (none matched yet: describe our services instead and do not cite any results)
+{% endfor %}
+
+Write exactly 3 use cases. Each one must:
+1. Be specific to {{ lead.company_name }}, not generic.
+2. Map to one of the case studies above, if any were given.
+3. Use only metrics stated in a case study. Never invent numbers.
+
+Return only a JSON array of 3 objects with these keys:
+[
+  {
+    "title": "short, action-oriented title",
+    "their_problem": "1 sentence: the specific problem this company faces today",
+    "our_solution": "1-2 sentences: what {{ company.name }} would build or do",
+    "proof_metric": "the real metric from the matched case study, or an empty string",
+    "business_impact": "1 sentence: what changes for {{ lead.company_name }} afterwards",
+    "source_case_study": "title of the case study this is based on, or an empty string"
+  }
+]
