@@ -1,7 +1,7 @@
 # Pitchwire developer commands. CI runs: make install lint typecheck test build e2e
 PYTHON ?= python
 
-.PHONY: install lint typecheck test build e2e migrate dev cost config-check
+.PHONY: install lint typecheck test build e2e migrate dev cost config-check seed
 
 install:
 	$(PYTHON) -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
@@ -40,3 +40,6 @@ cost:
 
 config-check:
 	cd backend && CONSULTANCY_CONFIG=$${CONSULTANCY_CONFIG:-config.demo} $(PYTHON) -m consultancy.check
+
+seed:
+	cd backend && $(PYTHON) -m consultancy.seed

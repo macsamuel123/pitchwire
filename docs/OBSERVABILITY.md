@@ -29,7 +29,7 @@ Every call must run inside `budget.run_scope(name)`. Calling `llm` or `paid_api`
 - The scheduled search runs as `cron:job_search`, and the optional startup search as
   `cron:startup_search`.
 - Background contact enrichment runs as `task:auto_enrich`, and the seed script as
-  `cli:seed_capabilities`.
+  `cli:seed` (`make seed`).
 
 Each scope writes a `runs` row with a fresh `session_id`. Its status is `running`, then
 `completed`, `failed` or `budget_exceeded`.

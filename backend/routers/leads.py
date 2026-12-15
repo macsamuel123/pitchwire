@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from db import get_db
-from services import ai_readiness_scorer, budget, embedding_service
+from services import ai_readiness_scorer, budget, embedding_service, matcher
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
@@ -38,12 +38,25 @@ def list_leads(
     return q.order_by(models.Lead.created_at.desc()).offset(skip).limit(limit).all()
 
 
-@router.get("/{lead_id}", response_model=schemas.LeadRead)
+@router.get("/{lead_id}", response_model=schemas.LeadDetail)
 def get_lead(lead_id: int, db: Session = Depends(get_db)):
+    """The lead plus its stored case-study matches, best first."""
     lead = db.get(models.Lead, lead_id)
     if not lead:
         raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
-    return lead
+    detail = schemas.LeadDetail.model_validate(lead)
+    detail.case_study_matches = [
+        schemas.CaseStudyMatchRead(
+            capability_id=m.capability_id,
+            rank=m.rank,
+            similarity_milli=m.similarity_milli,
+            title=m.capability.asset_name,
+            url=m.capability.url,
+            outcome=m.capability.outcome,
+        )
+        for m in matcher.stored(db, lead_id)
+    ]
+    return detail
 
 
 @router.post("/", response_model=schemas.LeadRead, status_code=201)
@@ -72,6 +85,8 @@ def create_lead(body: schemas.LeadCreate, db: Session = Depends(get_db)):
 
     db.add(lead)
     db.commit()
+    db.refresh(lead)
+    matcher.match(db, lead)
     db.refresh(lead)
     return lead
 

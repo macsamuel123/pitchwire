@@ -45,6 +45,19 @@ class LeadRead(LeadBase):
     model_config = {"from_attributes": True}
 
 
+class CaseStudyMatchRead(BaseModel):
+    capability_id: int
+    rank: int
+    similarity_milli: int  # cosine or tag-overlap similarity, in thousandths
+    title: str
+    url: Optional[str] = None
+    outcome: Optional[str] = None
+
+
+class LeadDetail(LeadRead):
+    case_study_matches: List[CaseStudyMatchRead] = []
+
+
 class LeadRejectRequest(BaseModel):
     reason: Optional[str] = None
 

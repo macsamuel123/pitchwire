@@ -13,26 +13,13 @@ from db import get_db
 from services import (
     budget,
     deck_generator,
+    matcher,
     pitch_generator,
-    vector_search,
 )
-from services.pitch_generator import CaseStudyMatch
 
 router = APIRouter(prefix="/media", tags=["media"])
 
 _ALLOWED_SUFFIXES = {".pdf", ".pptx", ".ppt", ".docx", ".doc", ".key"}
-
-
-def _capability_matches(db: Session, lead: models.Lead, top_k: int) -> List[CaseStudyMatch]:
-    """Capabilities most similar to the lead's job description. M10 replaces this with the
-    case-study matcher built on case_studies.json."""
-    if lead.jd_embedding is None:
-        return []
-    similar = vector_search.find_similar_capabilities(db, lead.jd_embedding, top_k=top_k)
-    return [
-        CaseStudyMatch(title=c.asset_name, summary=c.description or "", url=c.url or "")
-        for c in similar
-    ]
 
 
 # ── Pitch generation ──────────────────────────────────────────────────────────
@@ -50,7 +37,7 @@ async def generate_pitch(
     if not lead:
         raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
 
-    matches = _capability_matches(db, lead, top_k=get_config().company.matching.top_n)
+    matches = [m.for_prompt() for m in matcher.match(db, lead)]
     pitch_text = pitch_generator.generate(lead, matches, cta_type=cta_type)
 
     lead.draft_pitch_text = pitch_text
@@ -74,7 +61,7 @@ async def create_deck(
     if not lead:
         raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
 
-    matches = _capability_matches(db, lead, top_k=get_config().company.matching.top_n)
+    matches = [m.for_prompt() for m in matcher.match(db, lead)]
     deck_url, error = deck_generator.generate(lead, matches)
 
     deck = models.PitchDeck(
