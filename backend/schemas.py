@@ -29,8 +29,6 @@ class LeadBase(BaseModel):
     contact_title: Optional[str] = None
     company_domain: Optional[str] = None
     company_size: Optional[str] = None
-    data_maturity_score: Optional[float] = None
-    ai_readiness_score: Optional[float] = None
 
 
 class LeadCreate(LeadBase):
@@ -54,8 +52,29 @@ class CaseStudyMatchRead(BaseModel):
     outcome: Optional[str] = None
 
 
+class ScoreDimension(BaseModel):
+    key: str
+    label: str
+    score: int
+
+
+class ScoreGap(BaseModel):
+    key: str
+    recommendation: str
+
+
+class LeadScoreRead(BaseModel):
+    pack_id: str
+    pack_name: str
+    dimensions: List[ScoreDimension]
+    total: int  # 0-100
+    tier: str
+    gaps: List[ScoreGap] = []
+
+
 class LeadDetail(LeadRead):
     case_study_matches: List[CaseStudyMatchRead] = []
+    score: Optional[LeadScoreRead] = None
 
 
 class LeadRejectRequest(BaseModel):
@@ -198,51 +217,6 @@ class PitchDeckRead(PitchDeckBase):
     error_message: Optional[str] = None
     created_at: datetime
     completed_at: Optional[datetime] = None
-    model_config = {"from_attributes": True}
-
-
-# ── Maturity Assessment ───────────────────────────────────────────────────────
-
-
-class MaturityDimensions(BaseModel):
-    data_strategy: float = 1.0
-    data_governance: float = 1.0
-    data_architecture: float = 1.0
-    data_culture: float = 1.0
-    data_quality: float = 1.0
-    analytics_capability: float = 1.0
-    ai_ml_adoption: float = 1.0
-
-
-class MaturityAssessmentCreate(BaseModel):
-    lead_id: int
-    dimension_scores: MaturityDimensions
-    notes: Optional[str] = None
-
-
-class MaturityAssessmentRead(BaseModel):
-    id: int
-    lead_id: int
-    dimension_scores: Dict[str, float]
-    overall_score: Optional[float] = None
-    maturity_level: Optional[int] = None
-    maturity_label: Optional[str] = None
-    notes: Optional[str] = None
-    assessed_at: datetime
-    model_config = {"from_attributes": True}
-
-
-# ── AI Readiness Score ────────────────────────────────────────────────────────
-
-
-class AIReadinessScoreRead(BaseModel):
-    id: int
-    lead_id: int
-    dimension_scores: Dict[str, float]
-    overall_score: Optional[float] = None
-    readiness_tier: Optional[str] = None
-    signals_found: List[str] = []
-    scored_at: datetime
     model_config = {"from_attributes": True}
 
 

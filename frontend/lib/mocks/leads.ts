@@ -1,4 +1,4 @@
-import type { Lead, PipelineStats } from "../types";
+import type { Lead, LeadScore, PipelineStats } from "../types";
 
 // Fictional leads for the Harborline demo config (config.demo). Signal keys match signals.yaml.
 
@@ -8,8 +8,27 @@ const nullContact = {
   contact_title: null,
   company_domain: null,
   company_size: null,
-  data_maturity_score: null,
-  ai_readiness_score: null,
+};
+
+// What the fake scorer returns for the demo pack (config.demo/scoring.yaml): scores 1-5 in order.
+export const MOCK_SCORE: LeadScore = {
+  pack_id: "operations_maturity",
+  pack_name: "Operations analytics maturity",
+  dimensions: [
+    { key: "data_integration", label: "Data integration", score: 1 },
+    { key: "reporting_automation", label: "Reporting automation", score: 2 },
+    { key: "forecasting_capability", label: "Forecasting capability", score: 3 },
+    { key: "inventory_control", label: "Inventory control", score: 4 },
+    { key: "analytics_team", label: "Analytics team", score: 5 },
+  ],
+  total: 45,
+  tier: "Developing",
+  gaps: [
+    {
+      key: "data_integration",
+      recommendation: "Start with one integrated model of warehouse and order data.",
+    },
+  ],
 };
 
 export const MOCK_LEADS: Lead[] = [
@@ -30,6 +49,7 @@ export const MOCK_LEADS: Lead[] = [
     created_at: "2026-12-01T09:00:00",
     updated_at: null,
     ...nullContact,
+    score: MOCK_SCORE,
   },
   {
     id: 2,

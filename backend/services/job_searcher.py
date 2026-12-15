@@ -23,7 +23,7 @@ load_dotenv()
 
 import models
 from db import SessionLocal
-from services import ai_readiness_scorer, budget, embedding_service, matcher, paid_api
+from services import budget, embedding_service, matcher, paid_api
 from services.job_scraper import _extract_domain, _extract_tech_stack
 from services.noise_gate import run as noise_gate_run
 from services.signal_detector import classify_signal
@@ -403,7 +403,6 @@ async def _process_and_save(
 
     tech_stack = job["tech_stack"] or _extract_tech_stack(summary)
     signal = classify_signal(title + " " + summary)
-    ai_score = ai_readiness_scorer.score_from_jd(summary)[1]
     domain = job["company_domain"] or _extract_domain(company)
 
     lead = models.Lead(
@@ -414,7 +413,6 @@ async def _process_and_save(
         raw_jd=summary,
         tech_stack=tech_stack,
         signal_category=signal,
-        ai_readiness_score=ai_score,
         company_domain=domain,
         status="DRAFT",
     )

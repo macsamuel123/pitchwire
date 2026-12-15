@@ -90,3 +90,28 @@ test("M7-C6: dashboard and lead detail use the scoring labels from config", asyn
     }
   }
 });
+
+test("M11-C1: a scored lead shows the pack, a bar per dimension, total, tier and gaps", async ({ page }) => {
+  await page.goto("/leads/1");
+  const card = page.getByTestId("score-card");
+  await expect(card.getByTestId("score-pack")).toHaveText("Operations analytics maturity");
+  await expect(card.getByTestId("score-dimension")).toHaveCount(5);
+  for (const label of ["Data integration", "Reporting automation", "Forecasting capability", "Inventory control", "Analytics team"]) {
+    await expect(card).toContainText(label);
+  }
+  await expect(card.getByTestId("score-total")).toContainText("45");
+  await expect(card.getByTestId("score-total")).toContainText("Developing");
+  await expect(card.getByTestId("score-gaps")).toContainText(
+    "Start with one integrated model of warehouse and order data.",
+  );
+});
+
+test("M11-C1: an unscored lead says Not scored until it is scored", async ({ page }) => {
+  await page.goto("/leads/2");
+  const card = page.getByTestId("score-card");
+  await expect(card).toContainText("Not scored");
+  await expect(card.getByTestId("score-dimension")).toHaveCount(0);
+  await card.getByRole("button", { name: "Score lead" }).click();
+  await expect(card.getByTestId("score-dimension")).toHaveCount(5);
+  await expect(card).not.toContainText("Not scored");
+});

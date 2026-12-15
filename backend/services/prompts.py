@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from jinja2.sandbox import SandboxedEnvironment
 
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
@@ -32,3 +33,17 @@ def _environment() -> Environment:
 def render(name: str, **variables: Any) -> str:
     """Render ``backend/prompts/<name>`` with the given variables."""
     return _environment().get_template(name).render(**variables).strip()
+
+
+@lru_cache(maxsize=1)
+def _config_environment() -> SandboxedEnvironment:
+    return SandboxedEnvironment(undefined=StrictUndefined, autoescape=False)
+
+
+def render_config_template(source: str, **variables: Any) -> str:
+    """Render a template written in the consultancy config (a rubric or the email footer).
+
+    The operator writes these, but they run sandboxed anyway; lead text is still only ever a
+    variable, never part of ``source``.
+    """
+    return _config_environment().from_string(source).render(**variables).strip()

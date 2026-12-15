@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from db import get_db
-from services import ai_readiness_scorer, budget, embedding_service, matcher
+from services import budget, embedding_service, matcher, scorer
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
@@ -38,12 +38,7 @@ def list_leads(
     return q.order_by(models.Lead.created_at.desc()).offset(skip).limit(limit).all()
 
 
-@router.get("/{lead_id}", response_model=schemas.LeadDetail)
-def get_lead(lead_id: int, db: Session = Depends(get_db)):
-    """The lead plus its stored case-study matches, best first."""
-    lead = db.get(models.Lead, lead_id)
-    if not lead:
-        raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
+def _detail(db: Session, lead: models.Lead) -> schemas.LeadDetail:
     detail = schemas.LeadDetail.model_validate(lead)
     detail.case_study_matches = [
         schemas.CaseStudyMatchRead(
@@ -54,25 +49,43 @@ def get_lead(lead_id: int, db: Session = Depends(get_db)):
             url=m.capability.url,
             outcome=m.capability.outcome,
         )
-        for m in matcher.stored(db, lead_id)
+        for m in matcher.stored(db, lead.id)
     ]
+    stored_score = scorer.latest(db, lead.id)
+    detail.score = (
+        schemas.LeadScoreRead.model_validate(scorer.describe(stored_score))
+        if stored_score
+        else None
+    )
     return detail
+
+
+def _get_or_404(db: Session, lead_id: int) -> models.Lead:
+    lead = db.get(models.Lead, lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
+    return lead
+
+
+@router.get("/{lead_id}", response_model=schemas.LeadDetail)
+def get_lead(lead_id: int, db: Session = Depends(get_db)):
+    """The lead plus its stored case-study matches and its score under the active pack."""
+    return _detail(db, _get_or_404(db, lead_id))
+
+
+@router.post("/{lead_id}/score", response_model=schemas.LeadDetail)
+@budget.run_scoped("api:leads_score")
+def score_lead(lead_id: int, db: Session = Depends(get_db)):
+    """Score the lead with the active pack. A bad model reply leaves it unscored (stage failed)."""
+    lead = _get_or_404(db, lead_id)
+    scorer.score(db, lead)
+    return _detail(db, lead)
 
 
 @router.post("/", response_model=schemas.LeadRead, status_code=201)
 @budget.run_scoped("api:leads_create")
 def create_lead(body: schemas.LeadCreate, db: Session = Depends(get_db)):
     lead = models.Lead(**body.model_dump(exclude={"raw_jd"}), raw_jd=body.raw_jd)
-
-    # Auto-score AI readiness from JD if raw_jd provided
-    if body.raw_jd:
-        try:
-            _, overall, tier, signals = ai_readiness_scorer.score_from_jd(body.raw_jd)
-            lead.ai_readiness_score = overall
-        except budget.BudgetExceeded:
-            raise
-        except Exception:
-            pass
 
     # Auto-embed JD if OPENAI_API_KEY is set
     if body.raw_jd:

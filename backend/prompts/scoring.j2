@@ -1,0 +1,30 @@
+Score {{ lead.company_name }} as a prospect for {{ company.name }}, using the "{{ pack.name }}" framework.
+
+== The prospect ==
+Company: {{ lead.company_name }}
+Role they are hiring for: {{ job.title }}
+{% if job.tech_stack %}
+Tools mentioned: {{ job.tech_stack | join(", ") }}
+{% endif %}
+Problem detected: {{ lead.pain_point_summary or "not identified yet" }}
+{% if job.description %}
+
+Job description:
+{{ job.description }}
+{% endif %}
+
+== How to score ==
+Score each dimension as a whole number from {{ pack.scale.min }} (lowest) to {{ pack.scale.max }} (highest), judging only from the evidence above. When there is little evidence, choose the middle of the scale rather than guessing high or low.
+
+{% for item in rubrics %}
+{{ loop.index }}. {{ item.label }} (key "{{ item.key }}")
+{{ item.rubric }}
+
+{% endfor %}
+Return only this JSON object, with one whole number per key and nothing else:
+{
+{% for item in rubrics %}
+  "{{ item.key }}": <score {{ pack.scale.min }}-{{ pack.scale.max }}>{% if not loop.last %},{% endif %}
+
+{% endfor %}
+}

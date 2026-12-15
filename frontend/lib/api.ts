@@ -42,6 +42,9 @@ export const liveApi = {
     }): Promise<Lead> =>
       request("/leads/", { method: "POST", body: JSON.stringify(data) }),
 
+    score: (id: number): Promise<Lead> =>
+      request(`/leads/${id}/score`, { method: "POST" }),
+
     approve: (id: number): Promise<{ id: number; status: string; message: string }> =>
       request(`/leads/${id}/approve`, { method: "POST" }),
 

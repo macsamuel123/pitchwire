@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from db import get_db
-from services import ai_readiness_scorer, budget, embedding_service, job_searcher, signal_detector
+from services import budget, embedding_service, job_searcher, signal_detector
 from services.job_scraper import scrape_linkedin_job
 from services.noise_gate import run as noise_gate_run
 
@@ -50,13 +50,11 @@ async def fetch_job(payload: dict, db: Session = Depends(get_db)):
         }
 
     signal = signal_detector.classify_signal(data["job_title"] + " " + raw_jd)
-    ai_score = ai_readiness_scorer.score_from_jd(raw_jd)[1] if raw_jd else None
 
     lead = models.Lead(
         **data,
         raw_jd=raw_jd,
         signal_category=signal,
-        ai_readiness_score=ai_score,
         status="DRAFT",
     )
     db.add(lead)

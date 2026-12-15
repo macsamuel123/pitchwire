@@ -39,8 +39,15 @@ class PublicTier(BaseModel):
     label: str
 
 
+class PublicScale(BaseModel):
+    min: int
+    max: int
+
+
 class PublicScoring(BaseModel):
     pack_id: str
+    name: str
+    scale: PublicScale
     label: str
     dimensions: list[PublicDimension]
     tiers: list[PublicTier]
@@ -79,6 +86,8 @@ def public_config() -> PublicConfig:
         fallback_signal=config.signals.fallback_category,
         scoring=PublicScoring(
             pack_id=pack.id,
+            name=pack.name,
+            scale=PublicScale(min=pack.scale.min, max=pack.scale.max),
             label=pack.label,
             dimensions=[PublicDimension(key=d.key, label=d.label) for d in pack.dimensions],
             tiers=[PublicTier(min_total=t.min_total, label=t.label) for t in pack.tiers],
