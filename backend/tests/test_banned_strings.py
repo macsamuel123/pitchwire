@@ -45,14 +45,38 @@ class Hit:
         return f"{self.path}:{self.line}: banned term ({len(self.term)} chars) found"
 
 
+MIN_TERM_LENGTH = 3
+
+
+def _clean(raw: list[str]) -> list[str]:
+    """Strip, drop comments and blanks, and drop terms too short to be a name.
+
+    A one- or two-character term (a stray "1", a list number) would match ordinary text all over
+    the repo, so it is ignored with a warning instead of failing every run.
+    """
+    terms = []
+    for term in (t.strip() for t in raw):
+        if not term or term.startswith("#"):
+            continue
+        if len(term) < MIN_TERM_LENGTH:
+            logger.warning(
+                "Ignoring a banned term shorter than %d characters (a stray number or typo?)",
+                MIN_TERM_LENGTH,
+            )
+            continue
+        terms.append(term)
+    return terms
+
+
 def external_terms(
     env: Mapping[str, str] | None = None, banned_file: Path = BANNED_FILE
 ) -> list[str]:
+    """BANNED_STRINGS (commas or new lines) plus .banned-strings (one per line)."""
     source = os.environ if env is None else env
-    terms = [t.strip() for t in source.get("BANNED_STRINGS", "").split(",")]
+    raw = re.split(r"[,\n]", source.get("BANNED_STRINGS", ""))
     if banned_file.exists():
-        terms += [line.strip() for line in banned_file.read_text(encoding="utf-8").splitlines()]
-    return [t for t in terms if t and not t.startswith("#")]
+        raw += banned_file.read_text(encoding="utf-8").splitlines()
+    return _clean(raw)
 
 
 def required(env: Mapping[str, str] | None = None) -> bool:
@@ -171,6 +195,16 @@ def test_terms_come_from_all_three_sources_M13_C1(tmp_path: Path, config) -> Non
     terms = all_terms({"BANNED_STRINGS": f"{from_env}, ,"}, banned_file)
     assert {from_env, from_file} <= set(terms)
     assert {t.lower() for t in config.company.banned_strings} <= set(terms)
+
+
+def test_short_terms_are_ignored_and_new_lines_split_M13_C1(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    term = _made_up_term()
+    with caplog.at_level(logging.WARNING):
+        terms = external_terms({"BANNED_STRINGS": f"1,{term}\nab\n{term}x"}, tmp_path / "none")
+    assert terms == [term, f"{term}x"]
+    assert "shorter than" in caplog.text
 
 
 # ── M13-C2 ────────────────────────────────────────────────────────────────────
