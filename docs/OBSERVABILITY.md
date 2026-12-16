@@ -129,3 +129,12 @@ Paid-API calls by provider (last 7 days):
 ```
 
 It reads `llm_usage` and `api_usage` from the database at `DATABASE_URL` (`python -m cli.cost`).
+
+## The provider allow-list
+
+Langfuse receives prompts, so it is a data destination like any other provider. It is used only
+when `langfuse` is listed under `allowed_providers.observability` in the consultancy's compliance
+config. If it is not listed, no Langfuse client is ever built and one WARNING is logged at
+startup; `llm_usage` rows and every spend cap still work as normal. The same allow-list governs
+the LLM providers (`anthropic` for completions, `openai` for embeddings) and enrichment providers.
+A refused provider is logged at ERROR and nothing is sent.

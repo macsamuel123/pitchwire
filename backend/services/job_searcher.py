@@ -365,7 +365,7 @@ def process_job(db: Session, job: dict[str, Any], ctx: SearchContext) -> str:
     if job["hiring_name"]:
         lead.contact_name = job["hiring_name"]
     # Embed before writing: the usage row is written in its own session (SQLite single writer).
-    if description:
+    if description and embedding_service.enabled():
         try:
             lead.jd_embedding = embedding_service.embed(description, "lead_embedding")
         except budget.BudgetExceeded:

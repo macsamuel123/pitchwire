@@ -6,7 +6,7 @@ from typing import Any, Dict, Optional
 
 import pycountry
 
-from services import budget, paid_api
+from services import budget, paid_api, providers
 from services.errors import ProviderError
 
 logger = logging.getLogger(__name__)
@@ -496,45 +496,54 @@ def country_code(value: Any) -> Optional[str]:
         return None
 
 
+_KEYED_PROVIDERS = (("apollo", "APOLLO_API_KEY"), ("hunter", "HUNTER_API_KEY"))
+
+
+def _usable(provider: str, env_key: str) -> bool:
+    return bool(os.environ.get(env_key)) and providers.is_allowed(provider, "enrichment")
+
+
 def enrichment_configured() -> bool:
-    """The contact stage runs only with a keyed enrichment provider (Apollo or Hunter)."""
-    return bool(os.environ.get("APOLLO_API_KEY") or os.environ.get("HUNTER_API_KEY"))
+    """The contact stage runs only with a keyed enrichment provider that compliance.yaml allows."""
+    return any(_usable(provider, key) for provider, key in _KEYED_PROVIDERS)
 
 
 async def find_contact(company_domain: str, company_name: str = "") -> Optional[Dict[str, Any]]:
     """The pipeline's contact stage: Apollo, then Hunter. Raises ProviderError when a provider
     fails (HTTP 429, 5xx...), so the stage is marked failed and can be retried."""
-    hunter_key = os.environ.get("HUNTER_API_KEY", "")
+    hunter_key = os.environ.get("HUNTER_API_KEY", "") if _usable("hunter", "HUNTER_API_KEY") else ""
     resolved = await _resolve_domain(company_name, company_domain, hunter_key)
-    result = await enrich_from_apollo(resolved, company_name, strict=True)
-    if result:
-        return result
-    return await enrich_from_hunter(resolved, company_name, strict=True)
+    if _usable("apollo", "APOLLO_API_KEY"):
+        result = await enrich_from_apollo(resolved, company_name, strict=True)
+        if result:
+            return result
+    if _usable("hunter", "HUNTER_API_KEY"):
+        return await enrich_from_hunter(resolved, company_name, strict=True)
+    return None
 
 
 async def enrich(company_domain: str, company_name: str = "") -> Optional[Dict[str, Any]]:
-    """Apollo → ScraperAPI LinkedIn → Hunter → SerpAPI LinkedIn → DuckDuckGo LinkedIn."""
-    hunter_key = os.environ.get("HUNTER_API_KEY", "")
+    """Apollo → ScraperAPI LinkedIn → Hunter → SerpAPI LinkedIn → DuckDuckGo LinkedIn.
+
+    A source that compliance.yaml doesn't allow for enrichment is skipped (and logged).
+    """
+    hunter_key = os.environ.get("HUNTER_API_KEY", "") if _usable("hunter", "HUNTER_API_KEY") else ""
     resolved = await _resolve_domain(company_name, company_domain, hunter_key)
-
-    result = await enrich_from_apollo(resolved, company_name)
-    if result:
-        return result
-
-    # ScraperAPI does Google → LinkedIn search; works without an Apollo plan
-    result = await enrich_from_scraperapi(company_name)
-    if result:
-        return result
-
-    result = await enrich_from_hunter(resolved, company_name)
-    if result:
-        return result
-
-    result = await enrich_from_serpapi(company_name)
-    if result:
-        return result
-
-    return await enrich_from_duckduckgo(company_name)
+    attempts = (
+        ("apollo", lambda: enrich_from_apollo(resolved, company_name)),
+        ("scraperapi", lambda: enrich_from_scraperapi(company_name)),
+        ("hunter", lambda: enrich_from_hunter(resolved, company_name)),
+        ("serpapi", lambda: enrich_from_serpapi(company_name)),
+        ("duckduckgo", lambda: enrich_from_duckduckgo(company_name)),
+    )
+    for provider, attempt in attempts:
+        if not providers.is_allowed(provider, "enrichment"):
+            logger.info("Enrichment source %s skipped: not in allowed_providers", provider)
+            continue
+        result = await attempt()
+        if result:
+            return result
+    return None
 
 
 def _confidence_to_float(status: Optional[str]) -> Optional[float]:

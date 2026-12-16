@@ -30,7 +30,7 @@ from routers import (
     static_files,
     suppressions,
 )
-from services import budget, compliance, job_searcher, llm
+from services import budget, compliance, job_searcher, llm, providers
 from services.errors import IllegalTransition, ProviderError
 
 logging.basicConfig(level=logging.INFO)
@@ -72,6 +72,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     config = get_config()  # fail fast on a missing or invalid consultancy config
     logger.info("Consultancy config loaded: %s (%s)", config.company.name, config.path)
     _mark_interrupted_runs()
+    llm.tracing_status()
     scheduler = AsyncIOScheduler()
     app.state.scheduler = scheduler
     if _flag("SCHEDULER_ENABLED"):
@@ -138,6 +139,13 @@ async def _compliance_failed(request: Request, exc: compliance.ComplianceFailed)
             "failed": [r.as_dict() for r in exc.failed],
         },
     )
+
+
+@app.exception_handler(providers.ProviderNotAllowed)
+async def _provider_not_allowed(
+    request: Request, exc: providers.ProviderNotAllowed
+) -> JSONResponse:
+    return JSONResponse(status_code=403, content={"detail": str(exc)})
 
 
 @app.exception_handler(IllegalTransition)
