@@ -16,6 +16,7 @@ import logging
 import os
 import re
 import subprocess
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -121,6 +122,11 @@ def scan(terms: list[str], root: Path = REPO_ROOT, files: list[str] | None = Non
     return hits
 
 
+def _made_up_term() -> str:
+    """A term generated at run time, so it never appears in any tracked file (this one included)."""
+    return f"qz{uuid.uuid4().hex[:10]} partners"
+
+
 # ── M13-C1 ────────────────────────────────────────────────────────────────────
 
 
@@ -131,20 +137,22 @@ def test_no_banned_terms_in_tracked_files_M13_C1() -> None:
 
 
 def test_scan_fails_on_a_tracked_file_with_a_term_M13_C1(tmp_path: Path) -> None:
+    term = _made_up_term()
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
-    (tmp_path / "notes.md").write_text("Fine line\nWorked at Zebra Quill Partners once\n")
-    (tmp_path / "logo.png").write_bytes(b"\x89PNG\0\0zebra quill partners")
-    (tmp_path / "untracked.md").write_text("zebra quill partners")
+    (tmp_path / "notes.md").write_text(f"Fine line\nWorked at {term.upper()} once\n")
+    (tmp_path / "logo.png").write_bytes(b"\x89PNG\0\0" + term.encode())
+    (tmp_path / "untracked.md").write_text(term)
     subprocess.run(["git", "add", "notes.md", "logo.png"], cwd=tmp_path, check=True)
-    hits = scan(["zebra quill partners"], root=tmp_path)
+    hits = scan([term], root=tmp_path)
     assert [(h.path, h.line) for h in hits] == [("notes.md", 2)]
 
 
 def test_terms_match_whole_words_only_M13_C1(tmp_path: Path) -> None:
+    word = f"qz{uuid.uuid4().hex[:8]}"
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
-    (tmp_path / "a.txt").write_text("quillish words\nQUILL here\n")
+    (tmp_path / "a.txt").write_text(f"{word}ish words\n{word.upper()} here\n")
     subprocess.run(["git", "add", "a.txt"], cwd=tmp_path, check=True)
-    assert [h.line for h in scan(["quill"], root=tmp_path)] == [2]
+    assert [h.line for h in scan([word], root=tmp_path)] == [2]
 
 
 def test_company_yaml_list_entries_are_the_only_exception_M13_C1(config) -> None:  # type: ignore[no-untyped-def]
@@ -158,9 +166,10 @@ def test_company_yaml_list_entries_are_the_only_exception_M13_C1(config) -> None
 
 def test_terms_come_from_all_three_sources_M13_C1(tmp_path: Path, config) -> None:  # type: ignore[no-untyped-def]
     banned_file = tmp_path / ".banned-strings"
-    banned_file.write_text("# comment\nFrom File\n\n")
-    terms = all_terms({"BANNED_STRINGS": "From Env, ,"}, banned_file)
-    assert {"from env", "from file"} <= set(terms)
+    from_file, from_env = _made_up_term(), _made_up_term()
+    banned_file.write_text(f"# comment\n{from_file}\n\n")
+    terms = all_terms({"BANNED_STRINGS": f"{from_env}, ,"}, banned_file)
+    assert {from_env, from_file} <= set(terms)
     assert {t.lower() for t in config.company.banned_strings} <= set(terms)
 
 
@@ -184,7 +193,7 @@ def test_empty_list_locally_warns_and_uses_the_demo_list_M13_C2(
 
 
 def test_non_empty_list_passes_on_a_clean_tree_M13_C2(tmp_path: Path) -> None:
-    terms = all_terms({"CI": "true", "BANNED_STRINGS": "zebra quill partners"}, tmp_path / "x")
+    terms = all_terms({"CI": "true", "BANNED_STRINGS": _made_up_term()}, tmp_path / "x")
     assert not scan(terms)
 
 
