@@ -40,6 +40,11 @@ class SeedResult:
 
 
 def embeddings_enabled() -> bool:
+    """Embeddings need the provider on the allow-list and a key (or the fakes)."""
+    from services import llm
+
+    if not llm.embeddings_allowed():
+        return False
     return runtime.fake_providers() or bool(os.environ.get("OPENAI_API_KEY", "").strip())
 
 

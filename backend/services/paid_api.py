@@ -17,7 +17,7 @@ import httpx
 
 import runtime
 from fakes.http import FakeHttpClient
-from services import budget
+from services import budget, providers
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +36,8 @@ class GuardedClient:
         self._transport = transport
 
     async def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        if self.feature == ENRICH:  # contact and company data: only to allowed providers
+            providers.ensure_allowed(self.provider, "enrichment")
         budget.check_and_record_api_call(self.provider, self.feature)
         return await self._transport.request(method, url, **kwargs)
 
@@ -61,10 +63,14 @@ async def client(
 async def request(
     provider: str, feature: str, method: str, url: str, **kwargs: Any
 ) -> httpx.Response:
-    """One capped, recorded HTTP call. ``kwargs`` are httpx request options plus ``timeout``,
-    ``headers`` and ``follow_redirects``, which configure the underlying client."""
+    """One capped, recorded HTTP call; enrichment providers must be on the allow-list.
+
+    ``kwargs`` are httpx request options plus ``timeout``, ``headers`` and ``follow_redirects``,
+    which configure the underlying client."""
     client_options = {
         key: kwargs.pop(key) for key in ("timeout", "follow_redirects") if key in kwargs
     }
+    if feature == ENRICH:
+        providers.ensure_allowed(provider, "enrichment")
     async with client(provider, feature, **client_options) as guarded:
         return await guarded.request(method, url, **kwargs)

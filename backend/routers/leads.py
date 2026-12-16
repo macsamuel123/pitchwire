@@ -153,8 +153,8 @@ def create_lead(body: schemas.LeadCreate, db: Session = Depends(get_db)):
         lead.signal_category = signal_detector.classify(f"{lead.job_title} {body.raw_jd or ''}")
     lead.status = models.LeadStatus.DRAFT
 
-    # Auto-embed JD if OPENAI_API_KEY is set
-    if body.raw_jd:
+    # Embed the job description when the embedding provider is allowed (else tags are used)
+    if body.raw_jd and embedding_service.enabled():
         try:
             lead.jd_embedding = embedding_service.embed(body.raw_jd, "lead_embedding")
         except budget.BudgetExceeded:

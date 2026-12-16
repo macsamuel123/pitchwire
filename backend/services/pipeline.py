@@ -26,6 +26,7 @@ from services import (
     lead_status,
     matcher,
     pitch_generator,
+    providers,
     scorer,
 )
 from services.errors import ProviderError
@@ -159,6 +160,9 @@ async def run_stage(db: Session, lead: models.Lead, stage: str) -> str:
         db.rollback()
         set_stage(db, lead.id, stage, "failed", f"Budget cap reached: {exc.cap}")
         raise
+    except providers.ProviderNotAllowed as exc:  # logged at ERROR by ensure_allowed
+        db.rollback()
+        set_stage(db, lead.id, stage, "failed", str(exc))
     except Exception as exc:  # an unexpected bug in one stage must not lose the lead
         logger.exception("Stage %s failed for lead %s", stage, lead.id)
         db.rollback()

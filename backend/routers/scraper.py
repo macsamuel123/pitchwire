@@ -80,7 +80,7 @@ async def fetch_job(payload: dict, db: Session = Depends(get_db)):
         dedupe_key=key,
         status="DRAFT",
     )
-    if raw_jd:
+    if raw_jd and embedding_service.enabled():
         try:
             lead.jd_embedding = embedding_service.embed(raw_jd, "lead_embedding")
         except budget.BudgetExceeded:

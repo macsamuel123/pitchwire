@@ -24,12 +24,15 @@ from typing import Any, Literal
 
 import runtime
 from fakes.llm import fake_embeddings, fake_llm
-from services import budget, pricing
+from services import budget, pricing, providers
 from services.errors import ProviderError
 
 logger = logging.getLogger(__name__)
 
 ModelTier = Literal["default", "fast"]
+COMPLETION_PROVIDER = "anthropic"
+EMBEDDING_PROVIDER = "openai"
+TRACING_PROVIDER = "langfuse"
 
 EMBEDDING_DIMS = 1536
 MAX_TRACE_CHARS = 4000
@@ -80,6 +83,16 @@ _UNSET = object()
 _langfuse: Any = _UNSET
 
 
+def _build_langfuse(**options: Any) -> Any:
+    from langfuse import Langfuse
+
+    return Langfuse(**options)
+
+
+# Tests replace this to count constructions without the real SDK.
+langfuse_factory: Callable[..., Any] = _build_langfuse
+
+
 def set_langfuse_client(client: Any) -> None:
     """Replace the tracing client (tests pass a fake; ``None`` disables tracing)."""
     global _langfuse
@@ -95,15 +108,18 @@ def _get_langfuse() -> Any:
     global _langfuse
     if _langfuse is not _UNSET:
         return _langfuse
+    try:
+        providers.ensure_allowed(TRACING_PROVIDER, "observability", quiet=True)
+    except providers.ProviderNotAllowed:
+        _langfuse = None  # reported once at startup by tracing_status()
+        return None
     public_key = os.environ.get("LANGFUSE_PUBLIC_KEY", "").strip()
     secret_key = os.environ.get("LANGFUSE_SECRET_KEY", "").strip()
     if not public_key or not secret_key:
         _langfuse = None
         return None
     try:
-        from langfuse import Langfuse
-
-        _langfuse = Langfuse(
+        _langfuse = langfuse_factory(
             public_key=public_key,
             secret_key=secret_key,
             host=os.environ.get("LANGFUSE_HOST", "").strip() or "https://cloud.langfuse.com",
@@ -114,6 +130,16 @@ def _get_langfuse() -> Any:
         logger.warning("Langfuse client could not be created; tracing is off", exc_info=True)
         _langfuse = None
     return _langfuse
+
+
+def tracing_status() -> None:
+    """Called once at startup: warn when compliance.yaml doesn't allow the tracing provider."""
+    if not providers.is_allowed(TRACING_PROVIDER, "observability"):
+        logger.warning(
+            "Tracing is off: %r is not in the compliance config's "
+            "allowed_providers.observability. Usage rows and spend caps still apply.",
+            TRACING_PROVIDER,
+        )
 
 
 def _safe(action: Callable[[], Any]) -> Any:
@@ -236,6 +262,7 @@ def complete(
     system: str | None = None,
 ) -> str:
     """One capped, recorded and traced completion. Returns the response text."""
+    providers.ensure_allowed(COMPLETION_PROVIDER, "llm")
     model = model_for(tier)
     prompt_chars = len(prompt) + len(system or "")
     run = budget.check_llm_budget(pricing.estimate_complete_micros(model, prompt_chars, max_tokens))
@@ -271,6 +298,7 @@ def complete(
 
 def embed_batch(feature: str, texts: list[str]) -> list[list[float]]:
     """Embed several texts in one capped, recorded and traced call."""
+    providers.ensure_allowed(EMBEDDING_PROVIDER, "llm")
     clean = [text.replace("\n", " ").strip() or " " for text in texts]
     model = pricing.EMBEDDING_MODEL
     run = budget.check_llm_budget(pricing.estimate_embed_micros(model, sum(map(len, clean))))
@@ -296,4 +324,9 @@ def embed_batch(feature: str, texts: list[str]) -> list[list[float]]:
 
 
 def embed(feature: str, text: str) -> list[float]:
+    providers.ensure_allowed(EMBEDDING_PROVIDER, "llm")
     return embed_batch(feature, [text])[0]
+
+
+def embeddings_allowed() -> bool:
+    return providers.is_allowed(EMBEDDING_PROVIDER, "llm")

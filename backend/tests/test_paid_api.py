@@ -86,6 +86,7 @@ def test_enrich_call_after_the_cap_raises_M2_C10(
 ) -> None:
     monkeypatch.setenv("FAKE_PROVIDERS", "false")
     monkeypatch.setenv("MAX_ENRICH_CALLS_PER_RUN", "1")
+    _allow_all_enrichment(monkeypatch)
     monkeypatch.setenv("SERPAPI_KEY", "test-key")
     route = respx.get(url__startswith="https://serpapi.com/").mock(
         return_value=httpx.Response(200, json={"organic_results": []})
@@ -101,6 +102,7 @@ def test_enrich_call_after_the_cap_raises_M2_C10(
 def test_daily_paid_cap_skips_free_providers_M2_C10(
     db_engine: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _allow_all_enrichment(monkeypatch)
     monkeypatch.setenv("MAX_PAID_API_CALLS_PER_DAY", "1")
     with budget.run_scope("api:test"):
         asyncio.run(paid_api.request("duckduckgo", "enrich", "GET", "https://duckduckgo.example/"))
@@ -108,6 +110,13 @@ def test_daily_paid_cap_skips_free_providers_M2_C10(
         with pytest.raises(budget.BudgetExceeded) as raised:
             asyncio.run(paid_api.request("hunter", "enrich", "GET", "https://hunter.example/"))
     assert raised.value.cap == budget.CAP_PAID_API_DAY
+
+
+def _allow_all_enrichment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These cap tests use keyless sources the demo config doesn't allow (M16 allow-list)."""
+    from services import providers
+
+    monkeypatch.setattr(providers, "is_allowed", lambda provider, kind: True)
 
 
 def test_paid_call_outside_run_scope_is_refused(db_engine: Engine) -> None:
