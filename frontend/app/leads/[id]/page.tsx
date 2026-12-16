@@ -47,6 +47,11 @@ export default function LeadDetailPage() {
   const [sendSubject, setSendSubject] = useState("");
   const [pitchText, setPitchText] = useState<string>("");
 
+  const scoreMutation = useMutation({
+    mutationFn: () => api.leads.score(leadId),
+    onSuccess: (updated) => qc.setQueryData(["leads", leadId], updated),
+  });
+
   const approveMutation = useMutation({
     mutationFn: () => api.leads.approve(leadId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["leads", leadId] }),
@@ -433,8 +438,12 @@ export default function LeadDetailPage() {
             </div>
           </div>
 
-          {/* Score (labels from the active scoring pack) */}
-          <ScoreCard />
+          {/* Score under the active scoring pack */}
+          <ScoreCard
+            score={lead.score ?? null}
+            onScore={() => scoreMutation.mutate()}
+            scoring={scoreMutation.isPending}
+          />
 
           {/* Lead metadata */}
           <div className="apple-card p-5">

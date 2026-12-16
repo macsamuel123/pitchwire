@@ -36,3 +36,27 @@ test("M7-C9: the sidebar shows the consultancy from config.demo via /config/publ
   await expect(page.getByTestId("sidebar")).toContainText("Harborline Analytics");
   expect(configCalls).toEqual([200]);
 });
+
+test("M11-C6: a lead scored with the fake model shows its breakdown", async ({ page }) => {
+  const created = await page.request.post("/api/backend/leads/", {
+    data: {
+      company_name: "Live Score Co",
+      job_title: "Inventory Analyst",
+      raw_jd: "Safety stock is set by hand for every SKU.",
+    },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = await created.json();
+
+  await page.goto(`/leads/${id}`);
+  const card = page.getByTestId("score-card");
+  await expect(card).toContainText("Not scored");
+  await card.getByRole("button", { name: "Score lead" }).click();
+  await expect(card.getByTestId("score-dimension")).toHaveCount(5);
+  await expect(card.getByTestId("score-pack")).toHaveText("Operations analytics maturity");
+  await expect(card.getByTestId("score-total")).toContainText("Developing");
+  await expect(card.getByTestId("score-gaps")).toContainText("integrated model");
+
+  await page.reload();
+  await expect(page.getByTestId("score-card").getByTestId("score-dimension")).toHaveCount(5);
+});

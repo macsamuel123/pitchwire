@@ -91,12 +91,6 @@ class Lead(Base):
     company_domain: Mapped[str | None] = mapped_column(String(255), nullable=True)
     company_size: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
-    # Scoring snapshots
-    data_maturity_score: Mapped[float | None] = mapped_column(
-        Float, nullable=True
-    )  # 1.0 – 5.0  (DAAM)
-    ai_readiness_score: Mapped[float | None] = mapped_column(Float, nullable=True)  # 0 – 100
-
     # Vector embedding of the raw JD (text-embedding-3-small, 1536 dims)
     jd_embedding: Mapped[Any] = mapped_column(Embedding(1536), nullable=True)
 
@@ -110,12 +104,6 @@ class Lead(Base):
         "ContactIntel", back_populates="lead", uselist=False
     )
     pitch_decks: Mapped[list["PitchDeck"]] = relationship("PitchDeck", back_populates="lead")
-    maturity_assessments: Mapped[list["MaturityAssessment"]] = relationship(
-        "MaturityAssessment", back_populates="lead"
-    )
-    ai_readiness_scores: Mapped[list["AIReadinessScore"]] = relationship(
-        "AIReadinessScore", back_populates="lead"
-    )
     outreach_items: Mapped[list["Outreach"]] = relationship("Outreach", back_populates="lead")
 
 
@@ -258,54 +246,40 @@ class Blacklist(Base):
     added_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 
 
-# ── Assessment tables ─────────────────────────────────────────────────────────
+# ── Scoring (M11) ─────────────────────────────────────────────────────────────
 
 
-class MaturityAssessment(Base):
-    """7-dimension Microsoft DAAM model (1–5 scale per dimension)."""
+class LeadScore(Base):
+    """A lead's score under one scoring pack from scoring.yaml. Dimension keys come from config."""
 
-    __tablename__ = "maturity_assessments"
+    __tablename__ = "lead_scores"
+    __table_args__ = (UniqueConstraint("lead_id", "pack_id", name="uq_lead_scores_lead_pack"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    lead_id: Mapped[int] = mapped_column(Integer, ForeignKey("leads.id"), nullable=False)
-
-    # dimension_scores: {data_strategy, data_governance, data_architecture,
-    #                    data_culture, data_quality, analytics_capability, ai_ml_adoption}
-    dimension_scores: Mapped[Any] = mapped_column(JSON, nullable=False, default=dict)
-    overall_score: Mapped[float | None] = mapped_column(
-        Float, nullable=True
-    )  # weighted avg 1.0–5.0
-    maturity_level: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1–5
-    maturity_label: Mapped[str | None] = mapped_column(
-        String(64), nullable=True
-    )  # Initial/Developing/Defined/Managed/Optimised
-    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-    assessed_at: Mapped[datetime | None] = mapped_column(DateTime, default=datetime.utcnow)
-
-    lead: Mapped["Lead"] = relationship("Lead", back_populates="maturity_assessments")
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lead_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    pack_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    dimension_scores: Mapped[Any] = mapped_column(JSON, nullable=False)  # {key: int}
+    total: Mapped[int] = mapped_column(Integer, nullable=False)  # 0-100
+    tier: Mapped[str] = mapped_column(String(64), nullable=False)
+    scored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class AIReadinessScore(Base):
-    """6-dimension AI readiness extracted from JD signals (0–100 per dimension)."""
+class LeadStage(Base):
+    """Progress of one pipeline stage for one lead (scoring from M11; the rest from M14)."""
 
-    __tablename__ = "ai_readiness_scores"
+    __tablename__ = "lead_stages"
+    __table_args__ = (UniqueConstraint("lead_id", "stage", name="uq_lead_stages_lead_stage"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    lead_id: Mapped[int] = mapped_column(Integer, ForeignKey("leads.id"), nullable=False)
-
-    # dimension_scores: {data_infrastructure, ai_tooling_signals, talent_signals,
-    #                    cloud_adoption, governance_readiness, experimentation_culture}
-    dimension_scores: Mapped[Any] = mapped_column(JSON, nullable=False, default=dict)
-    overall_score: Mapped[float | None] = mapped_column(Float, nullable=True)  # 0–100
-    readiness_tier: Mapped[str | None] = mapped_column(
-        String(32), nullable=True
-    )  # Low / Medium / High / Leader
-    signals_found: Mapped[Any] = mapped_column(JSON, default=list)  # list of matched keywords
-
-    scored_at: Mapped[datetime | None] = mapped_column(DateTime, default=datetime.utcnow)
-
-    lead: Mapped["Lead"] = relationship("Lead", back_populates="ai_readiness_scores")
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lead_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    stage: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)  # pending|done|skipped|failed
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 # ── Cost tracking (M2) ────────────────────────────────────────────────────────

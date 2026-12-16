@@ -20,17 +20,6 @@ export const queryKeys = {
     detail: (leadId: number) => ["contacts", "lead", leadId] as const,
     all: ["contacts"] as const,
   },
-  assessments: {
-    maturity: {
-      all: ["assessments", "maturity"] as const,
-      byLead: (leadId: number) => ["assessments", "maturity", leadId] as const,
-      gaps: (leadId: number) => ["assessments", "maturity", leadId, "gaps"] as const,
-    },
-    aiReadiness: {
-      all: ["assessments", "ai-readiness"] as const,
-      byLead: (leadId: number) => ["assessments", "ai-readiness", leadId] as const,
-    },
-  },
   spend: ["spend"] as const,
   config: ["config", "public"] as const,
   media: {

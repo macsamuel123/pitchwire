@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -40,15 +41,32 @@ CANNED: dict[str, str] = {
 @dataclass
 class FakeLLM:
     calls: list[dict[str, Any]] = field(default_factory=list)
+    # Tests may set a reply per feature here to simulate a misbehaving model.
+    overrides: dict[str, str] = field(default_factory=dict)
 
     def complete(
         self, *, model: str, system: str | None, prompt: str, max_tokens: int, feature: str
     ) -> tuple[str, int, int]:
         self.calls.append({"model": model, "feature": feature, "prompt": prompt, "system": system})
-        text = CANNED.get(feature, f"Fake {feature} response.")
+        if feature in self.overrides:
+            text = self.overrides[feature]
+        elif feature == "scoring":
+            text = _scoring_reply(prompt)
+        else:
+            text = CANNED.get(feature, f"Fake {feature} response.")
         input_tokens = math.ceil((len(system or "") + len(prompt)) / 4)
         output_tokens = min(max_tokens, math.ceil(len(text) / 4))
         return text, input_tokens, output_tokens
+
+
+def _scoring_reply(prompt: str) -> str:
+    """Score every key the scoring prompt asks for: cycle through the scale, from its bottom."""
+    wanted = re.findall(r'"(\w+)": <score (-?\d+)-(-?\d+)>', prompt)
+    scores = {}
+    for i, (key, low, high) in enumerate(wanted):
+        low_i, high_i = int(low), int(high)
+        scores[key] = low_i + i % (high_i - low_i + 1)
+    return json.dumps(scores)
 
 
 @dataclass

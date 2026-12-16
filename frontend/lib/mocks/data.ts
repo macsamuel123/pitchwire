@@ -1,6 +1,6 @@
 import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary } from "../types";
 
-export { MOCK_LEADS, MOCK_STATS } from "./leads";
+export { MOCK_LEADS, MOCK_SCORE, MOCK_STATS } from "./leads";
 
 export const MOCK_CAPABILITIES: Capability[] = [
   {
@@ -211,6 +211,8 @@ export const MOCK_CONFIG: PublicConfig = {
   fallback_signal: "GENERAL_OPERATIONS",
   scoring: {
     pack_id: "operations_maturity",
+    name: "Operations analytics maturity",
+    scale: { min: 1, max: 5 },
     label: "Ops maturity",
     dimensions: [
       { key: "data_integration", label: "Data integration" },

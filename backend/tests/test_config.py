@@ -352,7 +352,9 @@ def test_public_config_has_exactly_the_documented_keys_M6_C10(client: TestClient
     assert set(body) == {"company", "signals", "fallback_signal", "scoring", "sources"}
     assert set(body["company"]) == {"name", "tagline", "website", "sender_name", "sender_email"}
     assert all(set(s) == {"key", "label", "color"} for s in body["signals"])
-    assert set(body["scoring"]) == {"pack_id", "label", "dimensions", "tiers"}
+    # M11 adds the pack name and scale so the lead page can draw score bars.
+    assert set(body["scoring"]) == {"pack_id", "name", "scale", "label", "dimensions", "tiers"}
+    assert body["scoring"]["scale"] == {"min": 1, "max": 5}
     assert all(set(d) == {"key", "label"} for d in body["scoring"]["dimensions"])
     assert all(set(t) == {"min_total", "label"} for t in body["scoring"]["tiers"])
     assert all(set(s) == {"key", "label", "configured"} for s in body["sources"])

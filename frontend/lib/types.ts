@@ -7,7 +7,6 @@ export type AssetType = "case_study" | "dashboard" | "whitepaper" | "github" | "
 
 export type DeckStatus = "DRAFT" | "GENERATING" | "READY" | "FAILED";
 export type OutreachStatus = "PENDING" | "SCHEDULED" | "SENT" | "BOUNCED";
-export type ReadinessTier = "Low" | "Medium" | "High" | "Leader";
 
 // ── Core interfaces ───────────────────────────────────────────────────────────
 
@@ -31,9 +30,8 @@ export interface Lead {
   // Company meta
   company_domain: string | null;
   company_size: string | null;
-  // Scoring snapshots
-  data_maturity_score: number | null;
-  ai_readiness_score: number | null;
+  // Score under the active scoring pack; only the lead detail endpoint returns it.
+  score?: LeadScore | null;
   created_at: string;
   updated_at: string | null;
 }
@@ -124,44 +122,26 @@ export interface PitchDeck {
 
 // ── Assessment interfaces ─────────────────────────────────────────────────────
 
-export interface MaturityDimensions {
-  data_strategy: number;
-  data_governance: number;
-  data_architecture: number;
-  data_culture: number;
-  data_quality: number;
-  analytics_capability: number;
-  ai_ml_adoption: number;
+// ── Scoring (dimension keys are config strings, never a union) ────────────────
+
+export interface LeadScoreDimension {
+  key: string;
+  label: string;
+  score: number;
 }
 
-export interface MaturityAssessment {
-  id: number;
-  lead_id: number;
-  dimension_scores: MaturityDimensions;
-  overall_score: number | null;
-  maturity_level: number | null;
-  maturity_label: string | null;
-  notes: string | null;
-  assessed_at: string;
+export interface LeadScoreGap {
+  key: string;
+  recommendation: string;
 }
 
-export interface AIReadinessDimensions {
-  data_infrastructure: number;
-  ai_tooling_signals: number;
-  talent_signals: number;
-  cloud_adoption: number;
-  governance_readiness: number;
-  experimentation_culture: number;
-}
-
-export interface AIReadinessScore {
-  id: number;
-  lead_id: number;
-  dimension_scores: AIReadinessDimensions;
-  overall_score: number | null;
-  readiness_tier: ReadinessTier | null;
-  signals_found: string[];
-  scored_at: string;
+export interface LeadScore {
+  pack_id: string;
+  pack_name: string;
+  dimensions: LeadScoreDimension[];
+  total: number; // 0-100
+  tier: string;
+  gaps: LeadScoreGap[];
 }
 
 // ── Utility types ─────────────────────────────────────────────────────────────
@@ -220,6 +200,8 @@ export interface PublicConfig {
   fallback_signal: string;
   scoring: {
     pack_id: string;
+    name: string;
+    scale: { min: number; max: number };
     label: string;
     dimensions: Array<{ key: string; label: string }>;
     tiers: Array<{ min_total: number; label: string }>;

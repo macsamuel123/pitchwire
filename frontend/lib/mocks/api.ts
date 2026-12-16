@@ -7,7 +7,15 @@
  */
 import type { Api } from "../api";
 import type { Capability, Lead, PitchDeck } from "../types";
-import { MOCK_CAPABILITIES, MOCK_CONFIG, MOCK_LEADS, MOCK_OUTREACH, MOCK_SPEND, MOCK_STATS } from "./data";
+import {
+  MOCK_CAPABILITIES,
+  MOCK_CONFIG,
+  MOCK_LEADS,
+  MOCK_OUTREACH,
+  MOCK_SCORE,
+  MOCK_SPEND,
+  MOCK_STATS,
+} from "./data";
 
 const MOCK_QUERIES = ["supply chain analyst", "demand planner", "warehouse operations analyst"];
 
@@ -62,8 +70,14 @@ export const mockApi: Api = {
         company_domain: data.company_domain ?? null,
         draft_pitch_text: null,
         status: "DRAFT",
+        score: null,
       };
       leads.unshift(lead);
+      return resolve(lead);
+    },
+    score: async (id) => {
+      const lead = findLead(id);
+      lead.score = structuredClone(MOCK_SCORE);
       return resolve(lead);
     },
     approve: async (id) => resolve(setStatus(id, "APPROVED")),

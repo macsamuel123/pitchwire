@@ -17,7 +17,6 @@ import auth
 import runtime
 from consultancy.loader import get_config
 from routers import (
-    assessments,
     capabilities,
     config_public,
     contacts,
@@ -136,7 +135,6 @@ app.add_middleware(
 app.include_router(leads.router)
 app.include_router(capabilities.router)
 app.include_router(outreach.router)
-app.include_router(assessments.router)
 app.include_router(contacts.router)
 app.include_router(media.router)
 app.include_router(scraper.router)
