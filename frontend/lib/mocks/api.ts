@@ -7,7 +7,7 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { Capability, Lead, PitchDeck } from "../types";
+import type { Capability, ComplianceResult, Lead, PitchDeck } from "../types";
 import {
   MOCK_CAPABILITIES,
   MOCK_CONFIG,
@@ -182,6 +182,39 @@ export const mockApi: Api = {
 
   outreach: {
     list: async () => resolve(MOCK_OUTREACH),
+    complianceCheck: async (leadId, toEmail, subject) => {
+      const lead = findLead(leadId);
+      const unsubscribe = `https://api.harborline.example/unsubscribe?token=mock-${leadId}`;
+      const footer =
+        `${MOCK_CONFIG.company.name} · 400-1 Harbour Lane, Vancouver, BC V6C 0A1, Canada.\n` +
+        `Unsubscribe: ${unsubscribe} (takes effect within 10 business days)`;
+      const deceptive = ["RE:", "FWD:", "Final notice"].find((p) =>
+        subject.toLowerCase().includes(p.toLowerCase()),
+      );
+      const results: ComplianceResult[] = [
+        { rule_id: "ca-sender-identity", region: "CA", passed: true, reason: "Sender name and postal address are in the message" },
+        { rule_id: "ca-unsubscribe", region: "CA", passed: true, reason: "The unsubscribe link is in the message" },
+        { rule_id: "ca-unsubscribe-timing", region: "CA", passed: true, reason: "Contains “within 10 business days”" },
+        { rule_id: "ca-suppression", region: "CA", passed: true, reason: "The recipient is not suppressed" },
+        {
+          rule_id: "us-no-deceptive-subjects",
+          region: "US",
+          passed: !deceptive,
+          reason: deceptive ? `Forbidden phrase: “${deceptive}”` : "No forbidden phrases",
+        },
+        { rule_id: "builtin-suppression", region: "ALL", passed: true, reason: "The recipient is not suppressed" },
+      ];
+      return resolve({
+        final_message: {
+          to: toEmail,
+          subject,
+          body: `${(lead.draft_pitch_text ?? "").trimEnd()}\n\n--\n${footer}`,
+        },
+        results,
+        passed: results.every((r) => r.passed),
+        recipient_country: "US",
+      });
+    },
     sendPitch: async (leadId, toEmail) => {
       setStatus(leadId, "SENT");
       return resolve({ lead_id: leadId, status: "SENT", to: toEmail });

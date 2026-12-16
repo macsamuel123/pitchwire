@@ -6,9 +6,10 @@ regions:
     rules:
       - {id: ca-sender-identity, type: require_sender_identity}
       - {id: ca-unsubscribe, type: require_unsubscribe_link}
-      - id: ca-footer-address
+      # CASL: an unsubscribe must take effect within 10 business days, and the message says so.
+      - id: ca-unsubscribe-timing
         type: require_footer_text
-        params: {text: "Vancouver, BC"}
+        params: {text: "within 10 business days"}
       - {id: ca-suppression, type: suppression}
   US:
     law: CAN-SPAM
@@ -43,7 +44,7 @@ region_membership:
 footer_template: >-
   {{ company.name }} · {{ company.sender.postal_address }}.
   You received this because your company posted a role related to our work.
-  Unsubscribe: {{ unsubscribe_url }}
+  Unsubscribe: {{ unsubscribe_url }} (takes effect within 10 business days)
 
 allowed_providers:
   llm: [anthropic, openai]

@@ -11,6 +11,7 @@ import type {
   SearchQueries,
   NoiseGateLogEntry,
   LeadPage,
+  ComplianceCheck,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
 import { mockApi } from "./mocks/api";
@@ -145,6 +146,12 @@ export const liveApi = {
   outreach: {
     list: (): Promise<OutreachWithLead[]> =>
       request("/outreach/"),
+
+    complianceCheck: (leadId: number, toEmail: string, subject: string): Promise<ComplianceCheck> =>
+      request(`/outreach/leads/${leadId}/compliance-check`, {
+        method: "POST",
+        body: JSON.stringify({ to_email: toEmail, subject }),
+      }),
 
     sendPitch: (leadId: number, toEmail: string, subject: string, bodyText?: string): Promise<{ lead_id: number; status: string; to: string }> =>
       request(`/outreach/leads/${leadId}/send-pitch`, {

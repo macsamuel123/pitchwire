@@ -176,3 +176,33 @@ test("M14-C7: the lead list pages through results", async ({ page }) => {
   await expect(page.getByText("Example Distributor 20")).toBeVisible();
   await expect(pager.getByRole("button", { name: "Next" })).toBeDisabled();
 });
+
+test("M15-C1: the compliance panel lists every rule, previews the footer and gates Send", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/leads/3"); // APPROVED, with a contact email
+  const panel = page.getByTestId("compliance-panel");
+  await expect(panel).toContainText("all rules pass");
+  await expect(panel.getByTestId("compliance-rule")).toHaveCount(6);
+  await panel.getByText("Preview the final message").click();
+  await expect(panel.getByTestId("final-message")).toContainText("within 10 business days");
+  await expect(page.getByTestId("lead-actions").getByTestId("action-send")).toBeEnabled();
+  await page.waitForLoadState("networkidle");
+  await panel.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/compliance-pass-desktop.png`, fullPage: true });
+
+  await page.getByPlaceholder("Subject line").fill("FWD: carrier scorecards");
+  await expect(panel.getByTestId("send-blocked")).toContainText("Forbidden phrase");
+  await expect(page.getByTestId("lead-actions").getByTestId("action-send")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Send Pitch Email" })).toBeDisabled();
+  await page.screenshot({ path: `${SHOTS}/compliance-fail-desktop.png`, fullPage: true });
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/leads/3");
+  await expect(phonePage.getByTestId("compliance-panel")).toContainText("all rules pass");
+  await phonePage.screenshot({ path: `${SHOTS}/compliance-pass-phone.png`, fullPage: true });
+  await phonePage.getByPlaceholder("Subject line").fill("RE: carrier scorecards");
+  await expect(phonePage.getByTestId("send-blocked")).toBeVisible();
+  await phonePage.screenshot({ path: `${SHOTS}/compliance-fail-phone.png`, fullPage: true });
+  await phone.close();
+});
