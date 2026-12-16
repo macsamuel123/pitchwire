@@ -26,7 +26,7 @@ categories:
     keywords: [operations analytics, supply chain analytics]
 fallback_category: GENERAL_OPERATIONS
 
-technologies: [SQL, Python, dbt, Snowflake, Power BI, Tableau, WMS, TMS, ERP]
+technologies: [SQL, Python, dbt, Tableau, Looker, WMS, TMS, ERP]
 job_titles:
   - Supply Chain Analyst
   - Operations Analyst

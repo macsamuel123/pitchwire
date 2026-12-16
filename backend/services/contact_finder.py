@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import urllib.parse
 from typing import Any, Dict, Optional
 
@@ -257,20 +258,7 @@ async def enrich_from_serpapi(
     if not results:
         return None
 
-    PREFERRED = [
-        "data",
-        "analytics",
-        "engineer",
-        "bi",
-        "azure",
-        "fabric",
-        "sql",
-        "power bi",
-        "it ",
-        "manager",
-        "director",
-        "head",
-    ]
+    PREFERRED = _preferred_title_terms()
     best = max(
         results,
         key=lambda r: sum(
@@ -305,22 +293,21 @@ def _pick_best_contact(emails: list) -> dict:
     return emails[0]
 
 
-_PREFERRED_TITLES = [
-    "data",
-    "analytics",
-    "engineer",
-    "bi",
-    "azure",
-    "fabric",
-    "sql",
-    "power bi",
-    "it",
-    "manager",
-    "director",
-    "head",
-    "vp",
-    "chief",
-]
+_SENIORITY_TERMS = ("head", "director", "vp", "chief", "manager", "lead")
+
+
+def _preferred_title_terms() -> list[str]:
+    """Terms that make a LinkedIn result a likely buyer: seniority words plus the words of the
+    configured job titles (signals.yaml), so the ranking follows the consultancy's niche."""
+    from consultancy.loader import get_config
+
+    words = {
+        w
+        for title in get_config().signals.job_titles
+        for w in re.findall(r"[a-z0-9]+", title.lower())
+        if len(w) > 3
+    }
+    return [*_SENIORITY_TERMS, *sorted(words)]
 
 
 async def enrich_from_duckduckgo(company_name: str) -> Optional[Dict[str, Any]]:
@@ -383,9 +370,8 @@ async def enrich_from_duckduckgo(company_name: str) -> Optional[Dict[str, Any]]:
         logger.debug(f"DuckDuckGo: no LinkedIn profiles found for '{company_name}'")
         return None
 
-    best = max(
-        results, key=lambda r: sum(1 for kw in _PREFERRED_TITLES if kw in r["title"].lower())
-    )
+    terms = _preferred_title_terms()
+    best = max(results, key=lambda r: sum(1 for kw in terms if kw in r["title"].lower()))
     parts = best["name"].split(" ", 1)
     logger.info(f"DuckDuckGo found: {best['name']} ({best['title']}) @ {company_name}")
     return {
@@ -468,9 +454,8 @@ async def enrich_from_scraperapi(
         logger.debug(f"ScraperAPI: no LinkedIn profiles found for '{company_name}'")
         return None
 
-    best = max(
-        results, key=lambda r: sum(1 for kw in _PREFERRED_TITLES if kw in r["title"].lower())
-    )
+    terms = _preferred_title_terms()
+    best = max(results, key=lambda r: sum(1 for kw in terms if kw in r["title"].lower()))
     parts = best["name"].split(" ", 1)
     logger.info(f"ScraperAPI found: {best['name']} ({best['title']}) @ {company_name}")
     return {

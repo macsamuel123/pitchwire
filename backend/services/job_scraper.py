@@ -79,30 +79,13 @@ async def scrape_linkedin_job(url: str) -> dict:
     }
 
 
-TECH_KEYWORDS = [
-    "Microsoft Fabric",
-    "Power BI",
-    "Synapse",
-    "Azure Data Factory",
-    "OneLake",
-    "Delta Lake",
-    "PySpark",
-    "Databricks",
-    "Purview",
-    "IoT",
-    "Azure IoT",
-    "Data Governance",
-    "medallion",
-    "dbt",
-]
-
-
 def _extract_tech_stack(text: str) -> list[str]:
-    found = []
-    for kw in TECH_KEYWORDS:
-        if kw.lower() in text.lower():
-            found.append(kw)
-    return found
+    """The configured technologies (signals.yaml) that the text mentions, as whole words."""
+    from consultancy.loader import get_config
+    from services.signal_detector import keyword_hits
+
+    lowered = text.lower()
+    return [t for t in get_config().signals.technologies if keyword_hits(lowered, t)]
 
 
 def _text(tag) -> Optional[str]:
