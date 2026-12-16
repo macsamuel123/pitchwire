@@ -17,7 +17,7 @@ export interface Lead {
   job_url: string | null;
   source: string;
   tech_stack: string[];
-  signal_category: SignalCategory;
+  signal_category: SignalCategory | null;
   is_recruiter: boolean;
   pain_point_summary: string | null;
   draft_pitch_text: string | null;
@@ -207,4 +207,50 @@ export interface PublicConfig {
     tiers: Array<{ min_total: number; label: string }>;
   };
   sources: Array<{ key: string; label: string; configured: boolean }>;
+}
+
+// ── Search runs (M12) ─────────────────────────────────────────────────────────
+
+export type SearchRunStatus = "queued" | "running" | "completed" | "failed" | "budget_exceeded";
+
+export interface ScraperRun {
+  run_id: number;
+  name: string;
+  status: SearchRunStatus;
+  created_at: string;
+  finished_at: string | null;
+  counts: Record<string, number>;
+  sources_run: string[];
+  sources_skipped: string[];
+  warnings: string[];
+}
+
+export interface ScraperSource {
+  key: string;
+  label: string;
+  status: "configured" | "missing_keys";
+}
+
+export interface ScraperStatus {
+  last_run: { run_id: number; status: SearchRunStatus; created_at: string } | null;
+  queries: string[];
+  queries_from: "override" | "config";
+  sources: ScraperSource[];
+}
+
+export interface SearchQueries {
+  queries: string[];
+  source: "override" | "config";
+}
+
+export interface NoiseGateLogEntry {
+  id: number;
+  run_id: number | null;
+  source: string;
+  company_name: string;
+  job_title: string;
+  job_url: string | null;
+  reason_code: string;
+  reason: string;
+  created_at: string;
 }

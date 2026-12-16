@@ -20,6 +20,11 @@ export const queryKeys = {
     detail: (leadId: number) => ["contacts", "lead", leadId] as const,
     all: ["contacts"] as const,
   },
+  scraper: {
+    run: (id: number) => ["scraper", "run", id] as const,
+    status: ["scraper", "status"] as const,
+    queries: ["scraper", "queries"] as const,
+  },
   spend: ["spend"] as const,
   config: ["config", "public"] as const,
   media: {

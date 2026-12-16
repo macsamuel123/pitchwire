@@ -1,4 +1,16 @@
-import type { Lead, PipelineStats, Capability, PitchDeck, OutreachWithLead, PublicConfig, SpendSummary } from "./types";
+import type {
+  Lead,
+  PipelineStats,
+  Capability,
+  PitchDeck,
+  OutreachWithLead,
+  PublicConfig,
+  SpendSummary,
+  ScraperRun,
+  ScraperStatus,
+  SearchQueries,
+  NoiseGateLogEntry,
+} from "./types";
 import { mockApi } from "./mocks/api";
 
 /** Live mode talks only to the same-origin proxy, which adds the API token on the server. */
@@ -93,22 +105,29 @@ export const liveApi = {
         body: JSON.stringify({ url }),
       }),
 
-    run: (params?: { location?: string; country?: string; job_type?: string; keywords?: string }): Promise<{ created: number; skipped: number; irrelevant: number; last_run: string }> =>
+    run: (keywords?: string): Promise<{ run_id: number }> =>
       request("/scraper/run", {
         method: "POST",
-        body: params ? JSON.stringify(params) : "{}",
+        body: JSON.stringify(keywords ? { keywords } : {}),
       }),
 
-    status: () => request("/scraper/status"),
+    getRun: (runId: number): Promise<ScraperRun> =>
+      request(`/scraper/runs/${runId}`),
 
-    getQueries: (): Promise<{ queries: string[] }> =>
+    status: (): Promise<ScraperStatus> => request("/scraper/status"),
+
+    getQueries: (): Promise<SearchQueries> =>
       request("/scraper/queries"),
 
-    setQueries: (queries: string[]): Promise<{ queries: string[] }> =>
+    setQueries: (queries: string[]): Promise<SearchQueries> =>
       request("/scraper/queries", {
         method: "PUT",
         body: JSON.stringify({ queries }),
       }),
+  },
+
+  noiseGate: {
+    log: (): Promise<NoiseGateLogEntry[]> => request("/noise-gate/log"),
   },
 
   // ── Outreach ──────────────────────────────────────────────────────────────

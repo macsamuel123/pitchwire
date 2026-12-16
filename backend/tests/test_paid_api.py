@@ -13,7 +13,10 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 import models
+from consultancy.schema import SearchRegion
 from services import budget, contact_finder, job_searcher, paid_api
+
+_REGION = SearchRegion(country="CA", location="Vancouver")
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 ALLOWED = {Path("services/paid_api.py"), Path("services/alerts.py")}
@@ -49,7 +52,7 @@ def test_job_search_calls_are_recorded_M2_C10(
     monkeypatch.setenv("ADZUNA_APP_ID", "test-id")
     monkeypatch.setenv("ADZUNA_APP_KEY", "test-key")
     with budget.run_scope("api:test") as run:
-        jobs = asyncio.run(job_searcher._fetch_adzuna("analyst"))
+        jobs = asyncio.run(job_searcher._fetch_adzuna("analyst", _REGION))
     rows = db.execute(select(models.ApiUsage)).scalars().all()
     assert [(r.run_id, r.provider, r.feature) for r in rows] == [
         (run.run_id, "adzuna", "job_search")
@@ -71,7 +74,7 @@ def test_search_call_after_the_cap_raises_M2_C10(
     with pytest.raises(budget.BudgetExceeded) as raised:
         with budget.run_scope("cron:job_search"):
             for _ in range(3):
-                asyncio.run(job_searcher._fetch_adzuna("analyst"))
+                asyncio.run(job_searcher._fetch_adzuna("analyst", _REGION))
     assert raised.value.cap == budget.CAP_SEARCH_CALLS
     assert route.call_count == 2
     assert len(db.execute(select(models.ApiUsage)).scalars().all()) == 2

@@ -9,6 +9,7 @@ from sqlalchemy import (
     Enum,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -20,13 +21,6 @@ from db import Base
 from db_types import Embedding
 
 # ── Enums ─────────────────────────────────────────────────────────────────────
-
-
-class SignalCategory(str, enum.Enum):
-    FABRIC_TRANSITION = "FABRIC_TRANSITION"
-    IOT_EDGE = "IOT_EDGE"
-    GOVERNANCE_GAP = "GOVERNANCE_GAP"
-    GENERAL_MSFT = "GENERAL_MSFT"
 
 
 class LeadStatus(str, enum.Enum):
@@ -57,6 +51,7 @@ class OutreachStatus(str, enum.Enum):
 
 class Lead(Base):
     __tablename__ = "leads"
+    __table_args__ = (Index("uq_leads_dedupe_key", "dedupe_key", unique=True),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
 
@@ -69,9 +64,10 @@ class Lead(Base):
     tech_stack: Mapped[Any] = mapped_column(JSON, default=list)
 
     # Signal classification
-    signal_category: Mapped[SignalCategory | None] = mapped_column(
-        Enum(SignalCategory), default=SignalCategory.GENERAL_MSFT
-    )
+    # A signal key from signals.yaml. Keys the active config doesn't know render as its fallback.
+    signal_category: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Normalised company name + job URL; unique, so a re-ingested posting creates no new lead.
+    dedupe_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
     is_recruiter: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     pain_point_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -296,6 +292,7 @@ class Run(Base):
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="running")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    summary: Mapped[Any] = mapped_column(JSON, nullable=True)  # search-run counts (M12)
 
 
 class LlmUsage(Base):
@@ -343,3 +340,34 @@ class LeadCaseStudyMatch(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
     capability: Mapped[Capability] = relationship("Capability")
+
+
+# ── Search (M12) ──────────────────────────────────────────────────────────────
+
+
+class SearchQueryOverride(Base):
+    """Operator search queries; when any exist they replace the queries built from config."""
+
+    __tablename__ = "search_query_overrides"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    query: Mapped[str] = mapped_column(String(255), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class NoiseGateLog(Base):
+    """A posting that never became a lead: gated, excluded or a competitor, with the reason."""
+
+    __tablename__ = "noise_gate_log"
+    __table_args__ = (Index("ix_noise_gate_log_created_at", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("runs.id"), nullable=True)
+    source: Mapped[str] = mapped_column(String(64), nullable=False)
+    company_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    job_title: Mapped[str] = mapped_column(String(255), nullable=False)
+    job_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    reason_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -39,7 +40,11 @@ class FakeHttpClient:
         fake_calls.append({"provider": self.provider, "method": method, "url": url})
         request = httpx.Request(method, url)
         if self.provider in CANNED_JSON:
-            return httpx.Response(200, json=CANNED_JSON[self.provider], request=request)
+            body = CANNED_JSON[self.provider]
+            if self.provider == "adzuna":  # always fresh, so the search's age filter keeps it
+                posting = {**FAKE_POSTING, "created": datetime.now(timezone.utc).isoformat()}
+                body = {"results": [posting]}
+            return httpx.Response(200, json=body, request=request)
         return httpx.Response(200, text="<html><body>Fake page</body></html>", request=request)
 
 

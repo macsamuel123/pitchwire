@@ -7,7 +7,6 @@ from models import (
     DeckStatus,
     LeadStatus,
     OutreachStatus,
-    SignalCategory,
 )
 
 # ── Lead ──────────────────────────────────────────────────────────────────────
@@ -19,7 +18,7 @@ class LeadBase(BaseModel):
     job_url: Optional[str] = None
     source: str = "manual"
     tech_stack: List[str] = []
-    signal_category: SignalCategory = SignalCategory.GENERAL_MSFT
+    signal_category: Optional[str] = None  # a signal key from signals.yaml
     is_recruiter: bool = False
     pain_point_summary: Optional[str] = None
     draft_pitch_text: Optional[str] = None
@@ -226,6 +225,20 @@ class PitchDeckRead(PitchDeckBase):
 class BlacklistCreate(BaseModel):
     name: str
     type: str = "company"
+
+
+class NoiseGateLogRead(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: int
+    run_id: Optional[int] = None
+    source: str
+    company_name: str
+    job_title: str
+    job_url: Optional[str] = None
+    reason_code: str
+    reason: str
+    created_at: datetime
 
 
 class BlacklistRead(BaseModel):

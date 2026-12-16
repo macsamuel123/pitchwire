@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 from conftest import downgrade, migrate
@@ -132,3 +133,89 @@ def test_007_seeded_roundtrip_postgres_M11_C2(postgres: Engine) -> None:
     url = postgres.url.render_as_string(hide_password=False)
     downgrade(url)
     _seeded_roundtrip_007(url)
+
+
+# ── M12-C1: 008 keeps signal strings and maps new keys back on downgrade ──────
+
+
+def _pairs(rows: Any) -> dict[Any, Any]:
+    return {row[0]: row[1] for row in rows}
+
+
+def _seeded_roundtrip_008(url: str) -> None:
+    from datetime import datetime
+
+    from sqlalchemy import text
+
+    migrate(url, "007")
+    engine = create_engine(url)
+    now = datetime(2026, 12, 1)
+    insert = text(
+        "INSERT INTO leads (id, company_name, job_title, job_url, status, signal_category, "
+        "created_at, updated_at) VALUES (:id, :company, 'Analyst', :url, 'DRAFT', :signal, "
+        ":now, :now)"
+    )
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                insert,
+                {
+                    "id": 1,
+                    "company": "Old Co",
+                    "url": "https://jobs.example/1",
+                    "signal": "IOT_EDGE",
+                    "now": now,
+                },
+            )
+            # Same company and URL as lead 1, written differently: the backfill keeps lead 1's key.
+            conn.execute(
+                insert,
+                {
+                    "id": 2,
+                    "company": "Old Co, Inc.",
+                    "url": "https://jobs.example/1/",
+                    "signal": None,
+                    "now": now,
+                },
+            )
+
+        migrate(url, "008")
+        with engine.begin() as conn:
+            conn.execute(
+                insert,
+                {
+                    "id": 3,
+                    "company": "New Co",
+                    "url": None,
+                    "signal": "WAREHOUSE_ANALYTICS",
+                    "now": now,
+                },
+            )
+            rows = _pairs(conn.execute(text("SELECT id, signal_category FROM leads")).all())
+            assert rows == {1: "IOT_EDGE", 2: None, 3: "WAREHOUSE_ANALYTICS"}
+            keys = _pairs(conn.execute(text("SELECT id, dedupe_key FROM leads")).all())
+            assert keys == {1: "old|https://jobs.example/1", 2: None, 3: None}
+        assert {"search_query_overrides", "noise_gate_log", "blacklist"} <= set(
+            inspect(engine).get_table_names()
+        )
+
+        downgrade(url, "007")
+        with engine.begin() as conn:
+            rows = _pairs(conn.execute(text("SELECT id, signal_category FROM leads")).all())
+        assert rows[1] == "IOT_EDGE", "an old enum value is preserved"
+        assert rows[3] == "GENERAL_MSFT", "a new key maps to the declared fallback"
+        assert "dedupe_key" not in {c["name"] for c in inspect(engine).get_columns("leads")}
+        migrate(url)
+    finally:
+        engine.dispose()
+
+
+def test_008_seeded_roundtrip_sqlite_M12_C1(tmp_path: Path) -> None:
+    _seeded_roundtrip_008(f"sqlite:///{tmp_path / 'seeded.db'}")
+
+
+@pytest.mark.postgres
+def test_008_seeded_roundtrip_postgres_M12_C1(postgres: Engine) -> None:
+    url = postgres.url.render_as_string(hide_password=False)
+    downgrade(url)
+    _seeded_roundtrip_008(url)

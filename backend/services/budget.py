@@ -146,14 +146,26 @@ def _set_status(run_id: int, status: str, finished: bool = False) -> None:
             session.commit()
 
 
-@contextmanager
-def run_scope(name: str) -> Iterator[RunState]:
-    """Create a run with a fresh session_id; every paid call inside it is capped and recorded."""
+def create_run(name: str, status: str = "queued") -> int:
+    """Create a run row now and return its id, for work that starts later in the background."""
     with _session() as session:
-        run = models.Run(
-            name=name, session_id=uuid.uuid4().hex, status="running", created_at=utcnow()
-        )
+        run = models.Run(name=name, session_id=uuid.uuid4().hex, status=status, created_at=utcnow())
         session.add(run)
+        session.commit()
+        return run.id
+
+
+@contextmanager
+def run_scope(name: str, run_id: int | None = None) -> Iterator[RunState]:
+    """Create a run with a fresh session_id (or resume ``run_id`` from ``create_run``); every
+    paid call inside it is capped and recorded."""
+    if run_id is None:
+        run_id = create_run(name, status="running")
+    with _session() as session:
+        run = session.get(models.Run, run_id)
+        if run is None:
+            raise ValueError(f"run {run_id} does not exist")
+        run.status = "running"
         session.commit()
         state = RunState(run_id=run.id, name=run.name, session_id=run.session_id)
     token = _current_run.set(state)

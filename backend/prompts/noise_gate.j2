@@ -1,0 +1,11 @@
+{{ company.name }} sells services to companies that are hiring for the roles below. It only wants postings where the hiring company is the direct employer, not a recruitment agency, staffing firm or consultancy hiring on behalf of a client.
+
+== The posting ==
+Company: {{ posting.company }}
+Title: {{ posting.title }}
+
+{{ posting.description }}
+
+== Your answer ==
+How confident are you that this posting is from the direct employer? Return only this JSON object:
+{"confidence": <a number from 0 to 1>, "reason": "<one short sentence>"}
