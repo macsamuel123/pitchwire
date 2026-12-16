@@ -89,6 +89,11 @@ export const MOCK_LEADS: Lead[] = [
     contact_title: "Director of Operations",
     company_domain: "pacific-crossdock.example",
     company_size: "200-500",
+    email_verification: {
+      email: "dana.whitfield@pacific-crossdock.example",
+      status: "valid",
+      verified_at: "2026-12-03T08:20:00",
+    },
   },
   {
     id: 4,
@@ -105,6 +110,11 @@ export const MOCK_LEADS: Lead[] = [
     created_at: "2026-12-04T11:00:00",
     updated_at: null,
     ...nullContact,
+    contact_name: "Morgan Reyes",
+    contact_email: "morgan.reyes@alder-medical.example",
+    contact_title: "VP Supply Chain",
+    company_domain: "alder-medical.example",
+    email_verification: null,
   },
   {
     id: 5,

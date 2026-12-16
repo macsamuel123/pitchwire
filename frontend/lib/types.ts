@@ -36,8 +36,26 @@ export interface Lead {
   stages?: LeadStage[];
   contact_country?: string | null; // ISO 3166-1 alpha-2
   blacklisted_as?: string | null; // the blacklist entry this company now matches
+  email_verification?: EmailVerification | null; // for contact_email; detail endpoint only
   created_at: string;
   updated_at: string | null;
+}
+
+/** The result of checking that an address can receive mail (M20). */
+export type VerificationStatus = "valid" | "accept_all" | "invalid" | "unknown";
+
+export interface EmailVerification {
+  email: string;
+  status: VerificationStatus;
+  verified_at: string;
+}
+
+/** POST /leads/import: what happened to each row of the CSV (M20). */
+export interface ImportResult {
+  created: number;
+  skipped_duplicates: number;
+  rejected: { row: number; reason: string }[];
+  run_id: number | null;
 }
 
 export interface Capability {

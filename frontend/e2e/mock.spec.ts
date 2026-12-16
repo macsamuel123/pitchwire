@@ -182,7 +182,7 @@ test("M15-C1: the compliance panel lists every rule, previews the footer and gat
   await page.goto("/leads/3"); // APPROVED, with a contact email
   const panel = page.getByTestId("compliance-panel");
   await expect(panel).toContainText("all rules pass");
-  await expect(panel.getByTestId("compliance-rule")).toHaveCount(6);
+  await expect(panel.getByTestId("compliance-rule")).toHaveCount(7);
   await panel.getByText("Preview the final message").click();
   await expect(panel.getByTestId("final-message")).toContainText("within 10 business days");
   await expect(page.getByTestId("lead-actions").getByTestId("action-send")).toBeEnabled();
@@ -205,4 +205,62 @@ test("M15-C1: the compliance panel lists every rule, previews the footer and gat
   await expect(phonePage.getByTestId("send-blocked")).toBeVisible();
   await phonePage.screenshot({ path: `${SHOTS}/compliance-fail-phone.png`, fullPage: true });
   await phone.close();
+});
+
+test("M20-C5: import a CSV and see created, duplicate and rejected rows", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/leads");
+  await page.getByRole("button", { name: "Import" }).click();
+  await page.getByTestId("import-file").setInputFiles("e2e/fixtures/import-sample.csv");
+  await expect(page.getByText("import-sample.csv")).toBeVisible();
+  await page.getByRole("button", { name: "Import", exact: true }).last().click();
+  const result = page.getByTestId("import-result");
+  await expect(result.getByTestId("import-created")).toHaveText("2");
+  await expect(result.getByTestId("import-skipped")).toHaveText("1");
+  await expect(result.getByTestId("import-rejected")).toHaveText("3");
+  await expect(result.getByTestId("import-rejections")).toContainText("Row 5");
+  await expect(result.getByTestId("import-rejections")).toContainText("Not an email address");
+  await page.screenshot({ path: `${SHOTS}/import-desktop.png`, fullPage: true });
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText("Lionsgate Patrol Example")).toBeVisible();
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/leads");
+  await phonePage.getByRole("button", { name: "Import" }).click();
+  await phonePage.getByTestId("import-file").setInputFiles("e2e/fixtures/import-sample.csv");
+  await phonePage.getByRole("button", { name: "Import", exact: true }).last().click();
+  await expect(phonePage.getByTestId("import-result")).toBeVisible();
+  await phonePage.screenshot({ path: `${SHOTS}/import-phone.png` });
+  await phone.close();
+});
+
+test("M20-C5: the lead page shows whether the email is verified, and Verify checks it", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/leads/3");
+  await expect(page.getByTestId("verification-badge")).toHaveAttribute("data-status", "valid");
+
+  await page.goto("/leads/4");
+  const badge = page.getByTestId("verification-badge");
+  await expect(badge).toHaveText("Not checked");
+  await page.getByTestId("verify-email").click();
+  await expect(badge).toHaveAttribute("data-status", "valid");
+  await expect(badge).toHaveText("Verified");
+  await page.screenshot({ path: `${SHOTS}/verification-desktop.png`, fullPage: true });
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/leads/4");
+  await expect(phonePage.getByTestId("verification-badge")).toHaveText("Not checked");
+  await phonePage.screenshot({ path: `${SHOTS}/verification-phone.png`, fullPage: true });
+  await phone.close();
+});
+
+test("M20-C4: an unverified recipient blocks Send in the compliance panel", async ({ page }) => {
+  await page.goto("/leads/3");
+  const panel = page.getByTestId("compliance-panel");
+  await expect(panel).toContainText("all rules pass");
+  await page.getByPlaceholder("Recipient email").fill("someone-else@pacific-crossdock.example");
+  await expect(panel.getByTestId("send-blocked")).toContainText("is not verified");
+  await expect(page.getByTestId("lead-actions").getByTestId("action-send")).toBeDisabled();
 });
