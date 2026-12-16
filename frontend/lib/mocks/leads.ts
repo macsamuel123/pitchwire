@@ -38,7 +38,7 @@ export const MOCK_LEADS: Lead[] = [
     job_title: "Warehouse Operations Analyst",
     job_url: "https://jobs.example/riverbend-warehouse-analyst",
     source: "adzuna",
-    tech_stack: ["WMS", "SQL", "Power BI"],
+    tech_stack: ["WMS", "SQL", "Tableau"],
     signal_category: "WAREHOUSE_ANALYTICS",
     is_recruiter: false,
     pain_point_summary:
@@ -74,7 +74,7 @@ export const MOCK_LEADS: Lead[] = [
     job_title: "Logistics Data Analyst",
     job_url: "https://jobs.example/pacific-crossdock-logistics-analyst",
     source: "theirstack",
-    tech_stack: ["TMS", "Snowflake", "dbt"],
+    tech_stack: ["TMS", "Looker", "dbt"],
     signal_category: "TRANSPORT_VISIBILITY",
     is_recruiter: false,
     pain_point_summary: "Carrier data arrives in different formats, so on-time performance is argued from anecdotes.",

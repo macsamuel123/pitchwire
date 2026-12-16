@@ -1,0 +1,21 @@
+# Vendor and stack names the code must not hard-code (INV-2, M13-C3). One per line; whole-word,
+# case-insensitive. Niche content belongs in the consultancy config, never in code.
+Microsoft
+MSFT
+Fabric
+Power BI
+PowerBI
+Azure
+Databricks
+Snowflake
+Synapse
+Purview
+OneLake
+Power Automate
+Power Apps
+Dynamics 365
+SharePoint
+OneDrive
+Microsoft Graph
+MS Graph
+Dataverse

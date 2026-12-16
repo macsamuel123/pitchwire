@@ -1,0 +1,1043 @@
+{
+  "alembic_version": {
+    "columns": [
+      {
+        "name": "version_num",
+        "nullable": false,
+        "primary_key": true,
+        "type": "VARCHAR(32)"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": []
+  },
+  "api_usage": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "run_id",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "provider",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "feature",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "created_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      }
+    ],
+    "foreign_keys": [
+      "run_id->runs.id"
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "created_at"
+        ],
+        "name": "ix_api_usage_created_at",
+        "unique": false
+      },
+      {
+        "columns": [
+          "run_id"
+        ],
+        "name": "ix_api_usage_run_id",
+        "unique": false
+      }
+    ]
+  },
+  "blacklist": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "name",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "type",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "added_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [
+      {
+        "columns": [
+          "id"
+        ],
+        "name": "ix_blacklist_id",
+        "unique": false
+      },
+      {
+        "columns": [
+          "name"
+        ],
+        "name": "ix_blacklist_name",
+        "unique": false
+      }
+    ]
+  },
+  "capabilities": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "asset_name",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "description",
+        "nullable": true,
+        "primary_key": false,
+        "type": "TEXT"
+      },
+      {
+        "name": "tech_tags",
+        "nullable": true,
+        "primary_key": false,
+        "type": "JSON"
+      },
+      {
+        "name": "asset_type",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "url",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(512)"
+      },
+      {
+        "name": "client_industry",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(128)"
+      },
+      {
+        "name": "signal_match",
+        "nullable": true,
+        "primary_key": false,
+        "type": "JSON"
+      },
+      {
+        "name": "duration_weeks",
+        "nullable": true,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "vector_embedding",
+        "nullable": true,
+        "primary_key": false,
+        "type": "JSON"
+      },
+      {
+        "name": "created_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      },
+      {
+        "name": "external_id",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(128)"
+      },
+      {
+        "name": "outcome",
+        "nullable": true,
+        "primary_key": false,
+        "type": "TEXT"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [
+      {
+        "columns": [
+          "id"
+        ],
+        "name": "ix_capabilities_id",
+        "unique": false
+      }
+    ]
+  },
+  "contact_intel": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "lead_id",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "source",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "first_name",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(128)"
+      },
+      {
+        "name": "last_name",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(128)"
+      },
+      {
+        "name": "email",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "email_confidence",
+        "nullable": true,
+        "primary_key": false,
+        "type": "FLOAT"
+      },
+      {
+        "name": "title",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "linkedin_url",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(512)"
+      },
+      {
+        "name": "seniority",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "department",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(128)"
+      },
+      {
+        "name": "phone",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(32)"
+      },
+      {
+        "name": "raw_payload",
+        "nullable": true,
+        "primary_key": false,
+        "type": "JSON"
+      },
+      {
+        "name": "enriched_at",
+        "nullable": true,
+        "primary_key": false,
+        "type": "DATETIME"
+      }
+    ],
+    "foreign_keys": [
+      "lead_id->leads.id"
+    ],
+    "indexes": []
+  },
+  "lead_case_study_matches": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "lead_id",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "capability_id",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "rank",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "similarity_milli",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "created_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      }
+    ],
+    "foreign_keys": [
+      "capability_id->capabilities.id",
+      "lead_id->leads.id"
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "lead_id"
+        ],
+        "name": "ix_lead_case_study_matches_lead_id",
+        "unique": false
+      }
+    ]
+  },
+  "lead_scores": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "lead_id",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "pack_id",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "dimension_scores",
+        "nullable": false,
+        "primary_key": false,
+        "type": "JSON"
+      },
+      {
+        "name": "total",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "tier",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "scored_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      }
+    ],
+    "foreign_keys": [
+      "lead_id->leads.id"
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "lead_id"
+        ],
+        "name": "ix_lead_scores_lead_id",
+        "unique": false
+      }
+    ]
+  },
+  "lead_stages": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "lead_id",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "stage",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(32)"
+      },
+      {
+        "name": "status",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(16)"
+      },
+      {
+        "name": "error",
+        "nullable": true,
+        "primary_key": false,
+        "type": "TEXT"
+      },
+      {
+        "name": "updated_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      }
+    ],
+    "foreign_keys": [
+      "lead_id->leads.id"
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "lead_id"
+        ],
+        "name": "ix_lead_stages_lead_id",
+        "unique": false
+      }
+    ]
+  },
+  "leads": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "company_name",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "job_title",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "job_url",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(512)"
+      },
+      {
+        "name": "source",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "raw_jd",
+        "nullable": true,
+        "primary_key": false,
+        "type": "TEXT"
+      },
+      {
+        "name": "tech_stack",
+        "nullable": true,
+        "primary_key": false,
+        "type": "JSON"
+      },
+      {
+        "name": "signal_category",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "is_recruiter",
+        "nullable": false,
+        "primary_key": false,
+        "type": "BOOLEAN"
+      },
+      {
+        "name": "pain_point_summary",
+        "nullable": true,
+        "primary_key": false,
+        "type": "TEXT"
+      },
+      {
+        "name": "draft_pitch_text",
+        "nullable": true,
+        "primary_key": false,
+        "type": "TEXT"
+      },
+      {
+        "name": "status",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(32)"
+      },
+      {
+        "name": "rejection_reason",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(512)"
+      },
+      {
+        "name": "contact_name",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "contact_email",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "contact_title",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "company_domain",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "company_size",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "jd_embedding",
+        "nullable": true,
+        "primary_key": false,
+        "type": "JSON"
+      },
+      {
+        "name": "created_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      },
+      {
+        "name": "updated_at",
+        "nullable": true,
+        "primary_key": false,
+        "type": "DATETIME"
+      },
+      {
+        "name": "dedupe_key",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(512)"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [
+      {
+        "columns": [
+          "company_name"
+        ],
+        "name": "ix_leads_company_name",
+        "unique": false
+      },
+      {
+        "columns": [
+          "id"
+        ],
+        "name": "ix_leads_id",
+        "unique": false
+      },
+      {
+        "columns": [
+          "status"
+        ],
+        "name": "ix_leads_status",
+        "unique": false
+      },
+      {
+        "columns": [
+          "dedupe_key"
+        ],
+        "name": "uq_leads_dedupe_key",
+        "unique": true
+      }
+    ]
+  },
+  "llm_usage": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "run_id",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "feature",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "model",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(128)"
+      },
+      {
+        "name": "input_tokens",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "output_tokens",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "cost_micros",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "created_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      }
+    ],
+    "foreign_keys": [
+      "run_id->runs.id"
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "created_at"
+        ],
+        "name": "ix_llm_usage_created_at",
+        "unique": false
+      },
+      {
+        "columns": [
+          "run_id"
+        ],
+        "name": "ix_llm_usage_run_id",
+        "unique": false
+      }
+    ]
+  },
+  "noise_gate_log": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "run_id",
+        "nullable": true,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "source",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "company_name",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "job_title",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "job_url",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(512)"
+      },
+      {
+        "name": "reason_code",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(32)"
+      },
+      {
+        "name": "reason",
+        "nullable": false,
+        "primary_key": false,
+        "type": "TEXT"
+      },
+      {
+        "name": "created_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      }
+    ],
+    "foreign_keys": [
+      "run_id->runs.id"
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "created_at"
+        ],
+        "name": "ix_noise_gate_log_created_at",
+        "unique": false
+      }
+    ]
+  },
+  "outreach": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "lead_id",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "sequence_id",
+        "nullable": true,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "draft_text",
+        "nullable": false,
+        "primary_key": false,
+        "type": "TEXT"
+      },
+      {
+        "name": "outreach_status",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(32)"
+      },
+      {
+        "name": "sent_at",
+        "nullable": true,
+        "primary_key": false,
+        "type": "DATETIME"
+      },
+      {
+        "name": "opened",
+        "nullable": true,
+        "primary_key": false,
+        "type": "BOOLEAN"
+      },
+      {
+        "name": "opened_at",
+        "nullable": true,
+        "primary_key": false,
+        "type": "DATETIME"
+      },
+      {
+        "name": "clicked_at",
+        "nullable": true,
+        "primary_key": false,
+        "type": "DATETIME"
+      },
+      {
+        "name": "replied_at",
+        "nullable": true,
+        "primary_key": false,
+        "type": "DATETIME"
+      },
+      {
+        "name": "deck_id",
+        "nullable": true,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "matched_capability_ids",
+        "nullable": true,
+        "primary_key": false,
+        "type": "JSON"
+      },
+      {
+        "name": "created_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      }
+    ],
+    "foreign_keys": [
+      "deck_id->pitch_decks.id",
+      "lead_id->leads.id",
+      "sequence_id->outreach_sequences.id"
+    ],
+    "indexes": []
+  },
+  "outreach_sequences": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "name",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "description",
+        "nullable": true,
+        "primary_key": false,
+        "type": "TEXT"
+      },
+      {
+        "name": "steps",
+        "nullable": true,
+        "primary_key": false,
+        "type": "JSON"
+      },
+      {
+        "name": "created_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": []
+  },
+  "pitch_decks": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "lead_id",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "provider",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "status",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(32)"
+      },
+      {
+        "name": "title",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "slide_count",
+        "nullable": true,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "deck_url",
+        "nullable": true,
+        "primary_key": false,
+        "type": "VARCHAR(512)"
+      },
+      {
+        "name": "outline",
+        "nullable": true,
+        "primary_key": false,
+        "type": "JSON"
+      },
+      {
+        "name": "error_message",
+        "nullable": true,
+        "primary_key": false,
+        "type": "TEXT"
+      },
+      {
+        "name": "created_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      },
+      {
+        "name": "completed_at",
+        "nullable": true,
+        "primary_key": false,
+        "type": "DATETIME"
+      }
+    ],
+    "foreign_keys": [
+      "lead_id->leads.id"
+    ],
+    "indexes": []
+  },
+  "runs": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "name",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(128)"
+      },
+      {
+        "name": "session_id",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "name": "status",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(32)"
+      },
+      {
+        "name": "created_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      },
+      {
+        "name": "finished_at",
+        "nullable": true,
+        "primary_key": false,
+        "type": "DATETIME"
+      },
+      {
+        "name": "summary",
+        "nullable": true,
+        "primary_key": false,
+        "type": "JSON"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": []
+  },
+  "search_query_overrides": {
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "primary_key": true,
+        "type": "INTEGER"
+      },
+      {
+        "name": "query",
+        "nullable": false,
+        "primary_key": false,
+        "type": "VARCHAR(255)"
+      },
+      {
+        "name": "position",
+        "nullable": false,
+        "primary_key": false,
+        "type": "INTEGER"
+      },
+      {
+        "name": "created_at",
+        "nullable": false,
+        "primary_key": false,
+        "type": "DATETIME"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": []
+  }
+}

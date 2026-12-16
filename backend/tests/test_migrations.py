@@ -219,3 +219,20 @@ def test_008_seeded_roundtrip_postgres_M12_C1(postgres: Engine) -> None:
     url = postgres.url.render_as_string(hide_password=False)
     downgrade(url)
     _seeded_roundtrip_008(url)
+
+
+# ── M13-C4: the scrub changed only comments and strings ───────────────────────
+
+
+def test_schema_at_008_matches_the_snapshot_M13_C4(tmp_path: Path) -> None:
+    """The snapshot was taken before the scrub; migrations may change only text, not schema."""
+    import json
+
+    from schema_snapshot import reflect
+
+    url = f"sqlite:///{tmp_path / 'snap.db'}"
+    migrate(url, "008")
+    snapshot = json.loads(
+        (Path(__file__).parent / "fixtures" / "schema_at_008.json").read_text(encoding="utf-8")
+    )
+    assert reflect(url) == snapshot

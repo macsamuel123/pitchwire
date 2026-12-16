@@ -134,7 +134,7 @@ function ManualForm({ onCreated }: { onCreated: () => void }) {
       </div>
       <div>
         <label className="text-xs font-medium text-apple-subtext mb-1 block">Job Title *</label>
-        <input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="Azure Data Engineer" className={inp} />
+        <input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="Job title from the posting" className={inp} />
       </div>
       <div>
         <label className="text-xs font-medium text-apple-subtext mb-1 block">Job URL</label>

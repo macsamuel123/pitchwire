@@ -1,54 +1,27 @@
 # Pitchwire
 
-Microsoft-stack SMB lead intelligence and pitch management tool for a data boutique.
+Config-driven lead intelligence and pitch drafting for consultancies. Pitchwire searches job boards for postings that signal a need in your niche, filters out recruiters and noise, scores each lead, matches it to your case studies and drafts a pitch email and deck. Nothing is sent until a person approves it.
 
-## Prerequisites
+Everything specific to a consultancy (name, niche, signals, case studies, scoring and compliance rules) lives in a config folder named by `CONSULTANCY_CONFIG`. The repo ships a fictional demo, Harborline Analytics, in `config.demo/`.
 
-- Node 18+
-- Python 3.11+
-- PostgreSQL (optional — SQLite used by default for local dev)
+## Quick start (demo, no API keys)
 
-## Quick Start
-
-### Backend
+Requires Python 3.11+ and Node 18+.
 
 ```bash
-cd backend
-python -m venv venv
-source venv/Scripts/activate   # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn main:app --reload
-# API available at http://localhost:8000
-# Swagger UI at http://localhost:8000/docs
+make install
+export CONSULTANCY_CONFIG=config.demo DATABASE_URL=sqlite:///pw.db FAKE_PROVIDERS=true ENVIRONMENT=dev
+export API_TOKEN=$(python -c "print('a'*40)") BACKEND_URL=http://localhost:8000
+make migrate seed
+make dev
 ```
 
-### Frontend
+The dashboard runs on http://localhost:3000 and the API on http://localhost:8000. `FAKE_PROVIDERS=true` uses deterministic fakes instead of paid services. To see the UI on mock data with no backend, run `NEXT_PUBLIC_USE_MOCKS=1 npm --prefix frontend run dev`.
 
-```bash
-cd frontend
-npm install
-npx shadcn@latest init          # accept defaults (matches components.json)
-npx shadcn@latest add table badge button
-npm run dev
-# Dashboard at http://localhost:3000
-```
+## Configuration
 
-### Capabilities
+All environment variables are listed, with empty values, in `.env.example`. Real keys go in your own `.env`, which is never committed. A full configuration guide follows in `docs/CONFIGURING.md`.
 
-Case studies live in your config folder's `case_studies.json`. Load them with `make seed` (re-run it after editing).
+## Development
 
-## Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DATABASE_URL` | `sqlite:///./pitchwire_dev.db` | PostgreSQL connection string |
-
-Copy `backend/.env.example` to `backend/.env` and set values.
-
-## API Reference
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/health` | Health check |
-| GET | `/leads/` | List all leads |
-| POST | `/leads/{id}/approve` | Approve a pitch |
+`make lint typecheck test build e2e` runs every check that CI runs. See `CLAUDE.md` for the architecture and the project rules.
