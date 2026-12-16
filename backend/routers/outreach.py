@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from db import get_db
-from services import email_sender
+from services import email_sender, lead_status
+from services.errors import IllegalTransition
 
 router = APIRouter(prefix="/outreach", tags=["outreach"])
 
@@ -21,19 +22,27 @@ async def send_pitch_email(
     body_text: str = Body(None, embed=True),
     db: Session = Depends(get_db),
 ):
-    """Send the approved pitch email for a lead via SMTP."""
+    """Send the approved pitch email for a lead via SMTP.
+
+    Only an APPROVED lead is sent (INV-9). Sending an edited pitch is refused: an edit resets the
+    lead to DRAFT, and it must be approved again first.
+    """
     lead = db.get(models.Lead, lead_id)
     if not lead:
         raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
+    if not lead_status.can_transition(lead.status, models.LeadStatus.SENT, lead_status.SENDER):
+        raise IllegalTransition(
+            f"Only an APPROVED lead can be sent; this one is {lead.status.value}"
+        )
     pitch_text = body_text or lead.draft_pitch_text
     if not pitch_text:
         raise HTTPException(
             status_code=400, detail="No pitch text — generate or type a pitch first"
         )
-    # Save the pitch text back to the lead if it came from the editor
     if body_text and body_text != lead.draft_pitch_text:
-        lead.draft_pitch_text = body_text
-        lead.updated_at = datetime.utcnow()
+        raise IllegalTransition(
+            "The pitch was edited after approval: save it and approve the lead again before sending"
+        )
 
     # Attach uploaded deck if one exists for this lead
     uploaded = (
@@ -68,8 +77,9 @@ async def send_pitch_email(
         sent_at=datetime.utcnow(),
     )
     db.add(outreach)
-    lead.status = models.LeadStatus.SENT
-    lead.updated_at = datetime.utcnow()
+    lead_status.transition(
+        db, lead, models.LeadStatus.SENT, actor=lead_status.SENDER, detail=to_email
+    )
     db.commit()
     return {"lead_id": lead_id, "status": "sent", "to": to_email}
 

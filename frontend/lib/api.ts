@@ -10,7 +10,9 @@ import type {
   ScraperStatus,
   SearchQueries,
   NoiseGateLogEntry,
+  LeadPage,
 } from "./types";
+import { LEADS_PAGE_SIZE } from "./paging";
 import { mockApi } from "./mocks/api";
 
 /** Live mode talks only to the same-origin proxy, which adds the API token on the server. */
@@ -32,8 +34,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const liveApi = {
   leads: {
-    list: (status?: string): Promise<Lead[]> =>
-      request(`/leads/${status ? `?status=${status}` : ""}`),
+    list: (params: { status?: string; offset?: number; limit?: number } = {}): Promise<LeadPage> => {
+      const query = new URLSearchParams();
+      if (params.status) query.set("status", params.status);
+      query.set("limit", String(params.limit ?? LEADS_PAGE_SIZE));
+      query.set("offset", String(params.offset ?? 0));
+      return request(`/leads/?${query.toString()}`);
+    },
+
+    retryStage: (id: number, stage: string): Promise<Lead> =>
+      request(`/leads/${id}/stages/${stage}/retry`, { method: "POST" }),
 
     stats: (): Promise<PipelineStats> =>
       request("/leads/stats"),

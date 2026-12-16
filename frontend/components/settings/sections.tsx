@@ -1,7 +1,10 @@
 "use client";
 
-import { Globe, type LucideIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useQuery } from "@tanstack/react-query";
+import { Globe, History, type LucideIcon } from "lucide-react";
+import { api } from "@/lib/api";
+import { queryKeys } from "@/lib/query-keys";
+import { cn, formatDate } from "@/lib/utils";
 import { useConfig } from "@/lib/use-config";
 
 export function SettingsSection({ icon: Icon, title, color, children }: {
@@ -46,3 +49,58 @@ export function SourcesSection() {
   );
 }
 
+
+
+const RUN_STATUS_STYLE: Record<string, string> = {
+  completed: "bg-apple-green/10 text-apple-green",
+  running: "bg-apple-blue/10 text-apple-blue",
+  queued: "bg-apple-blue/10 text-apple-blue",
+  failed: "bg-apple-red/10 text-apple-red",
+  budget_exceeded: "bg-apple-orange/10 text-apple-orange",
+  interrupted: "bg-apple-orange/10 text-apple-orange",
+};
+
+/** The latest search run: its status, when it started and what it produced (M14-C1). */
+export function LastRunSection() {
+  const { data: status } = useQuery({
+    queryKey: queryKeys.scraper.status,
+    queryFn: api.scraper.status,
+  });
+  const lastRun = status?.last_run ?? null;
+  const { data: run } = useQuery({
+    queryKey: queryKeys.scraper.run(lastRun?.run_id ?? 0),
+    queryFn: () => api.scraper.getRun(lastRun!.run_id),
+    enabled: lastRun !== null,
+  });
+  return (
+    <SettingsSection icon={History} title="Latest Search Run" color="text-apple-blue">
+      {lastRun === null ? (
+        <p className="text-xs text-apple-subtext" data-testid="last-run">
+          No search has run yet.
+        </p>
+      ) : (
+        <div className="space-y-2" data-testid="last-run">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-apple-ink">Run #{lastRun.run_id}</span>
+            <span
+              className={cn(
+                "text-[11px] font-medium px-2 py-0.5 rounded-full",
+                RUN_STATUS_STYLE[lastRun.status] ?? "bg-apple-bg text-apple-subtext",
+              )}
+              data-testid="last-run-status"
+            >
+              {lastRun.status.replace("_", " ")}
+            </span>
+          </div>
+          <p className="text-xs text-apple-subtext">Started {formatDate(lastRun.created_at)}</p>
+          {run && (
+            <p className="text-xs text-apple-subtext">
+              {run.counts.created ?? 0} new · {run.counts.duplicate ?? 0} duplicates ·{" "}
+              {(run.counts.gated ?? 0) + (run.counts.excluded ?? 0)} filtered
+            </p>
+          )}
+        </div>
+      )}
+    </SettingsSection>
+  );
+}

@@ -12,6 +12,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 import auth
 import runtime
@@ -29,7 +30,7 @@ from routers import (
     static_files,
 )
 from services import budget, job_searcher, llm
-from services.errors import ProviderError
+from services.errors import IllegalTransition, ProviderError
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -51,6 +52,17 @@ async def scheduled_search(name: str = "cron:job_search") -> None:
         llm.flush()
 
 
+def _mark_interrupted_runs() -> None:
+    """A search run still queued or running at startup died with the last server (M14-C9)."""
+    import db as app_db
+
+    try:
+        with app_db.SessionLocal() as session:
+            job_searcher.mark_interrupted_runs(session)
+    except SQLAlchemyError as exc:  # e.g. a database that isn't migrated yet
+        logger.error("Could not check for interrupted runs: %s", exc)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Nothing that costs money or calls the network runs at import or startup unless asked to.
@@ -58,6 +70,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     auth.check_token_config()
     config = get_config()  # fail fast on a missing or invalid consultancy config
     logger.info("Consultancy config loaded: %s (%s)", config.company.name, config.path)
+    _mark_interrupted_runs()
     scheduler = AsyncIOScheduler()
     app.state.scheduler = scheduler
     if _flag("SCHEDULER_ENABLED"):
@@ -113,6 +126,11 @@ async def _budget_exceeded(request: Request, exc: budget.BudgetExceeded) -> JSON
 @app.exception_handler(ProviderError)
 async def _provider_error(request: Request, exc: ProviderError) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": str(exc)})
+
+
+@app.exception_handler(IllegalTransition)
+async def _illegal_transition(request: Request, exc: IllegalTransition) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 
 _extra_origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]

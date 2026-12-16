@@ -97,22 +97,38 @@ def regex_filter(
             return GateDecision(True, "domain_pattern", f"Matched domain pattern: '{pattern}'")
 
     if db is not None:
-        for entry in db.execute(select(models.Blacklist)).scalars():
+        entry = blacklist_entry(db, posting)
+        if entry is not None:
             kind = entry.type or "company"
-            if kind == "company" and _names_match(posting.company, entry.name):
-                hit = True
-            elif kind == "keyword":
-                hit = entry.name.lower() in text
-            elif kind == "domain":
-                hit = any(
-                    fnmatch.fnmatch(h, entry.name.lower()) or h == entry.name.lower()
-                    for h in _domains(posting)
-                )
-            else:
-                hit = False
-            if hit:
-                return GateDecision(True, "blacklist", f"Matched blacklist {kind}: '{entry.name}'")
+            return GateDecision(True, "blacklist", f"Matched blacklist {kind}: '{entry.name}'")
     return GateDecision.passed()
+
+
+def blacklist_entry(db: Session, posting: Posting) -> models.Blacklist | None:
+    """The first blacklist row (company, keyword or domain) that matches the posting."""
+    text = f"{posting.company} {posting.title} {posting.description}".lower()
+    hosts = _domains(posting)
+    for entry in db.execute(select(models.Blacklist).order_by(models.Blacklist.id)).scalars():
+        kind = entry.type or "company"
+        name = entry.name.lower()
+        if kind == "company" and _names_match(posting.company, entry.name):
+            return entry
+        if kind == "keyword" and name in text:
+            return entry
+        if kind == "domain" and any(fnmatch.fnmatch(h, name) or h == name for h in hosts):
+            return entry
+    return None
+
+
+def blacklist_match(db: Session, company: str, domain: str = "", url: str = "") -> str | None:
+    """The blacklist entry a company matches, for flagging leads that already exist (M14-C10).
+
+    Blacklisting never deletes or changes an existing lead; the operator decides what to do.
+    """
+    entry = blacklist_entry(
+        db, Posting(company=company, title="", description="", url=url, domain=domain)
+    )
+    return entry.name if entry else None
 
 
 def _parse_confidence(raw: str) -> tuple[float, str]:

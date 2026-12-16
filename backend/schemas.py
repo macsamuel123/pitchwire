@@ -22,7 +22,6 @@ class LeadBase(BaseModel):
     is_recruiter: bool = False
     pain_point_summary: Optional[str] = None
     draft_pitch_text: Optional[str] = None
-    status: LeadStatus = LeadStatus.DRAFT
     contact_name: Optional[str] = None
     contact_email: Optional[str] = None
     contact_title: Optional[str] = None
@@ -31,11 +30,31 @@ class LeadBase(BaseModel):
 
 
 class LeadCreate(LeadBase):
+    """New leads always start as DRAFT: status is not an input (INV-9)."""
+
     raw_jd: Optional[str] = None
+
+
+class LeadUpdate(BaseModel):
+    """Editable fields. Status changes only through approve, reject and the sender."""
+
+    company_name: Optional[str] = None
+    job_title: Optional[str] = None
+    job_url: Optional[str] = None
+    tech_stack: Optional[List[str]] = None
+    signal_category: Optional[str] = None
+    pain_point_summary: Optional[str] = None
+    draft_pitch_text: Optional[str] = None
+    contact_name: Optional[str] = None
+    contact_email: Optional[str] = None
+    contact_title: Optional[str] = None
+    company_domain: Optional[str] = None
+    company_size: Optional[str] = None
 
 
 class LeadRead(LeadBase):
     id: int
+    status: LeadStatus
     rejection_reason: Optional[str] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
@@ -71,9 +90,27 @@ class LeadScoreRead(BaseModel):
     gaps: List[ScoreGap] = []
 
 
+class LeadStageRead(BaseModel):
+    stage: str
+    status: str  # pending | done | skipped | failed
+    error: Optional[str] = None
+    updated_at: Optional[datetime] = None
+    retryable: bool = False
+
+
+class LeadPage(BaseModel):
+    items: List[LeadRead]
+    total: int
+    limit: int
+    offset: int
+
+
 class LeadDetail(LeadRead):
     case_study_matches: List[CaseStudyMatchRead] = []
     score: Optional[LeadScoreRead] = None
+    stages: List[LeadStageRead] = []
+    contact_country: Optional[str] = None  # ISO 3166-1 alpha-2
+    blacklisted_as: Optional[str] = None  # the blacklist entry this company matches, if any
 
 
 class LeadRejectRequest(BaseModel):
@@ -87,11 +124,9 @@ class LeadActionResponse(BaseModel):
 
 
 class PipelineStats(BaseModel):
-    new: int = 0
     draft: int = 0
     approved: int = 0
     rejected: int = 0
-    filtered: int = 0
     sent: int = 0
     total: int = 0
 
@@ -247,3 +282,7 @@ class BlacklistRead(BaseModel):
     type: str
     added_at: datetime
     model_config = {"from_attributes": True}
+
+
+class BlacklistCreated(BlacklistRead):
+    open_lead_ids: List[int] = []  # DRAFT or APPROVED leads this entry now matches

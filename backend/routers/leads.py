@@ -1,5 +1,5 @@
-from datetime import datetime
-from typing import List, Optional
+from datetime import datetime, timezone
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -7,9 +7,21 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from db import get_db
-from services import budget, dedupe, embedding_service, matcher, scorer, signal_detector
+from services import (
+    budget,
+    dedupe,
+    embedding_service,
+    lead_status,
+    matcher,
+    noise_gate,
+    pipeline,
+    scorer,
+    signal_detector,
+)
 
 router = APIRouter(prefix="/leads", tags=["leads"])
+
+MAX_PAGE_SIZE = 100
 
 
 @router.get("/stats", response_model=schemas.PipelineStats)
@@ -22,20 +34,33 @@ def get_pipeline_stats(db: Session = Depends(get_db)):
     return schemas.PipelineStats(total=total, **counts)
 
 
-@router.get("/", response_model=List[schemas.LeadRead])
+@router.get("/", response_model=schemas.LeadPage)
 def list_leads(
     status: Optional[str] = Query(None),
-    skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(50, ge=1, le=MAX_PAGE_SIZE),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
+    """One page of leads, newest first, with the total for the filter (M14-C7)."""
     q = db.query(models.Lead)
     if status:
         try:
             q = q.filter(models.Lead.status == models.LeadStatus(status.upper()))
         except ValueError:
-            raise HTTPException(status_code=400, detail=f"Invalid status: {status}")
-    return q.order_by(models.Lead.created_at.desc()).offset(skip).limit(limit).all()
+            raise HTTPException(status_code=422, detail=f"Invalid status: {status}")
+    total = q.count()
+    items = (
+        q.order_by(models.Lead.created_at.desc(), models.Lead.id.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    return schemas.LeadPage(
+        items=[schemas.LeadRead.model_validate(lead) for lead in items],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 def _detail(db: Session, lead: models.Lead) -> schemas.LeadDetail:
@@ -51,6 +76,12 @@ def _detail(db: Session, lead: models.Lead) -> schemas.LeadDetail:
         )
         for m in matcher.stored(db, lead.id)
     ]
+    detail.stages = [schemas.LeadStageRead(**stage) for stage in pipeline.stages(db, lead.id)]
+    detail.blacklisted_as = noise_gate.blacklist_match(
+        db, lead.company_name, lead.company_domain or "", lead.job_url or ""
+    )
+    contact = db.query(models.ContactIntel).filter(models.ContactIntel.lead_id == lead.id).first()
+    detail.contact_country = contact.country if contact else None
     stored_score = scorer.latest(db, lead.id)
     detail.score = (
         schemas.LeadScoreRead.model_validate(scorer.describe(stored_score))
@@ -82,6 +113,22 @@ def score_lead(lead_id: int, db: Session = Depends(get_db)):
     return _detail(db, lead)
 
 
+@router.post("/{lead_id}/stages/{stage}/retry", response_model=schemas.LeadDetail)
+@budget.run_scoped("api:stage_retry")
+async def retry_stage(lead_id: int, stage: str, db: Session = Depends(get_db)):
+    """Re-run one failed or skipped stage in a new run scope (M14-C6)."""
+    lead = _get_or_404(db, lead_id)
+    if stage not in pipeline.RETRYABLE:
+        raise HTTPException(status_code=422, detail=f"Stage {stage!r} can't be retried")
+    current = {s["stage"]: s["status"] for s in pipeline.stages(db, lead_id)}[stage]
+    if current not in ("failed", "skipped"):
+        raise HTTPException(
+            status_code=409, detail=f"Stage {stage!r} is {current}; only failed or skipped retry"
+        )
+    await pipeline.run_stage(db, lead, stage)
+    return _detail(db, lead)
+
+
 def _reject_duplicate(db: Session, key: str | None, lead_id: int | None = None) -> None:
     """409 when another lead already has this company and job URL (M12-C9)."""
     if key is None:
@@ -104,6 +151,7 @@ def create_lead(body: schemas.LeadCreate, db: Session = Depends(get_db)):
     _reject_duplicate(db, lead.dedupe_key)
     if not lead.signal_category:
         lead.signal_category = signal_detector.classify(f"{lead.job_title} {body.raw_jd or ''}")
+    lead.status = models.LeadStatus.DRAFT
 
     # Auto-embed JD if OPENAI_API_KEY is set
     if body.raw_jd:
@@ -117,23 +165,32 @@ def create_lead(body: schemas.LeadCreate, db: Session = Depends(get_db)):
     db.add(lead)
     db.commit()
     db.refresh(lead)
+    # A manual lead never went through the search or the noise gate.
+    pipeline.init_stages(db, lead)
+    for stage in ("search", "noise_gate"):
+        pipeline.set_stage(db, lead.id, stage, "skipped", "Added by hand")
     matcher.match(db, lead)
     db.refresh(lead)
     return lead
 
 
 @router.patch("/{lead_id}", response_model=schemas.LeadRead)
-def update_lead(lead_id: int, body: schemas.LeadCreate, db: Session = Depends(get_db)):
-    lead = db.get(models.Lead, lead_id)
-    if not lead:
-        raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
-    for field, value in body.model_dump(exclude_unset=True).items():
+def update_lead(lead_id: int, body: schemas.LeadUpdate, db: Session = Depends(get_db)):
+    """Edit a lead. Changing the pitch of an APPROVED lead puts it back to DRAFT (M14-C4)."""
+    lead = _get_or_404(db, lead_id)
+    changes = body.model_dump(exclude_unset=True)
+    pitch_changed = (
+        "draft_pitch_text" in changes and changes["draft_pitch_text"] != lead.draft_pitch_text
+    )
+    for field, value in changes.items():
         setattr(lead, field, value)
     key = dedupe.lead_key(lead.company_name, lead.job_url)
     if key != lead.dedupe_key:
         _reject_duplicate(db, key, lead.id)
         lead.dedupe_key = key
-    lead.updated_at = datetime.utcnow()
+    if pitch_changed:
+        lead_status.reset_to_draft(db, lead, "Pitch edited")
+    lead.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(lead)
     return lead
@@ -141,13 +198,8 @@ def update_lead(lead_id: int, body: schemas.LeadCreate, db: Session = Depends(ge
 
 @router.post("/{lead_id}/approve", response_model=schemas.LeadActionResponse)
 def approve_lead(lead_id: int, db: Session = Depends(get_db)):
-    lead = db.get(models.Lead, lead_id)
-    if not lead:
-        raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
-    if lead.status == models.LeadStatus.SENT:
-        raise HTTPException(status_code=400, detail="Lead has already been sent")
-    lead.status = models.LeadStatus.APPROVED
-    lead.updated_at = datetime.utcnow()
+    lead = _get_or_404(db, lead_id)
+    lead_status.transition(db, lead, models.LeadStatus.APPROVED, actor="operator")
     db.commit()
     return schemas.LeadActionResponse(
         id=lead_id,
@@ -162,12 +214,11 @@ def reject_lead(
     body: schemas.LeadRejectRequest = schemas.LeadRejectRequest(),
     db: Session = Depends(get_db),
 ):
-    lead = db.get(models.Lead, lead_id)
-    if not lead:
-        raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
-    lead.status = models.LeadStatus.REJECTED
+    lead = _get_or_404(db, lead_id)
+    lead_status.transition(
+        db, lead, models.LeadStatus.REJECTED, actor="operator", detail=body.reason or None
+    )
     lead.rejection_reason = body.reason
-    lead.updated_at = datetime.utcnow()
     db.commit()
     return schemas.LeadActionResponse(
         id=lead_id,

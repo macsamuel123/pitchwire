@@ -4,7 +4,10 @@ import re
 import urllib.parse
 from typing import Any, Dict, Optional
 
+import pycountry
+
 from services import budget, paid_api
+from services.errors import ProviderError
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +79,7 @@ async def enrich_from_apollo(
     company_domain: str,
     company_name: str = "",
     api_key: Optional[str] = None,
+    strict: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Apollo people/search — filters by decision-maker titles, returns top result."""
     key = api_key or os.environ.get("APOLLO_API_KEY", "")
@@ -99,6 +103,8 @@ async def enrich_from_apollo(
                 headers={"X-Api-Key": key, "Content-Type": "application/json"},
             )
             if resp.status_code not in (200, 201):
+                if strict:
+                    raise ProviderError(f"Apollo returned HTTP {resp.status_code}")
                 return []
             return resp.json().get("people", [])
 
@@ -122,6 +128,9 @@ async def enrich_from_apollo(
         "seniority": person.get("seniority"),
         "department": (person.get("departments") or [None])[0],
         "phone": phones[0].get("sanitized_number") if phones else None,
+        "country": country_code(
+            person.get("country") or (person.get("organization") or {}).get("country")
+        ),
         "raw_payload": person,
     }
 
@@ -130,6 +139,7 @@ async def enrich_from_hunter(
     company_domain: str,
     company_name: str = "",
     api_key: Optional[str] = None,
+    strict: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Hunter.io domain/company search — picks highest-seniority contact."""
     key = api_key or os.environ.get("HUNTER_API_KEY", "")
@@ -147,6 +157,8 @@ async def enrich_from_hunter(
     async with paid_api.client("hunter", "enrich", timeout=15) as client:
         resp = await client.get(f"{HUNTER_URL}/domain-search", params=params)
         if resp.status_code != 200:
+            if strict:
+                raise ProviderError(f"Hunter returned HTTP {resp.status_code}")
             return None
         data = resp.json()
 
@@ -166,6 +178,7 @@ async def enrich_from_hunter(
         "seniority": None,
         "department": best.get("department"),
         "phone": None,
+        "country": country_code(best.get("country") or data.get("data", {}).get("country")),
         "raw_payload": best,
     }
 
@@ -471,6 +484,32 @@ async def enrich_from_scraperapi(
         "phone": None,
         "raw_payload": best,
     }
+
+
+def country_code(value: Any) -> Optional[str]:
+    """An ISO 3166-1 alpha-2 code, upper case, from a code or a country name; None if unknown."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        return str(pycountry.countries.lookup(value.strip()).alpha_2).upper()
+    except LookupError:
+        return None
+
+
+def enrichment_configured() -> bool:
+    """The contact stage runs only with a keyed enrichment provider (Apollo or Hunter)."""
+    return bool(os.environ.get("APOLLO_API_KEY") or os.environ.get("HUNTER_API_KEY"))
+
+
+async def find_contact(company_domain: str, company_name: str = "") -> Optional[Dict[str, Any]]:
+    """The pipeline's contact stage: Apollo, then Hunter. Raises ProviderError when a provider
+    fails (HTTP 429, 5xx...), so the stage is marked failed and can be retried."""
+    hunter_key = os.environ.get("HUNTER_API_KEY", "")
+    resolved = await _resolve_domain(company_name, company_domain, hunter_key)
+    result = await enrich_from_apollo(resolved, company_name, strict=True)
+    if result:
+        return result
+    return await enrich_from_hunter(resolved, company_name, strict=True)
 
 
 async def enrich(company_domain: str, company_name: str = "") -> Optional[Dict[str, Any]]:

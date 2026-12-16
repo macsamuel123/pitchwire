@@ -6,6 +6,7 @@
  * the page resets them.
  */
 import type { Api } from "../api";
+import { LEADS_PAGE_SIZE } from "../paging";
 import type { Capability, Lead, PitchDeck } from "../types";
 import {
   MOCK_CAPABILITIES,
@@ -14,8 +15,8 @@ import {
   MOCK_OUTREACH,
   MOCK_SCORE,
   MOCK_SPEND,
-  MOCK_STATS,
 } from "./data";
+import { mockStages } from "./leads";
 
 const MOCK_QUERIES = ["supply chain analyst", "demand planner", "warehouse operations analyst"];
 
@@ -52,10 +53,35 @@ function setStatus(id: number, status: Lead["status"]) {
 
 export const mockApi: Api = {
   leads: {
-    list: async (status) =>
-      resolve(status ? leads.filter((l) => l.status === status) : leads),
-    stats: async () => resolve(MOCK_STATS),
-    get: async (id) => resolve(findLead(id)),
+    list: async ({ status, offset = 0, limit = LEADS_PAGE_SIZE } = {}) => {
+      const matching = status ? leads.filter((l) => l.status === status) : leads;
+      return resolve({
+        items: matching.slice(offset, offset + limit),
+        total: matching.length,
+        limit,
+        offset,
+      });
+    },
+    stats: async () =>
+      resolve({
+        draft: leads.filter((l) => l.status === "DRAFT").length,
+        approved: leads.filter((l) => l.status === "APPROVED").length,
+        rejected: leads.filter((l) => l.status === "REJECTED").length,
+        sent: leads.filter((l) => l.status === "SENT").length,
+        total: leads.length,
+      }),
+    get: async (id) => {
+      const lead = findLead(id);
+      if (!lead.stages) lead.stages = mockStages(lead);
+      return resolve(lead);
+    },
+    retryStage: async (id, stage) => {
+      const lead = findLead(id);
+      lead.stages = (lead.stages ?? mockStages(lead)).map((s) =>
+        s.stage === stage ? { ...s, status: "done", error: null } : s,
+      );
+      return resolve(lead);
+    },
     create: async (data) => {
       const lead: Lead = {
         ...structuredClone(leads[0]),
@@ -137,7 +163,7 @@ export const mockApi: Api = {
       }),
     status: async () =>
       resolve({
-        last_run: null,
+        last_run: { run_id: 1, status: "completed", created_at: "2026-12-14T16:00:00" },
         queries,
         queries_from: queries.join() === MOCK_QUERIES.join() ? "config" : "override",
         sources: [],

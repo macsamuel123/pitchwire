@@ -6,7 +6,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppleButton } from "@/components/ui/apple-button";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
-import { SettingsSection, SourcesSection } from "@/components/settings/sections";
+import { LastRunSection, SettingsSection, SourcesSection } from "@/components/settings/sections";
 
 function Toggle({ label, description, value, onChange }: {
   label: string; description: string; value: boolean; onChange: (v: boolean) => void;
@@ -160,6 +160,7 @@ export default function SettingsPage() {
 
         {/* Job sources (from config and the server's keys) */}
         <SourcesSection />
+        <LastRunSection />
 
         {/* Noise gate */}
         <SettingsSection icon={Mail} title="Noise Gate" color="text-apple-red">

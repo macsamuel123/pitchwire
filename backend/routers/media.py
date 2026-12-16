@@ -1,5 +1,5 @@
 import shutil
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Literal
 
@@ -13,6 +13,7 @@ from db import get_db
 from services import (
     budget,
     deck_generator,
+    lead_status,
     matcher,
     pitch_generator,
 )
@@ -41,7 +42,8 @@ async def generate_pitch(
     pitch_text = pitch_generator.generate(lead, matches, cta_type=cta_type)
 
     lead.draft_pitch_text = pitch_text
-    lead.updated_at = datetime.utcnow()
+    lead_status.reset_to_draft(db, lead, "Pitch regenerated")
+    lead.updated_at = datetime.now(timezone.utc)
     db.commit()
     return {"lead_id": lead_id, "draft_pitch_text": pitch_text}
 
@@ -71,9 +73,11 @@ async def create_deck(
         status=models.DeckStatus.READY if deck_url else models.DeckStatus.FAILED,
         deck_url=deck_url,
         error_message=error,
-        completed_at=datetime.utcnow() if deck_url else None,
+        completed_at=datetime.now(timezone.utc) if deck_url else None,
     )
     db.add(deck)
+    if deck_url:
+        lead_status.reset_to_draft(db, lead, "Deck regenerated")
     db.commit()
     db.refresh(deck)
     return deck
@@ -107,7 +111,7 @@ async def upload_deck(lead_id: int, file: UploadFile = File(...), db: Session = 
         shutil.copyfileobj(file.file, out)
 
     deck_url = f"/static/decks/lead_{lead_id}{suffix}"
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
 
     existing = (
         db.query(models.PitchDeck)
@@ -131,6 +135,7 @@ async def upload_deck(lead_id: int, file: UploadFile = File(...), db: Session = 
         )
         db.add(deck)
 
+    lead_status.reset_to_draft(db, lead, "Deck uploaded")
     db.commit()
     db.refresh(deck)
     return deck
