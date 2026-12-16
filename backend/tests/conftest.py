@@ -89,6 +89,7 @@ def _isolated_providers() -> Iterator[None]:
     fake_embeddings.calls.clear()
     fake_calls.clear()
     fake_smtp.sent.clear()
+    fake_smtp.fail_with = None
     yield
     llm.reset_langfuse_client()
 

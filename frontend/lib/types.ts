@@ -281,3 +281,19 @@ export interface NoiseGateLogEntry {
   reason: string;
   created_at: string;
 }
+
+// ── Compliance (M15) ──────────────────────────────────────────────────────────
+
+export interface ComplianceResult {
+  rule_id: string;
+  region: string;
+  passed: boolean;
+  reason: string;
+}
+
+export interface ComplianceCheck {
+  final_message: { to: string; subject: string; body: string };
+  results: ComplianceResult[];
+  passed: boolean;
+  recipient_country: string | null;
+}

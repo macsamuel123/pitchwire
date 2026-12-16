@@ -12,6 +12,7 @@ import { StatusDot } from "@/components/ui/status-dot";
 import { ScoreCard } from "@/components/dashboard/score-card";
 import { resolveSignal, useConfig } from "@/lib/use-config";
 import { StageList } from "@/components/leads/stage-list";
+import { CompliancePanel } from "@/components/leads/compliance-panel";
 import { SignalBadge } from "@/components/leads/signal-badge";
 import { Modal } from "@/components/ui/modal";
 import { AppleButton } from "@/components/ui/apple-button";
@@ -101,6 +102,18 @@ export default function LeadDetailPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["leads", leadId] }),
   });
 
+  // The compliance gate on the final message (draft + footer); Send stays off until it passes.
+  const complianceReady = lead?.status === "APPROVED" && !!sendEmail.trim() && !!sendSubject.trim();
+  const {
+    data: compliance,
+    isFetching: complianceLoading,
+    error: complianceError,
+  } = useQuery({
+    queryKey: ["compliance", leadId, sendEmail.trim(), sendSubject.trim(), lead?.draft_pitch_text],
+    queryFn: () => api.outreach.complianceCheck(leadId, sendEmail.trim(), sendSubject.trim()),
+    enabled: complianceReady,
+  });
+
   useEffect(() => {
     if (lead) {
       setSendEmail(lead.contact_email ?? "");
@@ -132,7 +145,11 @@ export default function LeadDetailPage() {
   const canApprove = lead.status === "DRAFT";
   const canReject = lead.status === "DRAFT";
   const canSend =
-    lead.status === "APPROVED" && !!sendEmail.trim() && !!sendSubject.trim() && !!pitchText.trim();
+    lead.status === "APPROVED" &&
+    !!sendEmail.trim() &&
+    !!sendSubject.trim() &&
+    !!pitchText.trim() &&
+    compliance?.passed === true;
 
   return (
     <div className="space-y-6">
@@ -383,9 +400,16 @@ export default function LeadDetailPage() {
                 {!pitchText.trim() && (
                   <p className="text-xs text-apple-orange">Generate or type a pitch above before sending.</p>
                 )}
+                <div className="pt-2">
+                  <CompliancePanel
+                    check={compliance}
+                    loading={complianceLoading}
+                    error={complianceError as Error | null}
+                  />
+                </div>
                 <button
                   onClick={() => sendMutation.mutate()}
-                  disabled={!sendEmail.trim() || !sendSubject.trim() || !pitchText.trim() || sendMutation.isPending}
+                  disabled={!canSend || sendMutation.isPending}
                   className="w-full flex items-center justify-center gap-1.5 px-4 py-2 bg-apple-green text-white text-xs font-medium rounded-lg hover:bg-green-600 transition-colors disabled:opacity-50"
                 >
                   <Mail className="h-3.5 w-3.5" />

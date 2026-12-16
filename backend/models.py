@@ -389,3 +389,39 @@ class LeadEvent(Base):
     to_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+# ── Compliance (M15) ──────────────────────────────────────────────────────────
+
+
+class Suppression(Base):
+    """An address or a whole domain that is never sent to (unsubscribes and manual entries)."""
+
+    __tablename__ = "suppressions"
+    __table_args__ = (UniqueConstraint("email", "domain", name="uq_suppressions_email_domain"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True, index=True)
+    domain: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)  # unsubscribe | manual
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class ComplianceAudit(Base):
+    """One row per rule per send attempt, passed or blocked (INV-10)."""
+
+    __tablename__ = "compliance_audit"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lead_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rule_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    region: Mapped[str] = mapped_column(String(16), nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    outreach_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("outreach.id"), nullable=True
+    )

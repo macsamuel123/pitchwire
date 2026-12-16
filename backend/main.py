@@ -28,8 +28,9 @@ from routers import (
     scraper,
     spend,
     static_files,
+    suppressions,
 )
-from services import budget, job_searcher, llm
+from services import budget, compliance, job_searcher, llm
 from services.errors import IllegalTransition, ProviderError
 
 logging.basicConfig(level=logging.INFO)
@@ -128,6 +129,17 @@ async def _provider_error(request: Request, exc: ProviderError) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": str(exc)})
 
 
+@app.exception_handler(compliance.ComplianceFailed)
+async def _compliance_failed(request: Request, exc: compliance.ComplianceFailed) -> JSONResponse:
+    return JSONResponse(
+        status_code=409,
+        content={
+            "detail": "Send blocked by the compliance gate",
+            "failed": [r.as_dict() for r in exc.failed],
+        },
+    )
+
+
 @app.exception_handler(IllegalTransition)
 async def _illegal_transition(request: Request, exc: IllegalTransition) -> JSONResponse:
     return JSONResponse(status_code=409, content={"detail": str(exc)})
@@ -158,6 +170,8 @@ app.include_router(media.router)
 app.include_router(scraper.router)
 app.include_router(noise_gate.router)
 app.include_router(noise_gate.log_router)
+app.include_router(suppressions.router)
+app.include_router(suppressions.unsubscribe_router)
 app.include_router(spend.router)
 app.include_router(config_public.router)
 app.include_router(static_files.router)
