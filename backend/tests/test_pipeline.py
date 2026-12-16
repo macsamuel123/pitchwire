@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 import pytest
 import respx
-from conftest import downgrade, migrate
+from conftest import downgrade, mark_verified, migrate
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
@@ -213,6 +213,7 @@ def test_sender_sets_sent_after_smtp_M14_C3(client: TestClient, db: Session) -> 
     from fakes.smtp import fake_smtp
 
     lead = _lead(db, status=LeadStatus.APPROVED, draft_pitch_text="Hello")
+    mark_verified(db, "a@x.example")
     response = client.post(
         f"/outreach/leads/{lead.id}/send-pitch",
         json={"to_email": "a@x.example", "subject": "Hi"},

@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 import models
 import runtime
 from consultancy.loader import ConfigError, ConsultancyConfig, get_config
-from services import prompts
+from services import email_verifier, prompts
 
 logger = logging.getLogger(__name__)
 
@@ -244,6 +244,24 @@ def _evaluate(
         if found:
             return False, "Forbidden phrase: " + ", ".join(f"“{p}”" for p in found)
         return True, "No forbidden phrases"
+    if rule.type == "require_verified_email":
+        row = email_verifier.latest(db, message.to)
+        allow = list(rule.params.allow)
+        if row is None:
+            return False, f"{message.to} has never been verified"
+        if not email_verifier.is_fresh(row):
+            if row.status == "unknown":
+                return False, f"{message.to} could not be verified (unknown)"
+            return (
+                False,
+                f"{message.to} was last verified over {email_verifier.CACHE_DAYS} days ago",
+            )
+        if row.status not in allow:
+            return (
+                False,
+                f"{message.to} is not verified ({row.status}); allowed: {', '.join(allow)}",
+            )
+        return True, f"{message.to} was verified ({row.status})"
     return False, f"Unknown rule type {rule.type!r}"  # unreachable: the schema validates types
 
 

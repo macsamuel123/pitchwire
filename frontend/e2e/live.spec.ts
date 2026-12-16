@@ -60,3 +60,20 @@ test("M11-C6: a lead scored with the fake model shows its breakdown", async ({ p
   await page.reload();
   await expect(page.getByTestId("score-card").getByTestId("score-dimension")).toHaveCount(5);
 });
+
+test("M20-C1 / M20-C5: a CSV import goes through the proxy, and Verify checks the contact", async ({ page }) => {
+  await page.goto("/leads");
+  await page.getByRole("button", { name: "Import" }).click();
+  await page.getByTestId("import-file").setInputFiles("e2e/fixtures/import-sample.csv");
+  await page.getByRole("button", { name: "Import", exact: true }).last().click();
+  const result = page.getByTestId("import-result");
+  await expect(result.getByTestId("import-rejected")).toHaveText("3");
+  await expect(result.getByTestId("import-created")).not.toHaveText("0");
+  await page.getByRole("button", { name: "Done" }).click();
+
+  await page.getByRole("link", { name: "Lionsgate Patrol Example" }).first().click();
+  await expect(page.getByText("jordan@lionsgate-patrol.example")).toBeVisible();
+  // The pipeline verified the provided contact in the background; Verify checks it again.
+  await page.getByTestId("verify-email").click();
+  await expect(page.getByTestId("verification-badge")).toHaveAttribute("data-status", "valid");
+});

@@ -5,6 +5,7 @@ regions:
       - {id: us-sender-identity, type: require_sender_identity}
       - {id: us-unsubscribe, type: require_unsubscribe_link}
       - {id: us-suppression, type: suppression}
+      - {id: us-verified-email, type: require_verified_email}
 footer_template: "{{ company.name }}, {{ company.sender.postal_address }}. Unsubscribe: {{ unsubscribe_url }}"
 allowed_providers:
   llm: [anthropic]

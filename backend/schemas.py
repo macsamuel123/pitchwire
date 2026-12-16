@@ -105,12 +105,28 @@ class LeadPage(BaseModel):
     offset: int
 
 
+class EmailVerificationRead(BaseModel):
+    model_config = {"from_attributes": True}
+
+    email: str
+    status: str  # valid | accept_all | invalid | unknown
+    verified_at: datetime
+
+
+class LeadImportResult(BaseModel):
+    created: int
+    skipped_duplicates: int
+    rejected: List[Dict[str, Any]]
+    run_id: Optional[int] = None
+
+
 class LeadDetail(LeadRead):
     case_study_matches: List[CaseStudyMatchRead] = []
     score: Optional[LeadScoreRead] = None
     stages: List[LeadStageRead] = []
     contact_country: Optional[str] = None  # ISO 3166-1 alpha-2
     blacklisted_as: Optional[str] = None  # the blacklist entry this company matches, if any
+    email_verification: Optional[EmailVerificationRead] = None  # for contact_email (M20)
 
 
 class LeadRejectRequest(BaseModel):

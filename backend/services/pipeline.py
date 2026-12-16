@@ -23,6 +23,7 @@ from services import (
     budget,
     contact_finder,
     deck_generator,
+    email_verifier,
     lead_status,
     matcher,
     pitch_generator,
@@ -82,7 +83,28 @@ def _scoring(db: Session, lead: models.Lead) -> None:
     scorer.score(db, lead)  # records its own stage status; never raises except BudgetExceeded
 
 
+async def _verify(db: Session, lead: models.Lead) -> None:
+    """Check the contact's address (M20). A failure leaves it unknown; the send gate decides."""
+    if not lead.contact_email:
+        return
+    try:
+        await email_verifier.verify(db, lead.contact_email)
+    except ProviderError as exc:
+        logger.warning("Could not verify the contact of lead %s: %s", lead.id, exc)
+
+
+# Contacts that came with the lead: an import row or a hand-entered lead.
+_PROVIDED_SOURCES = ("import", "manual")
+
+
 async def _contact(db: Session, lead: models.Lead) -> None:
+    provided = db.execute(
+        select(models.ContactIntel).where(models.ContactIntel.lead_id == lead.id)
+    ).scalar_one_or_none()
+    if lead.contact_email and provided is not None and provided.source in _PROVIDED_SOURCES:
+        await _verify(db, lead)
+        set_stage(db, lead.id, "contact", "done", f"Contact provided ({provided.source})")
+        return
     if not contact_finder.enrichment_configured():
         set_stage(db, lead.id, "contact", "skipped", "No enrichment provider keys are set")
         return
@@ -111,6 +133,7 @@ async def _contact(db: Session, lead: models.Lead) -> None:
     lead.contact_email = data.get("email") or lead.contact_email
     lead.contact_title = data.get("title") or lead.contact_title
     db.commit()
+    await _verify(db, lead)
     set_stage(db, lead.id, "contact", "done")
 
 

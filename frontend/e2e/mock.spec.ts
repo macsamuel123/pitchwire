@@ -261,6 +261,6 @@ test("M20-C4: an unverified recipient blocks Send in the compliance panel", asyn
   const panel = page.getByTestId("compliance-panel");
   await expect(panel).toContainText("all rules pass");
   await page.getByPlaceholder("Recipient email").fill("someone-else@pacific-crossdock.example");
-  await expect(panel.getByTestId("send-blocked")).toContainText("is not verified");
+  await expect(panel.getByTestId("send-blocked")).toContainText("has never been verified");
   await expect(page.getByTestId("lead-actions").getByTestId("action-send")).toBeDisabled();
 });

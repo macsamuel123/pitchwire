@@ -295,7 +295,9 @@ export const mockApi: Api = {
           passed: verified,
           reason: verified
             ? `${toEmail} was verified (valid)`
-            : `${toEmail} is not verified (${verification?.email.toLowerCase() === toEmail.trim().toLowerCase() ? verification?.status : "never checked"})`,
+            : verification?.email.toLowerCase() === toEmail.trim().toLowerCase()
+              ? `${toEmail} is not verified (${verification?.status}); allowed: valid`
+              : `${toEmail} has never been verified`,
         },
         {
           rule_id: "us-no-deceptive-subjects",

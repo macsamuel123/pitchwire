@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 
 import models
@@ -10,7 +10,9 @@ from db import get_db
 from services import (
     budget,
     dedupe,
+    email_verifier,
     embedding_service,
+    lead_import,
     lead_status,
     matcher,
     noise_gate,
@@ -82,6 +84,11 @@ def _detail(db: Session, lead: models.Lead) -> schemas.LeadDetail:
     )
     contact = db.query(models.ContactIntel).filter(models.ContactIntel.lead_id == lead.id).first()
     detail.contact_country = contact.country if contact else None
+    if lead.contact_email:
+        row = email_verifier.latest(db, lead.contact_email)
+        detail.email_verification = (
+            schemas.EmailVerificationRead.model_validate(row) if row else None
+        )
     stored_score = scorer.latest(db, lead.id)
     detail.score = (
         schemas.LeadScoreRead.model_validate(scorer.describe(stored_score))
@@ -102,6 +109,42 @@ def _get_or_404(db: Session, lead_id: int) -> models.Lead:
 def get_lead(lead_id: int, db: Session = Depends(get_db)):
     """The lead plus its stored case-study matches and its score under the active pack."""
     return _detail(db, _get_or_404(db, lead_id))
+
+
+@router.post("/import", response_model=schemas.LeadImportResult)
+async def import_leads(
+    background: BackgroundTasks,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    """Create leads from a CSV (M20-C1). Their pipeline runs in the background as one run."""
+    try:
+        rows = lead_import.read_rows(await file.read(lead_import.MAX_BYTES + 1))
+    except lead_import.LeadImportError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    result = lead_import.import_rows(db, rows)
+    run_id = None
+    if result.lead_ids:
+        run_id = budget.create_run(lead_import.RUN_NAME)
+        background.add_task(lead_import.run_pipelines, run_id, result.lead_ids)
+    return schemas.LeadImportResult(
+        created=result.created,
+        skipped_duplicates=result.skipped_duplicates,
+        rejected=result.rejected,
+        run_id=run_id,
+    )
+
+
+@router.post("/{lead_id}/verify-email", response_model=schemas.LeadDetail)
+@budget.run_scoped("api:verify_email")
+async def verify_email(lead_id: int, db: Session = Depends(get_db)):
+    """Check the contact's address now, even if a recent answer exists (M20-C3)."""
+    lead = _get_or_404(db, lead_id)
+    if not lead.contact_email:
+        raise HTTPException(status_code=409, detail="This lead has no contact email")
+    await email_verifier.verify(db, lead.contact_email, force=True)
+    db.refresh(lead)
+    return _detail(db, lead)
 
 
 @router.post("/{lead_id}/score", response_model=schemas.LeadDetail)
