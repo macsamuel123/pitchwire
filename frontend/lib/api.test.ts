@@ -15,6 +15,8 @@ const ARGS: Record<string, unknown[]> = {
   "contacts.enrich": [1],
   "scraper.fetchJob": ["https://jobs.example/1"],
   "scraper.run": [],
+  "scraper.getRun": [1],
+  "noiseGate.log": [],
   "scraper.status": [],
   "scraper.getQueries": [],
   "scraper.setQueries": [["analyst"]],

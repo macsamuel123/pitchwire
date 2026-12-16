@@ -32,3 +32,13 @@ def remove_from_blacklist(entry_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Entry not found")
     db.delete(entry)
     db.commit()
+
+
+log_router = APIRouter(prefix="/noise-gate", tags=["noise-gate"])
+
+
+@log_router.get("/log", response_model=List[schemas.NoiseGateLogRead])
+def noise_gate_log(limit: int = 200, db: Session = Depends(get_db)):
+    """Postings kept out by the noise gate, the exclusion list or the competitor list."""
+    limit = max(1, min(limit, 1000))
+    return db.query(models.NoiseGateLog).order_by(models.NoiseGateLog.id.desc()).limit(limit).all()

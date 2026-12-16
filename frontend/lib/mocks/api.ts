@@ -122,13 +122,36 @@ export const mockApi: Api = {
   scraper: {
     fetchJob: async (url) =>
       resolve({ created: false, message: `Mock mode: did not fetch ${url}` }),
-    run: async () => resolve({ created: 0, skipped: 0, irrelevant: 0, last_run: now() }),
-    status: async () => resolve({ running: false, last_run: null }),
-    getQueries: async () => resolve({ queries }),
+    run: async () => resolve({ run_id: 1 }),
+    getRun: async (runId) =>
+      resolve({
+        run_id: runId,
+        name: "api:scraper_run",
+        status: "completed",
+        created_at: now(),
+        finished_at: now(),
+        counts: { created: 0, gated: 0, excluded: 0 },
+        sources_run: [],
+        sources_skipped: ["adzuna", "theirstack", "serpapi", "jsearch"],
+        warnings: ["Mock mode: no job sources run."],
+      }),
+    status: async () =>
+      resolve({
+        last_run: null,
+        queries,
+        queries_from: queries.join() === MOCK_QUERIES.join() ? "config" : "override",
+        sources: [],
+      }),
+    getQueries: async () =>
+      resolve({ queries, source: queries.join() === MOCK_QUERIES.join() ? "config" : "override" }),
     setQueries: async (updated) => {
-      queries = [...updated];
-      return resolve({ queries });
+      queries = updated.length > 0 ? [...updated] : [...MOCK_QUERIES];
+      return resolve({ queries, source: updated.length > 0 ? "override" : "config" });
     },
+  },
+
+  noiseGate: {
+    log: async () => resolve([]),
   },
 
   outreach: {

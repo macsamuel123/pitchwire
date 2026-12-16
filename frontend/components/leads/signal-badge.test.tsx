@@ -17,4 +17,9 @@ describe("SignalBadge", () => {
     expect(badge).toHaveTextContent("General operations");
     expect(badge.className).toContain("bg-slate-100");
   });
+
+  it("M12-C1: shows the fallback category for a lead with no signal", () => {
+    renderWithConfig(<SignalBadge category={null} />);
+    expect(screen.getByTestId("signal-badge")).toHaveTextContent("General operations");
+  });
 });

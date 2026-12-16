@@ -1,115 +1,165 @@
-from fastapi import APIRouter, Body, Depends, HTTPException
+import logging
+from typing import Any
+
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 import models
 import schemas
 from db import get_db
-from services import budget, embedding_service, job_searcher, signal_detector
+from services import (
+    budget,
+    dedupe,
+    embedding_service,
+    job_searcher,
+    llm,
+    noise_gate,
+    signal_detector,
+)
 from services.job_scraper import scrape_linkedin_job
-from services.noise_gate import run as noise_gate_run
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/scraper", tags=["scraper"])
+
+RUN_NAME = "api:scraper_run"
 
 
 @router.post("/fetch-job")
 @budget.run_scoped("api:scraper_fetch_job")
 async def fetch_job(payload: dict, db: Session = Depends(get_db)):
-    """
-    Scrape a LinkedIn job URL and create a lead automatically.
-    Body: { "url": "https://www.linkedin.com/jobs/view/..." }
-    """
+    """Scrape one job URL and create a lead. Body: { "url": "https://..." }"""
     url = payload.get("url", "").strip()
     if not url:
         raise HTTPException(status_code=400, detail="url is required")
 
-    # Check for duplicate
     existing = db.query(models.Lead).filter(models.Lead.job_url == url).first()
     if existing:
         return {"lead": schemas.LeadRead.model_validate(existing), "created": False}
 
     data = await scrape_linkedin_job(url)
-
     if not data["company_name"] or data["company_name"] == "Unknown":
-        # LinkedIn blocked — return scraped data for user to fill manually
         return {
             "scraped": data,
             "created": False,
-            "message": "LinkedIn blocked automatic scraping. Use the returned data to fill the form manually.",
+            "message": "Automatic scraping was blocked. Use the returned data to fill the form.",
         }
 
     raw_jd = data.pop("raw_jd", "")
+    key = dedupe.lead_key(data["company_name"], data.get("job_url") or url)
+    if key and db.query(models.Lead.id).filter(models.Lead.dedupe_key == key).first():
+        return {"created": False, "duplicate": True, "company": data["company_name"]}
 
-    # Apply noise gate — blocks consulting firms, recruiters, and SIs
-    gate = noise_gate_run(data["company_name"], raw_jd)
-    if gate["is_recruiter"]:
+    posting = noise_gate.Posting(
+        company=data["company_name"],
+        title=data["job_title"],
+        description=raw_jd,
+        url=url,
+        domain=data.get("company_domain") or "",
+    )
+    gate = noise_gate.run(db, posting)
+    if gate.gated:
+        job = {
+            "source": data.get("source") or "manual",
+            "company": posting.company,
+            "title": posting.title,
+            "url": url,
+        }
+        job_searcher.log_gated(db, job, gate, budget.current_run().run_id)
         return {
             "created": False,
             "blocked": True,
-            "reason": gate["reason"],
+            "reason": gate.reason,
             "company": data["company_name"],
         }
-
-    signal = signal_detector.classify_signal(data["job_title"] + " " + raw_jd)
 
     lead = models.Lead(
         **data,
         raw_jd=raw_jd,
-        signal_category=signal,
+        signal_category=signal_detector.classify(f"{data['job_title']} {raw_jd}"),
+        dedupe_key=key,
         status="DRAFT",
     )
-    db.add(lead)
-    db.flush()
-
     if raw_jd:
         try:
             lead.jd_embedding = embedding_service.embed(raw_jd, "lead_embedding")
         except budget.BudgetExceeded:
             raise
         except Exception:
-            pass
-
+            logger.exception("Embedding failed for %r", data["company_name"])
+    db.add(lead)
     db.commit()
     db.refresh(lead)
     return {"lead": schemas.LeadRead.model_validate(lead), "created": True}
 
 
-@router.post("/run")
-@budget.run_scoped("api:scraper_run")
-async def run_search(
-    location: str = Body("Canada", embed=True),
-    country: str = Body("ca", embed=True),
-    job_type: str = Body("any", embed=True),
+async def _search_in_background(run_id: int, keywords: str | None) -> None:
+    try:
+        with budget.run_scope(RUN_NAME, run_id=run_id):
+            await job_searcher.run_search_cycle(keywords=keywords)
+    except budget.BudgetExceeded as exc:
+        logger.error("Search run %s stopped: %s", run_id, exc)
+    except Exception:
+        logger.exception("Search run %s failed", run_id)
+    finally:
+        llm.flush()
+
+
+@router.post("/run", status_code=202)
+def run_search(
+    background: BackgroundTasks,
     keywords: str | None = Body(None, embed=True),
-):
-    """Manually trigger one search cycle with optional location/type/keyword filters."""
-    result = await job_searcher.run_search_cycle(
-        location=location,
-        country=country,
-        job_type=job_type,
-        keywords=keywords,
-    )
-    return result
+) -> dict[str, int]:
+    """Start one search run in the background and return its id straight away.
+
+    ``keywords`` replaces the queries for this run only. Regions, sources and filters come from
+    signals.yaml. Poll GET /scraper/runs/{run_id} for status and counts.
+    """
+    run_id = budget.create_run(RUN_NAME)
+    background.add_task(_search_in_background, run_id, keywords)
+    return {"run_id": run_id}
+
+
+@router.get("/runs/{run_id}")
+def get_run(run_id: int, db: Session = Depends(get_db)) -> dict[str, Any]:
+    run = db.get(models.Run, run_id)
+    if run is None or run.name not in job_searcher.SEARCH_RUN_NAMES:
+        raise HTTPException(status_code=404, detail=f"Search run {run_id} not found")
+    summary = run.summary or {}
+    return {
+        "run_id": run.id,
+        "name": run.name,
+        "status": run.status,
+        "created_at": run.created_at.isoformat(),
+        "finished_at": run.finished_at.isoformat() if run.finished_at else None,
+        "counts": summary.get("counts", {}),
+        "sources_run": summary.get("sources_run", []),
+        "sources_skipped": summary.get("sources_skipped", []),
+        "warnings": summary.get("warnings", []),
+    }
 
 
 @router.get("/status")
-def scraper_status():
-    """Return last run time and total leads found by the autonomous searcher."""
-    return job_searcher.get_status()
+def scraper_status(db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Each source as configured|missing_keys, the active queries and the last run."""
+    return job_searcher.get_status(db)
 
 
 @router.get("/queries")
-def get_queries():
-    """Return current job search queries."""
-    return {"queries": job_searcher.get_queries()}
+def get_queries(db: Session = Depends(get_db)) -> dict[str, Any]:
+    overrides = job_searcher.get_overrides(db)
+    return {
+        "queries": overrides or job_searcher.get_queries(db),
+        "source": "override" if overrides else "config",
+    }
 
 
 @router.put("/queries")
-def update_queries(payload: dict):
-    """Replace job search queries. Body: { \"queries\": [...] }"""
+def update_queries(payload: dict, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Replace the query overrides. Body: { "queries": [...] }. An empty list returns to config."""
     queries = payload.get("queries", [])
     if not isinstance(queries, list) or not all(isinstance(q, str) for q in queries):
-        raise HTTPException(status_code=400, detail="queries must be a list of strings")
-    if len(queries) == 0:
-        raise HTTPException(status_code=400, detail="At least one query is required")
-    updated = job_searcher.set_queries([q.strip() for q in queries if q.strip()])
-    return {"queries": updated}
+        raise HTTPException(status_code=422, detail="queries must be a list of strings")
+    cleaned = list(dict.fromkeys(q.strip()[:255] for q in queries if q.strip()))
+    job_searcher.set_queries(db, cleaned)
+    return get_queries(db)

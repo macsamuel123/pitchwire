@@ -162,14 +162,15 @@ def test_registered_job_sources_M8_C3() -> None:
 
 
 def test_status_lists_only_configured_supported_sources_M8_C3(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, db: Session
 ) -> None:
     for source in SOURCES:
         for name in source.env_keys:
             monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("SERPAPI_KEY", "k")
     monkeypatch.setenv("INDEED_RAPIDAPI_KEY", "k")
-    assert job_searcher.get_status()["sources"] == ["serpapi"]
+    sources = job_searcher.get_status(db)["sources"]
+    assert [s["key"] for s in sources if s["status"] == "configured"] == ["serpapi"]
 
 
 # ── M8-C4: no removed env vars or packages anywhere ───────────────────────────

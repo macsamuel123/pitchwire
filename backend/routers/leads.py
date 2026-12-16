@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from db import get_db
-from services import budget, embedding_service, matcher, scorer
+from services import budget, dedupe, embedding_service, matcher, scorer, signal_detector
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
@@ -82,10 +82,28 @@ def score_lead(lead_id: int, db: Session = Depends(get_db)):
     return _detail(db, lead)
 
 
+def _reject_duplicate(db: Session, key: str | None, lead_id: int | None = None) -> None:
+    """409 when another lead already has this company and job URL (M12-C9)."""
+    if key is None:
+        return
+    query = db.query(models.Lead.id).filter(models.Lead.dedupe_key == key)
+    if lead_id is not None:
+        query = query.filter(models.Lead.id != lead_id)
+    existing = query.first()
+    if existing:
+        raise HTTPException(
+            status_code=409, detail=f"Lead {existing[0]} already has this company and job URL"
+        )
+
+
 @router.post("/", response_model=schemas.LeadRead, status_code=201)
 @budget.run_scoped("api:leads_create")
 def create_lead(body: schemas.LeadCreate, db: Session = Depends(get_db)):
     lead = models.Lead(**body.model_dump(exclude={"raw_jd"}), raw_jd=body.raw_jd)
+    lead.dedupe_key = dedupe.lead_key(lead.company_name, lead.job_url)
+    _reject_duplicate(db, lead.dedupe_key)
+    if not lead.signal_category:
+        lead.signal_category = signal_detector.classify(f"{lead.job_title} {body.raw_jd or ''}")
 
     # Auto-embed JD if OPENAI_API_KEY is set
     if body.raw_jd:
@@ -111,6 +129,10 @@ def update_lead(lead_id: int, body: schemas.LeadCreate, db: Session = Depends(ge
         raise HTTPException(status_code=404, detail=f"Lead {lead_id} not found")
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(lead, field, value)
+    key = dedupe.lead_key(lead.company_name, lead.job_url)
+    if key != lead.dedupe_key:
+        _reject_duplicate(db, key, lead.id)
+        lead.dedupe_key = key
     lead.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(lead)

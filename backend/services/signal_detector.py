@@ -1,68 +1,28 @@
-"""
-Microsoft Signal Detector — classifies the stage of a company's Microsoft journey.
+"""Classify a posting into one of the consultancy's signal categories from signals.yaml (M12)."""
 
-Categories:
-  FABRIC_TRANSITION  — OneLake, Direct Lake, Synapse Migration signals
-  IOT_EDGE           — IoT Hub, Stream Analytics, Edge Computing signals
-  GOVERNANCE_GAP     — Power BI Admin, Tenant Management, DAX Optimization
-  GENERAL_MSFT       — fallback for general Microsoft Data stack
-"""
+from __future__ import annotations
 
-from models import SignalCategory
+import re
 
-FABRIC_SIGNALS = [
-    "onelake",
-    "direct lake",
-    "synapse migration",
-    "microsoft fabric",
-    "fabric migration",
-    "medallion",
-    "lakehouse",
-    "delta lake",
-]
-
-IOT_SIGNALS = [
-    "iot hub",
-    "azure iot",
-    "stream analytics",
-    "edge computing",
-    "iot edge",
-    "real-time streaming",
-    "event hub",
-    "telemetry",
-]
-
-GOVERNANCE_SIGNALS = [
-    "power bi admin",
-    "tenant management",
-    "dax optimization",
-    "row-level security",
-    "rls",
-    "certified dataset",
-    "workspace governance",
-    "purview",
-    "data catalog",
-    "sensitivity label",
-]
-
-GENERAL_MSFT_SIGNALS = [
-    "power bi",
-    "azure synapse",
-    "azure data factory",
-    "adf",
-    "microsoft stack",
-    "azure sql",
-    "analysis services",
-]
+from consultancy.loader import get_config
+from consultancy.schema import Signals
 
 
-def classify_signal(raw_jd: str) -> SignalCategory:
-    text = raw_jd.lower()
-    scores = {
-        SignalCategory.FABRIC_TRANSITION: sum(1 for s in FABRIC_SIGNALS if s in text),
-        SignalCategory.IOT_EDGE: sum(1 for s in IOT_SIGNALS if s in text),
-        SignalCategory.GOVERNANCE_GAP: sum(1 for s in GOVERNANCE_SIGNALS if s in text),
-        SignalCategory.GENERAL_MSFT: sum(1 for s in GENERAL_MSFT_SIGNALS if s in text),
-    }
-    best = max(scores, key=lambda k: scores[k])
-    return best if scores[best] > 0 else SignalCategory.GENERAL_MSFT
+def keyword_hits(text: str, keyword: str) -> bool:
+    """Case-insensitive whole-word match, so "TMS" does not match inside "items"."""
+    return re.search(rf"(?<![a-z0-9]){re.escape(keyword.lower())}(?![a-z0-9])", text) is not None
+
+
+def classify(text: str, signals: Signals | None = None) -> str:
+    """The category key with the most keyword hits; ties go to the earlier category in config.
+
+    Returns ``fallback_category`` when no keyword matches.
+    """
+    signals = signals or get_config().signals
+    lowered = text.lower()
+    best_key, best_hits = signals.fallback_category, 0
+    for category in signals.categories:
+        hits = sum(1 for keyword in category.keywords if keyword_hits(lowered, keyword))
+        if hits > best_hits:
+            best_key, best_hits = category.key, hits
+    return best_key

@@ -5,7 +5,7 @@ import { signalColor } from "@/lib/signal-colors";
 import { resolveSignal, useConfig } from "@/lib/use-config";
 import type { SignalCategory } from "@/lib/types";
 
-export function SignalBadge({ category }: { category: SignalCategory }) {
+export function SignalBadge({ category }: { category: SignalCategory | null }) {
   const { data: config } = useConfig();
   const { label, color } = resolveSignal(config, category);
   return (

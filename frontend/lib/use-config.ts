@@ -21,7 +21,12 @@ export interface ResolvedSignal {
 }
 
 /** The label and colour for a signal key; unknown keys resolve to the fallback category. */
-export function resolveSignal(config: PublicConfig | undefined, key: string): ResolvedSignal {
+export function resolveSignal(
+  config: PublicConfig | undefined,
+  storedKey: string | null | undefined,
+): ResolvedSignal {
+  // Missing and unknown keys both render as the config's fallback category (M12-C1).
+  const key = storedKey ?? config?.fallback_signal ?? "";
   if (!config) return { key, label: key.replaceAll("_", " ").toLowerCase(), color: "slate" };
   const exact = config.signals.find((s) => s.key === key);
   if (exact) return exact;

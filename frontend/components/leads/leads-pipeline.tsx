@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Search, Plus, X, SlidersHorizontal } from "lucide-react";
@@ -9,8 +9,8 @@ import { StatCard } from "@/components/ui/stat-card";
 import { AddLeadModal } from "@/components/leads/add-lead-modal";
 import { Modal } from "@/components/ui/modal";
 import { api } from "@/lib/api";
-import { cn } from "@/lib/utils";
-import type { LeadStatus } from "@/lib/types";
+import { queryKeys } from "@/lib/query-keys";
+import type { LeadStatus, ScraperRun } from "@/lib/types";
 
 const STATUS_FILTERS: { label: string; value: LeadStatus | "ALL" }[] = [
   { label: "All",      value: "ALL"      },
@@ -19,33 +19,8 @@ const STATUS_FILTERS: { label: string; value: LeadStatus | "ALL" }[] = [
   { label: "Rejected", value: "REJECTED" },
 ];
 
-const COUNTRIES = [
-  { value: "ca", label: "Canada" },
-  { value: "us", label: "United States" },
-  { value: "gb", label: "United Kingdom" },
-  { value: "au", label: "Australia" },
-];
-
-const JOB_TYPES = [
-  { value: "any",       label: "Any type"   },
-  { value: "full_time", label: "Full-time"  },
-  { value: "contract",  label: "Contract"   },
-  { value: "remote",    label: "Remote"     },
-];
-
-const COMPANY_SIZES = [
-  { value: "any",        label: "Any size"            },
-  { value: "smb",        label: "SMB (1–200)"         },
-  { value: "mid",        label: "Mid-market (200–1k)" },
-  { value: "enterprise", label: "Enterprise (1k+)"    },
-];
-
 interface SearchParams {
-  location:     string;
-  country:      string;
-  job_type:     string;
-  company_size: string;
-  job_title:    string;
+  job_title: string;
 }
 
 function SearchModal({
@@ -59,16 +34,7 @@ function SearchModal({
   onRun: (p: SearchParams) => void;
   isPending: boolean;
 }) {
-  const [params, setParams] = useState<SearchParams>({
-    location:     "Canada",
-    country:      "ca",
-    job_type:     "any",
-    company_size: "any",
-    job_title:    "",
-  });
-
-  const set = (key: keyof SearchParams) => (val: string) =>
-    setParams((p) => ({ ...p, [key]: val }));
+  const [params, setParams] = useState<SearchParams>({ job_title: "" });
 
   const labelClass = "text-xs font-medium text-apple-subtext mb-1.5 block";
   const inputClass =
@@ -90,93 +56,20 @@ function SearchModal({
 
           {/* Body — scrollable */}
           <div className="flex-1 overflow-y-auto px-6 pb-2 space-y-4">
-            {/* Job Title */}
             <div>
               <label className={labelClass}>Job Title</label>
               <input
                 value={params.job_title}
-                onChange={(e) => set("job_title")(e.target.value)}
-                placeholder="e.g. Data Engineer, Power BI Developer"
+                onChange={(e) => setParams({ job_title: e.target.value })}
+                placeholder="Leave blank to use your saved queries"
                 className={inputClass}
               />
-              <p className="text-[11px] text-apple-subtext mt-1">Overrides default queries for this run — leave blank to use saved queries</p>
+              <p className="text-[11px] text-apple-subtext mt-1">Replaces the saved queries for this run only</p>
             </div>
-
-            {/* Location */}
-            <div>
-              <label className={labelClass}>Location</label>
-              <input
-                value={params.location}
-                onChange={(e) => set("location")(e.target.value)}
-                placeholder="e.g. Toronto, Ontario"
-                className={inputClass}
-              />
-              <p className="text-[11px] text-apple-subtext mt-1">City, province, or &quot;Canada&quot; for nationwide</p>
-            </div>
-
-            {/* Country */}
-            <div>
-              <label className={labelClass}>Country</label>
-              <div className="grid grid-cols-2 gap-2">
-                {COUNTRIES.map(({ value, label }) => (
-                  <button
-                    key={value}
-                    onClick={() => set("country")(value)}
-                    className={cn(
-                      "px-3 py-2 rounded-xl border text-sm font-medium text-left transition-apple",
-                      params.country === value
-                        ? "border-apple-blue bg-apple-blue/5 text-apple-blue ring-1 ring-apple-blue"
-                        : "border-apple-divider bg-apple-bg text-apple-subtext hover:text-apple-ink"
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Job type */}
-            <div>
-              <label className={labelClass}>Job Type</label>
-              <div className="grid grid-cols-2 gap-2">
-                {JOB_TYPES.map(({ value, label }) => (
-                  <button
-                    key={value}
-                    onClick={() => set("job_type")(value)}
-                    className={cn(
-                      "px-3 py-2 rounded-xl border text-sm font-medium text-left transition-apple",
-                      params.job_type === value
-                        ? "border-apple-blue bg-apple-blue/5 text-apple-blue ring-1 ring-apple-blue"
-                        : "border-apple-divider bg-apple-bg text-apple-subtext hover:text-apple-ink"
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Company size */}
-            <div>
-              <label className={labelClass}>Company Size</label>
-              <div className="grid grid-cols-2 gap-2">
-                {COMPANY_SIZES.map(({ value, label }) => (
-                  <button
-                    key={value}
-                    onClick={() => set("company_size")(value)}
-                    className={cn(
-                      "px-3 py-2 rounded-xl border text-sm font-medium text-left transition-apple",
-                      params.company_size === value
-                        ? "border-apple-blue bg-apple-blue/5 text-apple-blue ring-1 ring-apple-blue"
-                        : "border-apple-divider bg-apple-bg text-apple-subtext hover:text-apple-ink"
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[11px] text-apple-subtext mt-1">Filters by company size signals in job descriptions</p>
-            </div>
+            <p className="text-xs text-apple-subtext">
+              Regions, job sources and filters come from your signals config. The search runs in
+              the background; new leads appear here when it finishes.
+            </p>
           </div>
 
           {/* Footer — fixed, never scrolls */}
@@ -201,6 +94,22 @@ function SearchModal({
   );
 }
 
+const RUN_POLL_MS = 2_000;
+
+function describeRun(run: ScraperRun | undefined): string {
+  if (!run || run.status === "queued" || run.status === "running") return "Searching…";
+  const created = run.counts.created ?? 0;
+  if (run.status === "budget_exceeded") {
+    return `Search stopped at a spending cap · ${created} new lead${created === 1 ? "" : "s"}`;
+  }
+  if (run.status === "failed") return "Search failed — check the backend logs";
+  if (run.warnings.length > 0) return run.warnings[0];
+  const filtered = (run.counts.gated ?? 0) + (run.counts.excluded ?? 0);
+  return created > 0
+    ? `✓ ${created} new lead${created === 1 ? "" : "s"} found · ${filtered} filtered by the noise gate`
+    : "No new leads this run";
+}
+
 export function LeadsPipeline() {
   const [filter, setFilter] = useState<LeadStatus | "ALL">("ALL");
   const [showAddModal, setShowAddModal] = useState(false);
@@ -219,18 +128,36 @@ export function LeadsPipeline() {
     refetchInterval: 30_000,
   });
 
-  const [searchResult, setSearchResult] = useState<{ created: number; irrelevant: number } | null>(null);
+  const [runId, setRunId] = useState<number | null>(null);
 
   const runSearchMutation = useMutation({
     mutationFn: (params: SearchParams) =>
-      api.scraper.run({ location: params.location, country: params.country, job_type: params.job_type, keywords: params.job_title || undefined }),
+      api.scraper.run(params.job_title.trim() || undefined),
     onSuccess: (res) => {
-      setSearchResult({ created: res.created, irrelevant: res.irrelevant ?? 0 });
+      setRunId(res.run_id);
       setShowSearchModal(false);
-      qc.invalidateQueries({ queryKey: ["leads"] });
-      setTimeout(() => setSearchResult(null), 6000);
     },
   });
+
+  // The search runs in the background: poll its status until it finishes.
+  const { data: searchRun } = useQuery({
+    queryKey: queryKeys.scraper.run(runId ?? 0),
+    queryFn: () => api.scraper.getRun(runId as number),
+    enabled: runId !== null,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === "queued" || status === "running" || !status ? RUN_POLL_MS : false;
+    },
+  });
+  const searching = searchRun?.status === "queued" || searchRun?.status === "running";
+
+  useEffect(() => {
+    if (searchRun && !searching) {
+      qc.invalidateQueries({ queryKey: ["leads"] });
+      const timer = setTimeout(() => setRunId(null), 8000);
+      return () => clearTimeout(timer);
+    }
+  }, [searchRun, searching, qc]);
 
   const approveMutation = useMutation({
     mutationFn: (id: number) => api.leads.approve(id),
@@ -247,11 +174,9 @@ export function LeadsPipeline() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2 min-h-[20px]">
-          {searchResult && (
-            <span className="text-xs text-apple-subtext">
-              {searchResult.created > 0
-                ? `✓ ${searchResult.created} new lead${searchResult.created > 1 ? "s" : ""} found · ${searchResult.irrelevant} irrelevant filtered`
-                : "No new leads this cycle"}
+          {runId !== null && (
+            <span className="text-xs text-apple-subtext" data-testid="search-run-status">
+              {describeRun(searchRun)}
             </span>
           )}
           {runSearchMutation.isError && (
@@ -261,11 +186,11 @@ export function LeadsPipeline() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowSearchModal(true)}
-            disabled={runSearchMutation.isPending}
+            disabled={runSearchMutation.isPending || searching}
             className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-[#E8E8ED] text-apple-ink text-sm font-medium rounded-apple-input hover:bg-[#F5F5F7] transition-colors disabled:opacity-50 min-h-[44px] sm:min-h-0 sm:py-2"
           >
             <Search className="h-3.5 w-3.5" />
-            {runSearchMutation.isPending ? "Searching…" : "Run Search"}
+            {runSearchMutation.isPending || searching ? "Searching…" : "Run Search"}
           </button>
           <button
             onClick={() => setShowAddModal(true)}
