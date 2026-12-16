@@ -296,7 +296,7 @@ This is BRD R8. Case studies are seeded from `case_studies.json`, embedded with 
 ## M11: Pluggable scoring packs
 ui: true
 This is BRD M3 (R9). Leads are scored by the active pack in `scoring.yaml`. An LLM rates each dimension against its rubric, and the result is a weighted total. The existing lead-detail score sections render the pack's dimensions with the existing components. This milestone also creates the `lead_stages` table, which only `scoring` uses until M14 adds the other stages. Old score data is discarded (decision 8). The UI is built on mock data first.
-- [ ] M11-C1: In the `mock` project, lead detail shows:
+- [x] M11-C1: In the `mock` project, lead detail shows:
   - the pack name;
   - every dimension label with its score bar;
   - the total and the tier label;
@@ -304,7 +304,7 @@ This is BRD M3 (R9). Leads are scored by the active pack in `scoring.yaml`. An L
   - "Not scored" when no score exists.
 
   It reuses the existing score components. Desktop and phone screenshots are saved.
-- [ ] M11-C2: A migration changes the schema:
+- [x] M11-C2: A migration changes the schema:
   - It adds `lead_scores` with `lead_id`, `pack_id`, `dimension_scores` (JSON of `{key: int}`), `total` (INTEGER 0–100), `tier` and `scored_at`.
   - It adds `lead_stages` with `lead_id`, `stage` (String(32)), `status` (`pending|done|skipped|failed`), `error` and `updated_at`, plus a unique `(lead_id, stage)` constraint.
   - It drops the old readiness and maturity score columns and tables.
@@ -314,33 +314,33 @@ This is BRD M3 (R9). Leads are scored by the active pack in `scoring.yaml`. An L
   - After downgrade, the old columns or tables exist again, contain NULL or no rows, and the lead row survives.
 
   The migration roundtrip test passes.
-- [ ] M11-C3: `scorer.score(lead, pack)` renders `backend/prompts/scoring.j2` with every dimension's rubric, makes one call to `llm.complete(feature="scoring")`, and parses JSON.
+- [x] M11-C3: `scorer.score(lead, pack)` renders `backend/prompts/scoring.j2` with every dimension's rubric, makes one call to `llm.complete(feature="scoring")`, and parses JSON.
   - Each dimension score is clamped to the pack's `scale`.
   - The total is `round(100 × Σ weightᵢ × (scoreᵢ − min)/(max − min))`.
   - On success, the scorer writes the `scoring` row in `lead_stages` as `done`.
 
   A test with a fake provider asserts the stored dimension scores, total, tier and stage row.
-- [ ] M11-C4: If the reply is malformed or missing a dimension, no score is stored. The `scoring` row in `lead_stages` is set to `failed`, with the reason in `error`, and nothing raises to the caller (test).
-- [ ] M11-C5: The same lead scored under `config.demo` and under `acme_legal_ops` gets different `pack_id` values and different dimension keys, with no code change (test). Switching `active_pack` to the example vendor pack also works (test).
-- [ ] M11-C6: `GET /leads/{id}` returns `score: {pack_id, pack_name, dimensions: [{key,label,score}], total, tier, gaps: [{key, recommendation}]}`, or `score: null` when the lead is unscored. Gap text comes only from config: a test asserts that no recommendation strings remain in Python source. The frontend types are updated, and the `live` Playwright test shows the breakdown for a lead scored with fakes.
-- [ ] M11-C7: No Python `Enum` and no TypeScript union of dimension keys exists. An AST test covers `backend/models.py`, `backend/schemas.py` and `backend/services/`, and the TS compiler API covers `frontend/lib/types.ts`. Signal keys are checked in M12.
+- [x] M11-C4: If the reply is malformed or missing a dimension, no score is stored. The `scoring` row in `lead_stages` is set to `failed`, with the reason in `error`, and nothing raises to the caller (test).
+- [x] M11-C5: The same lead scored under `config.demo` and under `acme_legal_ops` gets different `pack_id` values and different dimension keys, with no code change (test). Switching `active_pack` to the example vendor pack also works (test).
+- [x] M11-C6: `GET /leads/{id}` returns `score: {pack_id, pack_name, dimensions: [{key,label,score}], total, tier, gaps: [{key, recommendation}]}`, or `score: null` when the lead is unscored. Gap text comes only from config: a test asserts that no recommendation strings remain in Python source. The frontend types are updated, and the `live` Playwright test shows the breakdown for a lead scored with fakes.
+- [x] M11-C7: No Python `Enum` and no TypeScript union of dimension keys exists. An AST test covers `backend/models.py`, `backend/schemas.py` and `backend/services/`, and the TS compiler API covers `frontend/lib/types.ts`. Signal keys are checked in M12.
 
 ## M12: Search signals, sources and noise gate from config
 ui: false
 This is BRD M4 (R10). Job queries, relevance filtering, excluded companies, competitors and the noise gate all read from `signals.yaml`. The supported sources are Adzuna, TheirStack, SerpApi and JSearch, and any one configured key is enough. A search run is a background job.
-- [ ] M12-C1: A migration changes `leads.signal_category` to `String(64)` and removes the `SignalCategory` enum. Existing values are kept as the same strings. Values that are not keys in the active config render as the fallback category, without rewriting the rows.
+- [x] M12-C1: A migration changes `leads.signal_category` to `String(64)` and removes the `SignalCategory` enum. Existing values are kept as the same strings. Values that are not keys in the active config render as the fallback category, without rewriting the rows.
   - On downgrade, values outside the old enum are mapped to a fallback member declared as a constant in the migration.
   - A test seeds one row with an old enum value and one with a new key, runs upgrade then downgrade, and asserts that the old value is preserved and the new key maps to the declared fallback.
   - An AST/TS-compiler test asserts there is no Python `Enum` of signal keys in `backend/` and no TypeScript literal union of signal keys in `frontend/lib/types.ts`.
-- [ ] M12-C2: `signal_detector.classify(text)` returns the category key with the most keyword hits, or `fallback_category` when nothing matches. A test classifies the same input under both configs and gets different results.
-- [ ] M12-C3: `job_searcher` builds queries from `technologies`, `job_titles`, `keywords` and `search.regions`, and the hard-coded country and location defaults are removed. `backend/search_queries.json` is deleted. `PUT /scraper/queries` stores overrides in a `search_query_overrides` table, and overrides take precedence over config (API test).
-- [ ] M12-C4: A source runs only if its env keys are present. A source without keys is skipped with one INFO log line naming it. `GET /scraper/status` reports each source as `configured|missing_keys`. Tests run every key permutation with respx fakes. With no source configured, the run completes with zero leads and a warning.
-- [ ] M12-C5: Relevance uses `job_titles`, `keywords` and `relevance.min_description_matches`. Tests cover a title match, a description-only match and a rejection.
-- [ ] M12-C6: Postings from `excluded_companies` or `competitors` never become leads. They are written to the existing noise-gate log with reason `excluded_company` or `competitor`, and the `/noise-gate` page still lists them (API test).
-- [ ] M12-C7: `noise_gate.regex_filter` evaluates `staffing_agencies`, `recruiter_terms`, `domain_patterns` and the DB `blacklist` table. It returns a reason label such as "Matched staffing agency: '<term>'". An AST test asserts `services/noise_gate.py` contains no list literal with more than 3 strings.
-- [ ] M12-C8: When `llm_layer.enabled` is true, postings that pass the regex layer go to `llm.complete(feature="noise_gate")`. Postings below `min_confidence` are gated. A malformed reply counts as low confidence and does not raise (tests with fakes).
-- [ ] M12-C9: Leads deduplicate on normalised company name plus job URL. Re-ingesting the same posting creates no new lead (test, plus a unique index added by migration).
-- [ ] M12-C10: `POST /scraper/run` returns `{run_id}` within 1 s. The search runs as a background task named `api:scraper_run`, or `cron:job_search` when the scheduler triggers it. `GET /scraper/runs/{run_id}` returns its status and counts. A respx test shows a run stopping at `MAX_SEARCH_CALLS_PER_RUN` with status `budget_exceeded`.
+- [x] M12-C2: `signal_detector.classify(text)` returns the category key with the most keyword hits, or `fallback_category` when nothing matches. A test classifies the same input under both configs and gets different results.
+- [x] M12-C3: `job_searcher` builds queries from `technologies`, `job_titles`, `keywords` and `search.regions`, and the hard-coded country and location defaults are removed. `backend/search_queries.json` is deleted. `PUT /scraper/queries` stores overrides in a `search_query_overrides` table, and overrides take precedence over config (API test).
+- [x] M12-C4: A source runs only if its env keys are present. A source without keys is skipped with one INFO log line naming it. `GET /scraper/status` reports each source as `configured|missing_keys`. Tests run every key permutation with respx fakes. With no source configured, the run completes with zero leads and a warning.
+- [x] M12-C5: Relevance uses `job_titles`, `keywords` and `relevance.min_description_matches`. Tests cover a title match, a description-only match and a rejection.
+- [x] M12-C6: Postings from `excluded_companies` or `competitors` never become leads. They are written to the existing noise-gate log with reason `excluded_company` or `competitor`, and the `/noise-gate` page still lists them (API test).
+- [x] M12-C7: `noise_gate.regex_filter` evaluates `staffing_agencies`, `recruiter_terms`, `domain_patterns` and the DB `blacklist` table. It returns a reason label such as "Matched staffing agency: '<term>'". An AST test asserts `services/noise_gate.py` contains no list literal with more than 3 strings.
+- [x] M12-C8: When `llm_layer.enabled` is true, postings that pass the regex layer go to `llm.complete(feature="noise_gate")`. Postings below `min_confidence` are gated. A malformed reply counts as low confidence and does not raise (tests with fakes).
+- [x] M12-C9: Leads deduplicate on normalised company name plus job URL. Re-ingesting the same posting creates no new lead (test, plus a unique index added by migration).
+- [x] M12-C10: `POST /scraper/run` returns `{run_id}` within 1 s. The search runs as a background task named `api:scraper_run`, or `cron:job_search` when the scheduler triggers it. `GET /scraper/runs/{run_id}` returns its status and counts. A respx test shows a run stopping at `MAX_SEARCH_CALLS_PER_RUN` with status `budget_exceeded`.
 
 ## M13: Banned-strings scan, vendor-neutral scan and final scrub
 ui: false
@@ -387,6 +387,9 @@ Each stage is persisted in `lead_stages` (from M11) and can be retried. Status c
 - [ ] M14-C6: A provider failure, such as HTTP 429 or a missing key, marks only that stage `failed` or `skipped`, and the pipeline continues. With no enrichment keys, the `contact` stage is `skipped`. `POST /leads/{id}/stages/{stage}/retry` re-runs a failed stage in a new run scope. Tests use respx fakes.
 - [ ] M14-C7: `GET /leads` paginates with `limit` (max 100) and `offset`, and returns `total`. A test seeds 1,000 leads and asserts the page size and the total. The lead list UI pages through results, and a Playwright test shows page 2.
 - [ ] M14-C8: An end-to-end API test with fake providers takes a respx-faked Adzuna posting all the way to a `DRAFT` lead. The lead has a signal key, a score, matches, a contact with a country, a pitch and a deck, and every stage is `done` or `skipped`.
+
+- [ ] M14-C9: On startup, any search run still `queued` or `running` is marked `interrupted`, so a run killed with the server never looks live. Leads it already saved are kept, and its counts so far are stored as it goes rather than only at the end. A test kills a run partway through (with a slow fake source) and checks both after a restart.
+- [ ] M14-C10: Rejecting a lead whose company is later blacklisted is offered from the lead page; blacklisting a company never deletes existing leads silently (test).
 
 ## M15: Compliance gate by region, unsubscribe and suppression
 ui: true
@@ -468,6 +471,8 @@ Builds on M12 and M16; independent of M17 and M18. The noise gate learns to clas
 - [ ] M19-C7: `GET /noise-gate/classifications` lists verdicts with category label, confidence, reason and source. `POST /noise-gate/classifications/{id}/override` with `{action: "block"|"allow"}` adds the company to the `blacklist` or `company_allowlist` and sets `source=operator`. The next run honours it with no LLM call (API tests).
 - [ ] M19-C8: The `/noise-gate` page reads the real log and classifications through `lib/api.ts` instead of mock data. It shows each verdict with its reason and Block and Allow buttons. Mock data and refreshed desktop and phone screenshots are included, and a Playwright mock test covers an override.
 - [ ] M19-C9: Category keys are config strings: no Python `Enum` and no TypeScript literal union of them (AST and TS-compiler tests). No category names, company names or prompt text appear in `backend/services/` (vendor-neutral scan).
+
+- [ ] M19-C10: A posting gated in the last `noise_gate.relog_days` days (config, default 7) is not logged or checked again: the run counts it as `already_gated` and makes no LLM call for it (test with two runs).
 
 ## Out of scope
 - **Real authentication and multi-user access.** M4 adds only a shared backend token behind a server-side proxy, and one deployment serves one consultancy. Protect the frontend with Vercel password protection. Per-user logins are the next priority after this plan.
