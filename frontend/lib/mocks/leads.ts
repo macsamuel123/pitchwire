@@ -1,4 +1,4 @@
-import type { Lead, LeadScore, PipelineStats } from "../types";
+import type { Lead, LeadScore, LeadStage, PipelineStats, StageStatus } from "../types";
 
 // Fictional leads for the Harborline demo config (config.demo). Signal keys match signals.yaml.
 
@@ -125,12 +125,50 @@ export const MOCK_LEADS: Lead[] = [
   },
 ];
 
+// Filler leads so the list has a second page (M14-C7). Fictional `.example` companies only.
+const FILLER_LEADS: Lead[] = Array.from({ length: 20 }, (_, i) => ({
+  ...structuredClone(MOCK_LEADS[1]),
+  id: 6 + i,
+  company_name: `Example Distributor ${i + 1}`,
+  job_url: `https://jobs.example/postings/filler-${i + 1}`,
+  company_domain: `distributor${i + 1}.example`,
+  score: null,
+  draft_pitch_text: null,
+  created_at: `2026-11-${String(28 - i).padStart(2, "0")}T09:00:00`,
+}));
+MOCK_LEADS.push(...FILLER_LEADS);
+
+function count(status: Lead["status"]): number {
+  return MOCK_LEADS.filter((l) => l.status === status).length;
+}
+
 export const MOCK_STATS: PipelineStats = {
-  new: 0,
-  draft: 3,
-  approved: 1,
-  rejected: 1,
-  filtered: 0,
-  sent: 0,
-  total: 5,
+  draft: count("DRAFT"),
+  approved: count("APPROVED"),
+  rejected: count("REJECTED"),
+  sent: count("SENT"),
+  total: MOCK_LEADS.length,
 };
+
+const STAGE_KEYS = ["search", "noise_gate", "scoring", "contact", "pitch"] as const;
+
+/** Stage rows as the backend returns them: lead 1 fully done, lead 2 with a failed contact. */
+export function mockStages(lead: Lead): LeadStage[] {
+  return STAGE_KEYS.map((stage) => {
+    let status: StageStatus = "done";
+    let error: string | null = null;
+    if (stage === "scoring" && !lead.score) status = "pending";
+    if (stage === "pitch" && !lead.draft_pitch_text) status = "pending";
+    if (stage === "contact" && !lead.contact_email) {
+      status = lead.id === 2 ? "failed" : "skipped";
+      error = lead.id === 2 ? "Apollo returned HTTP 429" : "No enrichment provider keys are set";
+    }
+    return {
+      stage,
+      status,
+      error,
+      updated_at: lead.created_at,
+      retryable: stage === "scoring" || stage === "contact" || stage === "pitch",
+    };
+  });
+}

@@ -13,7 +13,6 @@ queries OR-ed together; TheirStack one in total.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import os
 import re
@@ -29,7 +28,7 @@ import db as app_db
 import models
 from consultancy.loader import get_config
 from consultancy.schema import SearchRegion, Signals
-from services import budget, embedding_service, matcher, noise_gate, paid_api, signal_detector
+from services import budget, embedding_service, noise_gate, paid_api, pipeline, signal_detector
 from services.dedupe import lead_key
 from services.job_scraper import _extract_domain, _extract_tech_stack
 from services.signal_detector import keyword_hits
@@ -43,7 +42,6 @@ SERPAPI_URL = "https://serpapi.com/search.json"
 JSEARCH_URL = "https://jsearch.p.rapidapi.com/search"
 
 NO_SOURCE_WARNING = "No job source is configured: set the keys for at least one source."
-AUTO_ENRICH_LIMIT = 8
 
 
 def _now() -> datetime:
@@ -376,12 +374,7 @@ def process_job(db: Session, job: dict[str, Any], ctx: SearchContext) -> str:
             logger.exception("Embedding failed for %r", company)
     db.add(lead)
     db.commit()
-    try:
-        matcher.match(db, lead)
-    except budget.BudgetExceeded:
-        raise
-    except Exception:
-        logger.exception("Case-study matching failed for lead %s", lead.id)
+    pipeline.init_stages(db, lead, done=("search", "noise_gate"))
     ctx.new_lead_ids.append(lead.id)
     logger.info("[%s] Created lead %s: %s", job["source"], lead.id, company)
     return "created"
@@ -390,10 +383,32 @@ def process_job(db: Session, job: dict[str, Any], ctx: SearchContext) -> str:
 # ── Main cycle ────────────────────────────────────────────────────────────────
 
 
-async def run_search_cycle(keywords: str | None = None) -> dict[str, Any]:
-    """One search run across every configured source. Must run inside a budget run scope.
+COUNT_NAMES = (
+    "fetched",
+    "created",
+    "duplicate",
+    "irrelevant",
+    "stale",
+    "gated",
+    "excluded",
+    "empty",
+    "source_errors",
+)
 
-    ``keywords`` replaces the queries for this run only.
+
+def _save_summary(db: Session, run_id: int, summary: dict[str, Any], ctx: SearchContext) -> None:
+    summary["counts"] = {name: ctx.counts.get(name, 0) for name in COUNT_NAMES}
+    row = db.get(models.Run, run_id)
+    if row is not None:
+        row.summary = dict(summary)
+        db.commit()
+
+
+async def run_search_cycle(keywords: str | None = None) -> dict[str, Any]:
+    """One search run across every configured source, then the pipeline for each new lead.
+
+    Must run inside a budget run scope. ``keywords`` replaces the queries for this run only.
+    Counts are saved after every batch, so a run killed partway keeps what it counted.
     """
     signals = get_config().signals
     run = budget.current_run()
@@ -417,6 +432,7 @@ async def run_search_cycle(keywords: str | None = None) -> dict[str, Any]:
                     ctx.counts["fetched"] += len(jobs)
                     for job in jobs:
                         ctx.counts[process_job(db, job, ctx)] += 1
+                    _save_summary(db, run.run_id, summary, ctx)
             except budget.BudgetExceeded:
                 raise
             except Exception as exc:  # one failing source must not stop the others
@@ -425,75 +441,38 @@ async def run_search_cycle(keywords: str | None = None) -> dict[str, Any]:
         if not summary["sources_run"]:
             logger.warning(NO_SOURCE_WARNING)
             summary["warnings"].append(NO_SOURCE_WARNING)
+
+        for lead_id in ctx.new_lead_ids:
+            lead = db.get(models.Lead, lead_id)
+            if lead is not None:
+                await pipeline.run_pipeline(db, lead)
     finally:
-        summary["counts"] = {
-            name: ctx.counts.get(name, 0)
-            for name in (
-                "fetched",
-                "created",
-                "duplicate",
-                "irrelevant",
-                "stale",
-                "gated",
-                "excluded",
-                "empty",
-                "source_errors",
-            )
-        }
-        row = db.get(models.Run, run.run_id)
-        if row is not None:
-            row.summary = summary
-            db.commit()
+        _save_summary(db, run.run_id, summary, ctx)
         db.close()
 
     logger.info("Search run %s done: %s", run.run_id, summary["counts"])
-    if ctx.new_lead_ids:
-        asyncio.create_task(_auto_enrich_new_leads(ctx.new_lead_ids))
     return {"run_id": run.run_id, **summary}
 
 
-# ── Contact auto-enrichment ───────────────────────────────────────────────────
-
-
-async def _auto_enrich_new_leads(lead_ids: list[int]) -> None:
-    """Background task: find a contact for each new lead, capped per run."""
-    from services import contact_finder
-
-    db: Session = app_db.SessionLocal()
-    try:
-        with budget.run_scope("task:auto_enrich"):
-            await _enrich_leads(db, contact_finder, lead_ids)
-    except budget.BudgetExceeded:
-        logger.error("Auto-enrichment stopped: budget cap reached")
-    finally:
-        db.close()
-
-
-async def _enrich_leads(db: Session, contact_finder: Any, lead_ids: list[int]) -> None:
-    for lead_id in lead_ids[:AUTO_ENRICH_LIMIT]:
-        lead = db.get(models.Lead, lead_id)
-        if not lead:
-            continue
-        if db.query(models.ContactIntel).filter(models.ContactIntel.lead_id == lead_id).first():
-            continue
-        try:
-            data = await contact_finder.enrich(lead.company_domain or "", lead.company_name or "")
-            if data:
-                db.add(models.ContactIntel(lead_id=lead_id, enriched_at=_now(), **data))
-                name = f"{data.get('first_name', '')} {data.get('last_name', '')}".strip()
-                lead.contact_name = name or lead.contact_name
-                lead.contact_email = data.get("email") or lead.contact_email
-                lead.contact_title = data.get("title") or lead.contact_title
-                lead.updated_at = _now()
-                db.commit()
-        except budget.BudgetExceeded:
-            logger.error("Auto-enrichment stopped: budget cap reached")
-            db.rollback()
-            break
-        except Exception as exc:
-            logger.warning("Auto-enrichment failed for lead %s: %s", lead_id, exc)
-            db.rollback()
-        await asyncio.sleep(3)
+def mark_interrupted_runs(db: Session) -> int:
+    """At startup, a search run still queued or running died with the server: say so."""
+    rows = (
+        db.execute(
+            select(models.Run).where(
+                models.Run.name.in_(SEARCH_RUN_NAMES),
+                models.Run.status.in_(("queued", "running")),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for row in rows:
+        row.status = "interrupted"
+        row.finished_at = row.finished_at or _now()
+    db.commit()
+    if rows:
+        logger.warning("Marked %d search run(s) interrupted: %s", len(rows), [r.id for r in rows])
+    return len(rows)
 
 
 # ── Status ────────────────────────────────────────────────────────────────────

@@ -70,12 +70,11 @@ export default function DashboardPage() {
       </div>
 
       {/* Stats row */}
-      <div className="grid grid-cols-3 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-3 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <StatCard label="Total Leads" value={MOCK_STATS.total} />
         <StatCard label="Draft" value={MOCK_STATS.draft} color="orange" />
         <StatCard label="Approved" value={MOCK_STATS.approved} color="green" />
         <StatCard label="Rejected" value={MOCK_STATS.rejected} color="red" />
-        <StatCard label="Filtered" value={MOCK_STATS.filtered} />
         <StatCard label="Sent" value={MOCK_STATS.sent} color="blue" />
       </div>
 

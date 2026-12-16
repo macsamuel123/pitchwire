@@ -115,3 +115,64 @@ test("M11-C1: an unscored lead says Not scored until it is scored", async ({ pag
   await expect(card.getByTestId("score-dimension")).toHaveCount(5);
   await expect(card).not.toContainText("Not scored");
 });
+
+test("M14-C1: lead detail shows every stage, and Retry fixes a failed one", async ({ page }) => {
+  await page.goto("/leads/2");
+  const stages = page.getByTestId("stage-list");
+  for (const stage of ["search", "noise_gate", "scoring", "contact", "pitch"]) {
+    await expect(stages.getByTestId(`stage-${stage}`)).toBeVisible();
+  }
+  const contact = stages.getByTestId("stage-contact");
+  await expect(contact.getByTestId("stage-status")).toHaveText("failed");
+  await expect(contact).toContainText("Apollo returned HTTP 429");
+  await contact.getByRole("button", { name: "Retry" }).click();
+  await expect(contact.getByTestId("stage-status")).toHaveText("done");
+  await expect(contact.getByRole("button", { name: "Retry" })).toHaveCount(0);
+});
+
+test("M14-C1: only the actions legal from the status are enabled", async ({ page }) => {
+  await page.goto("/leads/1"); // DRAFT
+  const actions = page.getByTestId("lead-actions");
+  await expect(actions.getByTestId("action-approve")).toBeEnabled();
+  await expect(actions.getByTestId("action-reject")).toBeEnabled();
+  await expect(actions.getByTestId("action-send")).toBeDisabled();
+
+  await page.goto("/leads/3"); // APPROVED
+  await expect(actions.getByTestId("action-approve")).toBeDisabled();
+  await expect(actions.getByTestId("action-reject")).toBeDisabled();
+
+  await page.goto("/leads/5"); // REJECTED
+  for (const id of ["action-approve", "action-reject", "action-send"]) {
+    await expect(actions.getByTestId(id)).toBeDisabled();
+  }
+});
+
+test("M14-C1: settings shows the latest search run", async ({ page }) => {
+  await page.goto("/settings");
+  await expect(page.getByTestId("last-run")).toContainText("Run #1");
+  await expect(page.getByTestId("last-run-status")).toHaveText("completed");
+});
+
+test("M14-C1: on a phone, open the list, open a lead and approve it", async ({ browser, baseURL }) => {
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const page = await phone.newPage();
+  await page.goto("/leads");
+  await page.getByRole("link", { name: "Riverbend Foods Distribution" }).first().click();
+  await expect(page).toHaveURL(/\/leads\/1$/);
+  const approve = page.getByTestId("lead-actions").getByTestId("action-approve");
+  await approve.scrollIntoViewIfNeeded();
+  await approve.click();
+  await expect(page.getByText("Approved — ready to send").first()).toBeVisible();
+  await expect(approve).toBeDisabled();
+  await phone.close();
+});
+
+test("M14-C7: the lead list pages through results", async ({ page }) => {
+  await page.goto("/leads");
+  const pager = page.getByTestId("lead-pager");
+  await expect(pager.getByTestId("lead-page-label")).toHaveText("Page 1 of 2 · 25 leads");
+  await pager.getByRole("button", { name: "Next" }).click();
+  await expect(pager.getByTestId("lead-page-label")).toHaveText("Page 2 of 2 · 25 leads");
+  await expect(page.getByText("Example Distributor 20")).toBeVisible();
+  await expect(pager.getByRole("button", { name: "Next" })).toBeDisabled();
+});

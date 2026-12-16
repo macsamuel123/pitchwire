@@ -22,7 +22,19 @@ CANNED_JSON: dict[str, Any] = {
     "serpapi": {"jobs_results": [], "organic_results": []},
     "jsearch": {"data": []},
     "careerjet": {"jobs": []},
-    "apollo": {"people": []},
+    "apollo": {
+        "people": [
+            {
+                "first_name": "Avery",
+                "last_name": "Example",
+                "email": "avery@northwind.example",
+                "email_status": "verified",
+                "title": "Head of Operations",
+                "seniority": "head",
+                "country": "Canada",
+            }
+        ]
+    },
     "hunter": {"data": {"domain": None, "emails": [], "email": None}},
     "scraperapi": {},
 }

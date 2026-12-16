@@ -24,8 +24,8 @@ from db_types import Embedding
 
 
 class LeadStatus(str, enum.Enum):
-    NEW = "NEW"
-    FILTERED = "FILTERED"
+    """The only lead statuses (BRD state machine). Change them only via services.lead_status."""
+
     DRAFT = "DRAFT"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
@@ -196,6 +196,8 @@ class ContactIntel(Base):
     )  # director / vp / c_suite
     department: Mapped[str | None] = mapped_column(String(128), nullable=True)
     phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # ISO 3166-1 alpha-2, upper case, from the enrichment provider; NULL when it gave none (M14)
+    country: Mapped[str | None] = mapped_column(String(2), nullable=True)
     raw_payload: Mapped[Any] = mapped_column(JSON, nullable=True)  # full Apollo/Hunter response
 
     enriched_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -370,4 +372,20 @@ class NoiseGateLog(Base):
     job_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     reason_code: Mapped[str] = mapped_column(String(32), nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class LeadEvent(Base):
+    """Every status change and draft reset of a lead (M14)."""
+
+    __tablename__ = "lead_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lead_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    type: Mapped[str] = mapped_column(String(32), nullable=False)  # status_change | draft_reset
+    from_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

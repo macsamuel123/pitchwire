@@ -9,6 +9,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { AddLeadModal } from "@/components/leads/add-lead-modal";
 import { Modal } from "@/components/ui/modal";
 import { api } from "@/lib/api";
+import { LEADS_PAGE_SIZE } from "@/lib/paging";
 import { queryKeys } from "@/lib/query-keys";
 import type { LeadStatus, ScraperRun } from "@/lib/types";
 
@@ -116,11 +117,21 @@ export function LeadsPipeline() {
   const [showSearchModal, setShowSearchModal] = useState(false);
   const qc = useQueryClient();
 
-  const { data: leads = [], isLoading: leadsLoading } = useQuery({
-    queryKey: ["leads", filter],
-    queryFn: () => api.leads.list(filter === "ALL" ? undefined : filter),
+  const [page, setPage] = useState(0);
+  const { data: leadPage, isLoading: leadsLoading } = useQuery({
+    queryKey: ["leads", "list", filter, page],
+    queryFn: () =>
+      api.leads.list({
+        status: filter === "ALL" ? undefined : filter,
+        offset: page * LEADS_PAGE_SIZE,
+        limit: LEADS_PAGE_SIZE,
+      }),
     refetchInterval: 30_000,
+    placeholderData: (previous) => previous,
   });
+  const leads = leadPage?.items ?? [];
+  const total = leadPage?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / LEADS_PAGE_SIZE));
 
   const { data: stats } = useQuery({
     queryKey: ["leads", "stats"],
@@ -203,12 +214,11 @@ export function LeadsPipeline() {
       </div>
 
       {/* Pipeline stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <StatCard label="Total"    value={stats?.total    ?? 0} />
         <StatCard label="Draft"    value={stats?.draft    ?? 0} color="orange" />
         <StatCard label="Approved" value={stats?.approved ?? 0} color="green"  />
         <StatCard label="Rejected" value={stats?.rejected ?? 0} color="red"    />
-        <StatCard label="Filtered" value={stats?.filtered ?? 0} color="default" />
         <StatCard label="Sent"     value={stats?.sent     ?? 0} color="blue"   />
       </div>
 
@@ -217,7 +227,10 @@ export function LeadsPipeline() {
         {STATUS_FILTERS.map(({ label, value }) => (
           <button
             key={value}
-            onClick={() => setFilter(value)}
+            onClick={() => {
+              setFilter(value);
+              setPage(0);
+            }}
             className={`px-4 py-1.5 rounded-[10px] text-sm font-medium transition-all duration-150 ease-apple ${
               filter === value
                 ? "bg-apple-blue text-white shadow-apple-button"
@@ -264,6 +277,29 @@ export function LeadsPipeline() {
             </div>
           )}
         </AnimatePresence>
+      )}
+
+      {/* Paging */}
+      {total > LEADS_PAGE_SIZE && (
+        <div className="flex items-center justify-between gap-3" data-testid="lead-pager">
+          <button
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            disabled={page === 0}
+            className="px-4 py-2 min-h-[44px] sm:min-h-0 border border-apple-divider bg-white text-sm font-medium text-apple-ink rounded-apple-input disabled:opacity-40"
+          >
+            Previous
+          </button>
+          <span className="text-xs text-apple-subtext" data-testid="lead-page-label">
+            Page {page + 1} of {pageCount} · {total} leads
+          </span>
+          <button
+            onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+            disabled={page >= pageCount - 1}
+            className="px-4 py-2 min-h-[44px] sm:min-h-0 border border-apple-divider bg-white text-sm font-medium text-apple-ink rounded-apple-input disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
       )}
 
       <SearchModal

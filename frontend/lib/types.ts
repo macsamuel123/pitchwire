@@ -1,4 +1,5 @@
-export type LeadStatus = "NEW" | "FILTERED" | "DRAFT" | "APPROVED" | "REJECTED" | "SENT";
+/** The only lead statuses. DRAFT→APPROVED, DRAFT→REJECTED and APPROVED→SENT are the only moves. */
+export type LeadStatus = "DRAFT" | "APPROVED" | "REJECTED" | "SENT";
 
 /** A signal key from the consultancy config (signals.yaml). Unknown keys show as the fallback. */
 export type SignalCategory = string;
@@ -30,8 +31,11 @@ export interface Lead {
   // Company meta
   company_domain: string | null;
   company_size: string | null;
-  // Score under the active scoring pack; only the lead detail endpoint returns it.
+  // Only the lead detail endpoint returns these.
   score?: LeadScore | null;
+  stages?: LeadStage[];
+  contact_country?: string | null; // ISO 3166-1 alpha-2
+  blacklisted_as?: string | null; // the blacklist entry this company now matches
   created_at: string;
   updated_at: string | null;
 }
@@ -162,13 +166,30 @@ export interface RedFlagRule {
 }
 
 export interface PipelineStats {
-  new: number;
   draft: number;
   approved: number;
   rejected: number;
-  filtered: number;
   sent: number;
   total: number;
+}
+
+// ── Pipeline stages and paging (M14) ──────────────────────────────────────────
+
+export type StageStatus = "pending" | "done" | "skipped" | "failed";
+
+export interface LeadStage {
+  stage: string;
+  status: StageStatus;
+  error: string | null;
+  updated_at: string | null;
+  retryable: boolean;
+}
+
+export interface LeadPage {
+  items: Lead[];
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 export interface LeadActionResponse {
@@ -211,7 +232,13 @@ export interface PublicConfig {
 
 // ── Search runs (M12) ─────────────────────────────────────────────────────────
 
-export type SearchRunStatus = "queued" | "running" | "completed" | "failed" | "budget_exceeded";
+export type SearchRunStatus =
+  | "queued"
+  | "running"
+  | "completed"
+  | "failed"
+  | "budget_exceeded"
+  | "interrupted";
 
 export interface ScraperRun {
   run_id: number;

@@ -11,6 +11,7 @@ import {
 import { StatusDot } from "@/components/ui/status-dot";
 import { ScoreCard } from "@/components/dashboard/score-card";
 import { resolveSignal, useConfig } from "@/lib/use-config";
+import { StageList } from "@/components/leads/stage-list";
 import { SignalBadge } from "@/components/leads/signal-badge";
 import { Modal } from "@/components/ui/modal";
 import { AppleButton } from "@/components/ui/apple-button";
@@ -49,6 +50,11 @@ export default function LeadDetailPage() {
 
   const scoreMutation = useMutation({
     mutationFn: () => api.leads.score(leadId),
+    onSuccess: (updated) => qc.setQueryData(["leads", leadId], updated),
+  });
+
+  const retryMutation = useMutation({
+    mutationFn: (stage: string) => api.leads.retryStage(leadId, stage),
     onSuccess: (updated) => qc.setQueryData(["leads", leadId], updated),
   });
 
@@ -122,6 +128,11 @@ export default function LeadDetailPage() {
   }
 
   const isTerminal = ["APPROVED", "REJECTED", "SENT"].includes(lead.status);
+  // Only the moves the state machine allows are enabled: DRAFT→APPROVED|REJECTED, APPROVED→SENT.
+  const canApprove = lead.status === "DRAFT";
+  const canReject = lead.status === "DRAFT";
+  const canSend =
+    lead.status === "APPROVED" && !!sendEmail.trim() && !!sendSubject.trim() && !!pitchText.trim();
 
   return (
     <div className="space-y-6">
@@ -172,32 +183,62 @@ export default function LeadDetailPage() {
             </div>
           </div>
 
-          {/* Action buttons */}
-          {!isTerminal && (
-            <div className="flex flex-col items-start sm:items-end gap-2 flex-shrink-0">
-              <div className="flex items-center gap-2">
-                <AppleButton variant="danger" size="sm" onClick={() => setShowRejectModal(true)}>
-                  <X className="h-3.5 w-3.5" /> Reject
-                </AppleButton>
-                <AppleButton variant="primary" size="sm" onClick={() => approveMutation.mutate()} disabled={approveMutation.isPending}>
-                  <Check className="h-3.5 w-3.5" /> {approveMutation.isPending ? "Approving…" : "Approve Pitch"}
-                </AppleButton>
-              </div>
-              {approveMutation.isError && (
-                <p className="text-xs text-apple-red">
-                  Failed to approve — {(approveMutation.error as Error)?.message ?? "check backend is running"}
-                </p>
-              )}
+          {/* Action buttons: all three shown, only the legal ones enabled */}
+          <div className="flex flex-col items-start sm:items-end gap-2 flex-shrink-0">
+            <div className="flex flex-wrap items-center gap-2" data-testid="lead-actions">
+              <AppleButton
+                variant="danger"
+                size="sm"
+                onClick={() => setShowRejectModal(true)}
+                disabled={!canReject}
+                data-testid="action-reject"
+              >
+                <X className="h-3.5 w-3.5" /> Reject
+              </AppleButton>
+              <AppleButton
+                variant="primary"
+                size="sm"
+                onClick={() => approveMutation.mutate()}
+                disabled={!canApprove || approveMutation.isPending}
+                data-testid="action-approve"
+              >
+                <Check className="h-3.5 w-3.5" /> {approveMutation.isPending ? "Approving…" : "Approve"}
+              </AppleButton>
+              <AppleButton
+                variant="secondary"
+                size="sm"
+                onClick={() => sendMutation.mutate()}
+                disabled={!canSend || sendMutation.isPending}
+                data-testid="action-send"
+              >
+                <Mail className="h-3.5 w-3.5" /> {sendMutation.isPending ? "Sending…" : "Send"}
+              </AppleButton>
             </div>
-          )}
-
-          {lead.status === "APPROVED" && (
-            <div className="flex items-center gap-2 px-4 py-2 bg-apple-green/10 rounded-apple-pill border border-apple-green/20">
-              <Check className="h-3.5 w-3.5 text-apple-green" />
+            {approveMutation.isError && (
+              <p className="text-xs text-apple-red">
+                Failed to approve — {(approveMutation.error as Error)?.message ?? "check backend is running"}
+              </p>
+            )}
+            {lead.status === "APPROVED" && (
               <span className="text-xs font-medium text-apple-green">Approved — ready to send</span>
-            </div>
-          )}
+            )}
+          </div>
         </div>
+
+        {lead.blacklisted_as && canReject && (
+          <div
+            className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-apple-orange/10 border border-apple-orange/20"
+            data-testid="blacklist-banner"
+          >
+            <p className="text-xs text-apple-ink">
+              This company now matches your blacklist entry “{lead.blacklisted_as}”. The lead was
+              kept; reject it if you no longer want it.
+            </p>
+            <AppleButton variant="danger" size="sm" onClick={() => setShowRejectModal(true)}>
+              <X className="h-3.5 w-3.5" /> Reject
+            </AppleButton>
+          </div>
+        )}
 
         {/* Tech stack */}
         {lead.tech_stack.length > 0 && (
@@ -213,6 +254,14 @@ export default function LeadDetailPage() {
           </div>
         )}
       </div>
+
+      {lead.stages && lead.stages.length > 0 && (
+        <StageList
+          stages={lead.stages}
+          onRetry={(stage) => retryMutation.mutate(stage)}
+          retrying={retryMutation.isPending ? (retryMutation.variables ?? null) : null}
+        />
+      )}
 
       {/* Two-column body */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">

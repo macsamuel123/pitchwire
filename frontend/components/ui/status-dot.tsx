@@ -2,8 +2,6 @@ import { cn } from "@/lib/utils";
 import type { LeadStatus } from "@/lib/types";
 
 const statusConfig: Record<LeadStatus, { dot: string; label: string; text: string }> = {
-  NEW:      { dot: "bg-apple-blue",   label: "New",      text: "text-apple-blue"    },
-  FILTERED: { dot: "bg-apple-subtext",label: "Filtered", text: "text-apple-subtext" },
   DRAFT:    { dot: "bg-apple-orange", label: "Draft",    text: "text-apple-orange"  },
   APPROVED: { dot: "bg-apple-green",  label: "Approved", text: "text-apple-green"   },
   REJECTED: { dot: "bg-apple-red",    label: "Rejected", text: "text-apple-red"     },
