@@ -157,7 +157,10 @@ def _next_due(db: Session, lead: models.Lead, gaps: list[int]) -> Due | None:
     last_sent = thread[-1].sent_at
     if last_sent is None:
         return None
-    return Due(lead, step, add_business_days(last_sent, gaps[step - 1]), thread)
+    due_at = add_business_days(last_sent, gaps[step - 1])
+    if lead.followups_resume_at:  # an out-of-office reply holds the sequence (M22)
+        due_at = max(due_at, _aware(lead.followups_resume_at))
+    return Due(lead, step, due_at, thread)
 
 
 def due(

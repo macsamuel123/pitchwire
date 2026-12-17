@@ -10,7 +10,7 @@ import models
 import schemas
 from consultancy.loader import get_config
 from db import get_db
-from services import budget, compliance, email_sender, followups, lead_status
+from services import budget, compliance, email_sender, followups, lead_status, replies
 from services.errors import IllegalTransition
 
 router = APIRouter(prefix="/outreach", tags=["outreach"])
@@ -194,6 +194,54 @@ def create_sequence(body: schemas.OutreachSequenceCreate, db: Session = Depends(
     db.commit()
     db.refresh(seq)
     return seq
+
+
+# ── Replies (M22) ─────────────────────────────────────────────────────────────
+
+
+class ReplyCategoryEdit(BaseModel):
+    category: str
+
+
+def _reply_or_404(fn: Any, *args: Any) -> Any:
+    try:
+        return fn(*args)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/replies")
+def list_replies(db: Session = Depends(get_db)) -> List[Dict[str, Any]]:
+    """Replies matched to a lead, interested and referral first (M22-C6)."""
+    return replies.listing(db)
+
+
+@router.get("/replies/unread-count")
+def unread_replies(db: Session = Depends(get_db)) -> Dict[str, int]:
+    return {"count": replies.unread_count(db)}
+
+
+@router.patch("/replies/{reply_id}")
+def set_reply_category(reply_id: int, body: ReplyCategoryEdit, db: Session = Depends(get_db)):
+    """Correct a reply's category; the new category's actions apply (M22-C5)."""
+    return _reply_or_404(replies.set_category, db, reply_id, body.category)
+
+
+@router.post("/replies/{reply_id}/read")
+def mark_reply_read(reply_id: int, db: Session = Depends(get_db)):
+    return _reply_or_404(replies.mark_read, db, reply_id)
+
+
+@router.post("/inbox/poll")
+@budget.run_scoped("api:inbox_poll")
+async def poll_inbox(db: Session = Depends(get_db)) -> Dict[str, int]:
+    """Read the mailbox now (M22-C5)."""
+    try:
+        return replies.poll(db).as_dict()
+    except OSError as exc:  # imaplib raises socket and IMAP errors as OSError subclasses
+        raise HTTPException(status_code=502, detail=f"Could not read the mailbox: {exc}") from exc
 
 
 # ── Follow-ups (M21) ──────────────────────────────────────────────────────────

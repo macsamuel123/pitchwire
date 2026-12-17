@@ -319,3 +319,39 @@ test("M21-C7: a sent lead shows its sequence timeline and can be stopped", async
   await phonePage.screenshot({ path: `${SHOTS}/sequence-phone.png`, fullPage: true });
   await phone.close();
 });
+
+test("M22-C6: replies show interested first, the nav counts unread ones, and a category can be changed", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const outreachLink = page.getByTestId("sidebar").locator('a[href="/outreach"]');
+  await expect(outreachLink).toContainText("2");
+
+  await page.goto("/outreach");
+  const panel = page.getByTestId("replies-panel");
+  const rows = panel.getByTestId("reply-row");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0)).toHaveAttribute("data-category", "interested");
+  await expect(rows.nth(1)).toHaveAttribute("data-category", "referral");
+  await expect(panel.getByTestId("needs-review")).toHaveCount(1);
+  await page.screenshot({ path: `${SHOTS}/replies-desktop.png`, fullPage: true });
+
+  // Opening an unread reply marks it read
+  await rows.nth(0).getByTestId("reply-toggle").click();
+  await expect(rows.nth(0)).toHaveAttribute("data-unread", "false");
+
+  // Correcting a category: "other" → "unsubscribe"
+  const review = panel.locator('[data-testid="reply-row"][data-category="other"]');
+  await review.getByTestId("category-picker").selectOption("unsubscribe");
+  await expect(panel.locator('[data-testid="reply-row"][data-category="unsubscribe"]')).toHaveCount(1);
+  await expect(panel.getByTestId("needs-review")).toHaveCount(0);
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/");
+  // The badge shows on other pages, not on Outreach itself
+  await expect(phonePage.getByTestId("bottom-nav").locator('a[href="/outreach"]')).toContainText("2");
+  await phonePage.goto("/outreach");
+  await expect(phonePage.getByTestId("reply-row")).toHaveCount(4);
+  await phonePage.screenshot({ path: `${SHOTS}/replies-phone.png`, fullPage: true });
+  await phone.close();
+});

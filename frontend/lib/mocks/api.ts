@@ -7,13 +7,14 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { Capability, ComplianceResult, FollowupDraft, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
+import type { Capability, ComplianceResult, FollowupDraft, Reply, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
 import {
   MOCK_CAPABILITIES,
   MOCK_CONFIG,
   MOCK_LEADS,
   MOCK_FOLLOWUPS,
   MOCK_OUTREACH,
+  MOCK_REPLIES,
   MOCK_SCORE,
   MOCK_SPEND,
   mockSequence,
@@ -27,6 +28,7 @@ let capabilities: Capability[] = structuredClone(MOCK_CAPABILITIES);
 let queries: string[] = [...MOCK_QUERIES];
 const decks: PitchDeck[] = [];
 let followups: FollowupDraft[] = structuredClone(MOCK_FOLLOWUPS);
+let replies: Reply[] = structuredClone(MOCK_REPLIES);
 const stopped = new Map<number, string>();
 
 /** Restore every fixture (used by tests). */
@@ -36,7 +38,25 @@ export function resetMocks(): void {
   queries = [...MOCK_QUERIES];
   decks.length = 0;
   followups = structuredClone(MOCK_FOLLOWUPS);
+  replies = structuredClone(MOCK_REPLIES);
   stopped.clear();
+}
+
+function findReply(id: number): Reply {
+  const reply = replies.find((r) => r.id === id);
+  if (!reply) throw new Error(`404: Reply ${id} not found`);
+  return reply;
+}
+
+const HOT = ["interested", "referral"];
+
+/** Interested and referral first, then newest first, as the backend orders them. */
+function sortedReplies(): Reply[] {
+  return [...replies].sort(
+    (a, b) =>
+      Number(HOT.includes(b.category)) - Number(HOT.includes(a.category)) ||
+      b.received_at.localeCompare(a.received_at),
+  );
 }
 
 function findFollowup(id: number): FollowupDraft {
@@ -301,6 +321,23 @@ export const mockApi: Api = {
 
   outreach: {
     list: async () => resolve(MOCK_OUTREACH),
+    replies: async () => resolve(sortedReplies()),
+    unreadReplies: async () =>
+      resolve({ count: replies.filter((r) => HOT.includes(r.category) && !r.read_at).length }),
+    setReplyCategory: async (id, category) => {
+      const reply = findReply(id);
+      reply.category = category;
+      reply.category_source = "operator";
+      reply.needs_review = false;
+      if (category === "unsubscribe") stopped.set(reply.lead_id, "suppressed");
+      return resolve(reply);
+    },
+    markReplyRead: async (id) => {
+      const reply = findReply(id);
+      reply.read_at = reply.read_at ?? now();
+      return resolve(reply);
+    },
+    pollInbox: async () => resolve({ fetched: 0, matched: 0, unmatched: 0 }),
     followups: async () => resolve(followups.filter((f) => !stopped.has(f.lead_id))),
     followupPreview: async () => resolve([]),
     runFollowups: async () => resolve({ drafted: 0, sent: 0, stopped: 0 }),

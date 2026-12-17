@@ -1,4 +1,4 @@
-import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline } from "../types";
+import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply } from "../types";
 
 export { MOCK_LEADS, MOCK_SCORE, MOCK_STATS } from "./leads";
 
@@ -309,3 +309,60 @@ export function mockSequence(leadId: number, followups: FollowupDraft[], stopped
   }
   return { lead_id: leadId, stopped_reason: stoppedReason, stopped_at: stoppedReason ? "2026-12-17T10:00:00" : null, steps };
 }
+
+
+/** Replies read from the mailbox (M22-C6): two worth acting on, two that need nothing. */
+export const MOCK_REPLIES: Reply[] = [
+  {
+    id: 201,
+    lead_id: 6,
+    company_name: "Example Distributor 1",
+    from_email: "ops@distributor1.example",
+    subject: "Re: Night-shift cover at Example Distributor 1",
+    body: "Hi Avery,\n\nYes, send the summary. We lose a night shift most weekends and I end up covering it.\n\nRiley",
+    category: "interested",
+    category_source: "ai",
+    needs_review: false,
+    received_at: "2026-12-16T18:12:00",
+    read_at: null,
+  },
+  {
+    id: 202,
+    lead_id: 7,
+    company_name: "Example Distributor 2",
+    from_email: "ops@distributor2.example",
+    subject: "Re: Night-shift cover at Example Distributor 2",
+    body: "Not my area. Talk to Priya, she runs scheduling: priya@distributor2.example",
+    category: "referral",
+    category_source: "ai",
+    needs_review: false,
+    received_at: "2026-12-16T15:40:00",
+    read_at: null,
+  },
+  {
+    id: 203,
+    lead_id: 7,
+    company_name: "Example Distributor 2",
+    from_email: "ops@distributor2.example",
+    subject: "Automatic reply: Night-shift cover",
+    body: "I'm away until 5 January with limited access to email.",
+    category: "out_of_office",
+    category_source: "ai",
+    needs_review: false,
+    received_at: "2026-12-12T09:01:00",
+    read_at: "2026-12-12T10:00:00",
+  },
+  {
+    id: 204,
+    lead_id: 6,
+    company_name: "Example Distributor 1",
+    from_email: "ops@distributor1.example",
+    subject: "Re: Night-shift cover at Example Distributor 1",
+    body: "?",
+    category: "other",
+    category_source: "ai",
+    needs_review: true,
+    received_at: "2026-12-10T11:30:00",
+    read_at: "2026-12-10T12:00:00",
+  },
+];

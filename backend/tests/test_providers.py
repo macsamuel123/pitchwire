@@ -259,6 +259,9 @@ def test_only_the_gateways_import_provider_sdks_and_httpx_M16_C4() -> None:
         "requests": set(),
         "aiohttp": set(),
         "urllib3": set(),
+        # M22-C1: one IMAP reader, one SMTP sender
+        "imaplib": {"services/inbox.py"},
+        "smtplib": {"services/email_sender.py"},
     }
     for path in _modules():
         rel = str(path.relative_to(BACKEND))

@@ -103,6 +103,10 @@ class Lead(Base):
     sequence_stopped_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # An out-of-office reply (M22) holds the next follow-up until this time.
+    followups_resume_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     # Relationships
     contact_intel: Mapped["ContactIntel | None"] = relationship(
@@ -466,3 +470,33 @@ class EmailVerification(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     provider: Mapped[str] = mapped_column(String(32), nullable=False)
     verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class InboxMessage(Base):
+    """A message read from the sending mailbox (M22). Unmatched ones have no lead."""
+
+    __tablename__ = "inbox_messages"
+    __table_args__ = (UniqueConstraint("message_id", name="uq_inbox_messages_message_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    message_id: Mapped[str] = mapped_column(String(512), nullable=False)
+    from_email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    subject: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    lead_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("leads.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    outreach_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("outreach.id", ondelete="SET NULL"), nullable=True
+    )
+    # interested | referral | not_now | objection | out_of_office | unsubscribe | bounce | other
+    category: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    category_source: Mapped[str | None] = mapped_column(
+        String(16), nullable=True
+    )  # rule|ai|operator
+    needs_review: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

@@ -14,13 +14,14 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useConfig } from "@/lib/use-config";
+import { useUnreadReplies } from "@/lib/use-unread-replies";
 
 const NAV_SECTIONS = [
   {
     items: [
       { href: "/",            label: "Overview",       icon: LayoutDashboard },
       { href: "/leads",       label: "Lead Pipeline",  icon: ListFilter,  badge: 3 },
-      { href: "/outreach",    label: "Outreach",       icon: Send,        badge: 1 },
+      { href: "/outreach",    label: "Outreach",       icon: Send,        badge: "replies" as const },
     ],
   },
   {
@@ -40,6 +41,7 @@ const NAV_SECTIONS = [
 export function Sidebar() {
   const pathname = usePathname();
   const { data: config } = useConfig();
+  const unread = useUnreadReplies();
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -63,8 +65,9 @@ export function Sidebar() {
       <nav className="flex-1 overflow-y-auto py-5 px-3">
         {NAV_SECTIONS.map((section, idx) => (
           <div key={idx} className={cn("space-y-0.5", idx > 0 && "mt-5")}>
-            {section.items.map(({ href, label, icon: Icon, badge }) => {
+            {section.items.map(({ href, label, icon: Icon, badge: rawBadge }) => {
               const active = isActive(href);
+              const badge = rawBadge === "replies" ? unread || null : rawBadge;
               return (
                 <Link
                   key={href}

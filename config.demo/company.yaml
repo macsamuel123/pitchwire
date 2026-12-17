@@ -29,3 +29,4 @@ outreach:
     - after_business_days: 3
     - after_business_days: 5
   require_approval: true
+  out_of_office_delay_business_days: 5

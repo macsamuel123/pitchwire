@@ -213,6 +213,10 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
 - SMTP_PORT — outbound mail port
 - SMTP_USER — SMTP username (the sending mailbox)
 - SMTP_PASSWORD — SMTP password
+- IMAP_HOST — mail server the replies are read from (M22; usually the same mailbox as SMTP)
+- IMAP_PORT — IMAP port (default 993)
+- IMAP_USER — IMAP username (the sending mailbox)
+- IMAP_PASSWORD — IMAP password
 - BANNED_STRINGS — comma-separated terms from the previous firm for the banned-strings scan (CI secret; never committed)
 - REQUIRE_BANNED_STRINGS — `1` makes the banned-strings scan fail when no external term list is provided (set in CI)
 - TEST_DATABASE_URL — local or CI PostgreSQL+pgvector URL for `postgres`-marked tests

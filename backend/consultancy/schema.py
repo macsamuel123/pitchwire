@@ -44,6 +44,8 @@ class OutreachSettings(Strict):
     followups: list[FollowupStep] = Field(default=[], max_length=3)
     # True: every follow-up waits in the queue for a human. False: sent when due.
     require_approval: bool = True
+    # An out-of-office reply holds the next follow-up this many business days (M22).
+    out_of_office_delay_business_days: int = Field(default=5, ge=1, le=30)
 
 
 class Company(Strict):

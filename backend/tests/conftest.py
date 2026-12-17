@@ -87,6 +87,7 @@ def _decks_in_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def _isolated_providers() -> Iterator[None]:
     """Each test starts with no tracing client and empty fake call logs."""
     from fakes.http import fake_calls
+    from fakes.inbox import fake_inbox
     from fakes.llm import fake_embeddings, fake_llm
     from fakes.smtp import fake_smtp
     from services import llm
@@ -98,6 +99,7 @@ def _isolated_providers() -> Iterator[None]:
     fake_calls.clear()
     fake_smtp.sent.clear()
     fake_smtp.fail_with = None
+    fake_inbox.clear()
     yield
     llm.reset_langfuse_client()
 
