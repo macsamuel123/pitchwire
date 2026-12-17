@@ -153,6 +153,38 @@ export interface SequenceTimeline {
   }[];
 }
 
+/** How a reply was sorted (M22-C3). Bounces and unsubscribes are found by rules, the rest by one AI call. */
+export type ReplyCategory =
+  | "interested"
+  | "referral"
+  | "not_now"
+  | "objection"
+  | "out_of_office"
+  | "unsubscribe"
+  | "bounce"
+  | "other";
+
+/** A message read from the sending mailbox and matched to a lead (M22-C6). */
+export interface Reply {
+  id: number;
+  lead_id: number;
+  company_name: string;
+  from_email: string;
+  subject: string;
+  body: string;
+  category: ReplyCategory;
+  category_source: "rule" | "ai" | "operator";
+  needs_review: boolean;
+  received_at: string;
+  read_at: string | null;
+}
+
+export interface InboxPollResult {
+  fetched: number;
+  matched: number;
+  unmatched: number;
+}
+
 export interface OutreachSequence {
   id: number;
   name: string;

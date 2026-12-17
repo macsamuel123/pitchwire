@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import type { OutreachWithLead } from "@/lib/types";
 import { FollowupQueue } from "@/components/outreach/followup-queue";
+import { RepliesPanel } from "@/components/outreach/replies-panel";
 
 export default function OutreachPage() {
   const { data: outreach = [], isLoading } = useQuery({
@@ -46,6 +47,8 @@ export default function OutreachPage() {
           </div>
         ))}
       </div>
+
+      <RepliesPanel />
 
       <FollowupQueue />
 

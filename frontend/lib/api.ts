@@ -18,6 +18,9 @@ import type {
   FollowupRunResult,
   ApproveAllResult,
   SequenceTimeline,
+  Reply,
+  ReplyCategory,
+  InboxPollResult,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
 import { mockApi } from "./mocks/api";
@@ -169,6 +172,24 @@ export const liveApi = {
   outreach: {
     list: (): Promise<OutreachWithLead[]> =>
       request("/outreach/"),
+
+    replies: (): Promise<Reply[]> =>
+      request("/outreach/replies"),
+
+    unreadReplies: (): Promise<{ count: number }> =>
+      request("/outreach/replies/unread-count"),
+
+    setReplyCategory: (id: number, category: ReplyCategory): Promise<Reply> =>
+      request(`/outreach/replies/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ category }),
+      }),
+
+    markReplyRead: (id: number): Promise<Reply> =>
+      request(`/outreach/replies/${id}/read`, { method: "POST" }),
+
+    pollInbox: (): Promise<InboxPollResult> =>
+      request("/outreach/inbox/poll", { method: "POST" }),
 
     followups: (): Promise<FollowupDraft[]> =>
       request("/outreach/followups"),
