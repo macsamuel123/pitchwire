@@ -30,7 +30,7 @@ from routers import (
     static_files,
     suppressions,
 )
-from services import budget, compliance, followups, job_searcher, llm, providers
+from services import budget, compliance, followups, inbox, job_searcher, llm, providers, replies
 from services.errors import IllegalTransition, ProviderError
 
 logging.basicConfig(level=logging.INFO)
@@ -64,6 +64,26 @@ async def scheduled_followups(name: str = "cron:followups") -> None:
         logger.info("Follow-ups: %s", result.as_dict())
     except budget.BudgetExceeded as exc:
         logger.error("Scheduled follow-ups stopped: %s", exc)
+    finally:
+        db.close()
+        llm.flush()
+
+
+async def scheduled_inbox(name: str = "cron:inbox") -> None:
+    """Read new replies (M22-C5), in their own capped run."""
+    import db as app_db
+
+    if not inbox.configured():
+        return
+    db = app_db.SessionLocal()
+    try:
+        with budget.run_scope(name):
+            result = replies.poll(db)
+        logger.info("Inbox: %s", result.as_dict())
+    except budget.BudgetExceeded as exc:
+        logger.error("Scheduled inbox poll stopped: %s", exc)
+    except OSError:
+        logger.exception("Scheduled inbox poll could not read the mailbox")
     finally:
         db.close()
         llm.flush()
@@ -106,8 +126,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             id="followups",
             replace_existing=True,
         )
+        scheduler.add_job(
+            scheduled_inbox,
+            "interval",
+            minutes=15,
+            id="inbox",
+            replace_existing=True,
+        )
         scheduler.start()
-        logger.info("APScheduler started: job search every 6 hours, follow-ups every hour")
+        logger.info(
+            "APScheduler started: job search every 6 hours, follow-ups hourly, inbox every 15 min"
+        )
     if _flag("SEARCH_ON_STARTUP"):
         asyncio.create_task(scheduled_search("cron:startup_search"))
     try:
