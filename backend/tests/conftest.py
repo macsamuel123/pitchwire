@@ -76,6 +76,14 @@ def downgrade(url: str, revision: str = "base") -> None:
 
 
 @pytest.fixture(autouse=True)
+def _decks_in_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Generated decks go to a temp folder, never into the repo."""
+    from services import deck_generator
+
+    monkeypatch.setattr(deck_generator, "STATIC_DIR", tmp_path / "decks")
+
+
+@pytest.fixture(autouse=True)
 def _isolated_providers() -> Iterator[None]:
     """Each test starts with no tracing client and empty fake call logs."""
     from fakes.http import fake_calls
@@ -210,3 +218,20 @@ def postgres(request: pytest.FixtureRequest) -> Iterator[Engine]:
     finally:
         engine.dispose()
         downgrade(url)
+
+
+def mark_verified(db: Session, email: str, status: str = "valid") -> None:
+    """Record a fresh verification result for an address (M20), as the verifier would."""
+    from datetime import datetime, timezone
+
+    import models
+
+    address = email.strip().lower()
+    row = db.query(models.EmailVerification).filter_by(email=address).one_or_none()
+    if row is None:
+        row = models.EmailVerification(email=address)
+        db.add(row)
+    row.status = status
+    row.provider = "test"
+    row.verified_at = datetime.now(timezone.utc)
+    db.commit()

@@ -7,6 +7,8 @@ const ARGS: Record<string, unknown[]> = {
   "leads.get": [1],
   "leads.create": [{ company_name: "Northwind Freight Example", job_title: "Data Analyst" }],
   "leads.score": [2],
+  "leads.importCsv": [new File(["company_name,company_domain\nAcme Example,acme.example\n"], "leads.csv")],
+  "leads.verifyEmail": [4],
   "leads.retryStage": [2, "contact"],
   "outreach.complianceCheck": [1, "a@b.example", "Hello"],
   "leads.approve": [1],

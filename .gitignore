@@ -39,3 +39,6 @@ docs/*-BRD.md
 frontend/test-results/
 frontend/playwright-report/
 frontend/e2e/.tmp/
+
+# Generated pitch decks (tests and local runs write here)
+backend/static/decks/*.html

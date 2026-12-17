@@ -425,3 +425,16 @@ class ComplianceAudit(Base):
     outreach_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("outreach.id"), nullable=True
     )
+
+
+class EmailVerification(Base):
+    """The latest check of one address (M20). Status: valid | accept_all | invalid | unknown."""
+
+    __tablename__ = "email_verifications"
+    __table_args__ = (UniqueConstraint("email", name="uq_email_verifications_email"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)  # stored lower case
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

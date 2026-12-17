@@ -68,6 +68,7 @@ VALID_RULES: list[dict[str, Any]] = [
     {"id": "r4", "type": "suppression"},
     {"id": "r5", "type": "daily_send_cap", "params": {"max_per_day": 1}},
     {"id": "r6", "type": "forbidden_phrases", "params": {"phrases": ["RE:"]}},
+    {"id": "r7", "type": "require_verified_email", "params": {"allow": ["valid", "accept_all"]}},
 ]
 
 
@@ -92,6 +93,10 @@ def test_valid_rule_of_each_type_M6_C2(rule: dict) -> None:
         {"id": "d", "type": "suppression", "params": {"extra": 1}},
         {"id": "e", "type": "daily_send_cap", "params": {"max_per_day": 5, "per": "hour"}},
         {"id": "f", "type": "not_a_rule"},
+        # M20-C4: "unknown" and "invalid" can never be allowed, and the list can't be empty.
+        {"id": "g", "type": "require_verified_email", "params": {"allow": ["unknown"]}},
+        {"id": "h", "type": "require_verified_email", "params": {"allow": ["invalid"]}},
+        {"id": "i", "type": "require_verified_email", "params": {"allow": []}},
     ],
 )
 def test_invalid_rule_params_are_rejected_M6_C2(rule: dict) -> None:

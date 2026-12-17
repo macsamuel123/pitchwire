@@ -459,7 +459,7 @@ def mark_interrupted_runs(db: Session) -> int:
     rows = (
         db.execute(
             select(models.Run).where(
-                models.Run.name.in_(SEARCH_RUN_NAMES),
+                models.Run.name.in_(INTERRUPTIBLE_RUN_NAMES),
                 models.Run.status.in_(("queued", "running")),
             )
         )
@@ -479,6 +479,8 @@ def mark_interrupted_runs(db: Session) -> int:
 
 
 SEARCH_RUN_NAMES = ("api:scraper_run", "cron:job_search", "cron:startup_search")
+# Background runs that a restart can leave "running": searches and CSV imports (M20).
+INTERRUPTIBLE_RUN_NAMES = (*SEARCH_RUN_NAMES, "api:leads_import")
 
 
 def get_status(db: Session) -> dict[str, Any]:

@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from conftest import mark_verified
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -41,6 +42,7 @@ def _lead(
     db.commit()
     db.add(models.ContactIntel(lead_id=lead.id, email=TO, country=country))
     db.commit()
+    mark_verified(db, TO)
     return lead
 
 
@@ -362,6 +364,7 @@ def test_same_message_passes_us_only_and_fails_with_ca_rules_M15_C9(
         f"{acme.company.name}, {acme.company.sender.postal_address}. Unsubscribe: {url}"
     )
     message = compliance.FinalMessage(TO, "Hello", body, "", url)
+    mark_verified(db, TO)
 
     acme_results = compliance.check(db, message, "US", acme)
     assert _failed(acme_results) == set(), [r for r in acme_results if not r.passed]

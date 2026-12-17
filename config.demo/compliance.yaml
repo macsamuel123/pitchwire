@@ -11,6 +11,8 @@ regions:
         type: require_footer_text
         params: {text: "within 10 business days"}
       - {id: ca-suppression, type: suppression}
+      # Never send to an address that hasn't been checked: bounces burn a new sending domain.
+      - {id: ca-verified-email, type: require_verified_email, params: {allow: [valid]}}
   US:
     law: CAN-SPAM
     rules:

@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Plus, X, SlidersHorizontal } from "lucide-react";
+import { Search, Plus, X, SlidersHorizontal, FileUp } from "lucide-react";
 import { LeadCard } from "@/components/leads/lead-card";
 import { StatCard } from "@/components/ui/stat-card";
 import { AddLeadModal } from "@/components/leads/add-lead-modal";
+import { ImportLeadsModal } from "@/components/leads/import-leads-modal";
 import { Modal } from "@/components/ui/modal";
 import { api } from "@/lib/api";
 import { LEADS_PAGE_SIZE } from "@/lib/paging";
@@ -115,6 +116,7 @@ export function LeadsPipeline() {
   const [filter, setFilter] = useState<LeadStatus | "ALL">("ALL");
   const [showAddModal, setShowAddModal] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const qc = useQueryClient();
 
   const [page, setPage] = useState(0);
@@ -202,6 +204,13 @@ export function LeadsPipeline() {
           >
             <Search className="h-3.5 w-3.5" />
             {runSearchMutation.isPending || searching ? "Searching…" : "Run Search"}
+          </button>
+          <button
+            onClick={() => setShowImportModal(true)}
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-[#E8E8ED] text-apple-ink text-sm font-medium rounded-apple-input hover:bg-[#F5F5F7] transition-colors min-h-[44px] sm:min-h-0 sm:py-2"
+          >
+            <FileUp className="h-3.5 w-3.5" />
+            Import
           </button>
           <button
             onClick={() => setShowAddModal(true)}
@@ -307,6 +316,12 @@ export function LeadsPipeline() {
         onClose={() => setShowSearchModal(false)}
         onRun={(p) => runSearchMutation.mutate(p)}
         isPending={runSearchMutation.isPending}
+      />
+
+      <ImportLeadsModal
+        open={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        onImported={() => qc.invalidateQueries({ queryKey: ["leads"] })}
       />
 
       <AddLeadModal

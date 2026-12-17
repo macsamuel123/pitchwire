@@ -13,6 +13,7 @@ import { ScoreCard } from "@/components/dashboard/score-card";
 import { resolveSignal, useConfig } from "@/lib/use-config";
 import { StageList } from "@/components/leads/stage-list";
 import { CompliancePanel } from "@/components/leads/compliance-panel";
+import { VerificationBadge } from "@/components/leads/verification-badge";
 import { SignalBadge } from "@/components/leads/signal-badge";
 import { Modal } from "@/components/ui/modal";
 import { AppleButton } from "@/components/ui/apple-button";
@@ -52,6 +53,14 @@ export default function LeadDetailPage() {
   const scoreMutation = useMutation({
     mutationFn: () => api.leads.score(leadId),
     onSuccess: (updated) => qc.setQueryData(["leads", leadId], updated),
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: () => api.leads.verifyEmail(leadId),
+    onSuccess: (updated) => {
+      qc.setQueryData(["leads", leadId], updated);
+      qc.invalidateQueries({ queryKey: ["compliance", leadId] });
+    },
   });
 
   const retryMutation = useMutation({
@@ -310,9 +319,25 @@ export default function LeadDetailPage() {
                 {lead.contact_name && <p className="text-sm font-medium text-apple-ink">{lead.contact_name}</p>}
                 {lead.contact_title && <p className="text-xs text-apple-subtext">{lead.contact_title}</p>}
                 {lead.contact_email ? (
-                  <a href={`mailto:${lead.contact_email}`} className="text-xs text-apple-blue hover:underline flex items-center gap-1">
-                    <Mail className="h-3 w-3" />{lead.contact_email}
-                  </a>
+                  <div className="space-y-2">
+                    <a href={`mailto:${lead.contact_email}`} className="text-xs text-apple-blue hover:underline flex items-center gap-1 break-all">
+                      <Mail className="h-3 w-3 shrink-0" />{lead.contact_email}
+                    </a>
+                    <div className="flex items-center gap-2">
+                      <VerificationBadge email={lead.contact_email} verification={lead.email_verification} />
+                      <button
+                        data-testid="verify-email"
+                        onClick={() => verifyMutation.mutate()}
+                        disabled={verifyMutation.isPending}
+                        className="text-[11px] font-medium text-apple-blue hover:underline disabled:opacity-50 min-h-[32px]"
+                      >
+                        {verifyMutation.isPending ? "Checking…" : lead.email_verification ? "Check again" : "Verify"}
+                      </button>
+                    </div>
+                    {verifyMutation.isError && (
+                      <p className="text-[11px] text-apple-red">{(verifyMutation.error as Error).message}</p>
+                    )}
+                  </div>
                 ) : contactIntel?.linkedin_url ? (
                   <a
                     href={contactIntel.linkedin_url}

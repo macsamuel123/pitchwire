@@ -7,7 +7,7 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { Capability, ComplianceResult, Lead, PitchDeck } from "../types";
+import type { Capability, ComplianceResult, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
 import {
   MOCK_CAPABILITIES,
   MOCK_CONFIG,
@@ -34,6 +34,85 @@ export function resetMocks(): void {
 }
 
 const now = () => new Date().toISOString();
+
+const DOMAIN_RE = /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const IMPORT_MAX_ROWS = 500;
+
+/** A small CSV reader for the mock: comma-separated, optional double quotes, header row. */
+function parseCsv(text: string): Record<string, string>[] {
+  const lines = text.replace(/\r/g, "").split("\n").filter((l) => l.trim() !== "");
+  const cells = (line: string) =>
+    (line.match(/("([^"]|"")*"|[^,]*)(,|$)/g) ?? [])
+      .slice(0, -1)
+      .map((c) => c.replace(/,$/, "").replace(/^"|"$/g, "").replace(/""/g, '"').trim());
+  const [header, ...rows] = lines;
+  if (!header) return [];
+  const keys = cells(header).map((k) => k.toLowerCase());
+  return rows.map((row) => {
+    const values = cells(row);
+    return Object.fromEntries(keys.map((k, i) => [k, values[i] ?? ""]));
+  });
+}
+
+/** Mirrors the backend's import rules (M20-C1, M20-C2) closely enough for a click-through. */
+function importRows(rows: Record<string, string>[]): ImportResult {
+  if (rows.length > IMPORT_MAX_ROWS) throw new Error(`422: at most ${IMPORT_MAX_ROWS} rows`);
+  const result: ImportResult = { created: 0, skipped_duplicates: 0, rejected: [], run_id: null };
+  rows.forEach((row, i) => {
+    const line = i + 2; // the header is line 1
+    const company = row.company_name ?? "";
+    const domain = (row.company_domain ?? "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+    if (!company) return result.rejected.push({ row: line, reason: "company_name is required" });
+    if (!domain) return result.rejected.push({ row: line, reason: "company_domain is required" });
+    if (!DOMAIN_RE.test(domain)) return result.rejected.push({ row: line, reason: `Not a domain: ${row.company_domain}` });
+    if (row.contact_email && !EMAIL_RE.test(row.contact_email)) {
+      return result.rejected.push({ row: line, reason: `Not an email address: ${row.contact_email}` });
+    }
+    if (leads.some((l) => l.company_domain === domain)) {
+      result.skipped_duplicates += 1;
+      return;
+    }
+    leads.unshift({
+      ...structuredClone(leads[0]),
+      id: Math.max(0, ...leads.map((l) => l.id)) + 1,
+      company_name: company,
+      job_title: "Imported lead",
+      job_url: null,
+      source: "import",
+      company_domain: domain,
+      contact_name: row.contact_name || null,
+      contact_email: row.contact_email || null,
+      contact_title: row.contact_title || null,
+      pain_point_summary: row.notes || null,
+      draft_pitch_text: null,
+      status: "DRAFT",
+      score: null,
+      stages: undefined,
+      email_verification: null,
+      created_at: now(),
+    });
+    result.created += 1;
+  });
+  if (result.created) result.run_id = 900 + result.created;
+  return result;
+}
+
+/** File.text() where the runtime has it (browsers), FileReader otherwise (jsdom in unit tests). */
+function readText(file: File): Promise<string> {
+  if (typeof file.text === "function") return file.text();
+  return new Promise((ok, fail) => {
+    const reader = new FileReader();
+    reader.onload = () => ok(String(reader.result));
+    reader.onerror = () => fail(reader.error);
+    reader.readAsText(file);
+  });
+}
+
+/** Deterministic mock verification: an address containing "bounce" is invalid. */
+function mockVerify(email: string): VerificationStatus {
+  return email.toLowerCase().includes("bounce") ? "invalid" : "valid";
+}
 
 function resolve<T>(value: T): Promise<T> {
   return Promise.resolve(structuredClone(value));
@@ -99,6 +178,17 @@ export const mockApi: Api = {
         score: null,
       };
       leads.unshift(lead);
+      return resolve(lead);
+    },
+    importCsv: async (file) => resolve(importRows(parseCsv(await readText(file)))),
+    verifyEmail: async (id) => {
+      const lead = findLead(id);
+      if (!lead.contact_email) throw new Error("409: this lead has no contact email");
+      lead.email_verification = {
+        email: lead.contact_email,
+        status: mockVerify(lead.contact_email),
+        verified_at: now(),
+      };
       return resolve(lead);
     },
     score: async (id) => {
@@ -191,11 +281,24 @@ export const mockApi: Api = {
       const deceptive = ["RE:", "FWD:", "Final notice"].find((p) =>
         subject.toLowerCase().includes(p.toLowerCase()),
       );
+      const verification = lead.email_verification;
+      const verified =
+        verification?.email.toLowerCase() === toEmail.trim().toLowerCase() && verification.status === "valid";
       const results: ComplianceResult[] = [
         { rule_id: "ca-sender-identity", region: "CA", passed: true, reason: "Sender name and postal address are in the message" },
         { rule_id: "ca-unsubscribe", region: "CA", passed: true, reason: "The unsubscribe link is in the message" },
         { rule_id: "ca-unsubscribe-timing", region: "CA", passed: true, reason: "Contains “within 10 business days”" },
         { rule_id: "ca-suppression", region: "CA", passed: true, reason: "The recipient is not suppressed" },
+        {
+          rule_id: "ca-verified-email",
+          region: "CA",
+          passed: verified,
+          reason: verified
+            ? `${toEmail} was verified (valid)`
+            : verification?.email.toLowerCase() === toEmail.trim().toLowerCase()
+              ? `${toEmail} is not verified (${verification?.status}); allowed: valid`
+              : `${toEmail} has never been verified`,
+        },
         {
           rule_id: "us-no-deceptive-subjects",
           region: "US",

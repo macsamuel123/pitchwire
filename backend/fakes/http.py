@@ -51,6 +51,10 @@ class FakeHttpClient:
         self.calls.append({"provider": self.provider, "method": method, "url": url, **kwargs})
         fake_calls.append({"provider": self.provider, "method": method, "url": url})
         request = httpx.Request(method, url)
+        if self.provider == "hunter" and "email-verifier" in url:
+            email = str((kwargs.get("params") or {}).get("email", ""))
+            status = "invalid" if "bounce" in email else "valid"
+            return httpx.Response(200, json={"data": {"status": status}}, request=request)
         if self.provider in CANNED_JSON:
             body = CANNED_JSON[self.provider]
             if self.provider == "adzuna":  # always fresh, so the search's age filter keeps it

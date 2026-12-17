@@ -218,6 +218,11 @@ class ForbiddenPhrasesParams(Strict):
     phrases: list[NonEmpty] = Field(min_length=1)
 
 
+class VerifiedEmailParams(Strict):
+    # Which verification results count as safe to send to. "invalid" and "unknown" never do.
+    allow: list[Literal["valid", "accept_all"]] = Field(default=["valid"], min_length=1)
+
+
 class _Rule(Strict):
     id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9_.-]*$")]
 
@@ -252,13 +257,19 @@ class ForbiddenPhrases(_Rule):
     params: ForbiddenPhrasesParams
 
 
+class RequireVerifiedEmail(_Rule):
+    type: Literal["require_verified_email"]
+    params: VerifiedEmailParams = VerifiedEmailParams()
+
+
 Rule = Annotated[
     RequireSenderIdentity
     | RequireUnsubscribeLink
     | RequireFooterText
     | Suppression
     | DailySendCap
-    | ForbiddenPhrases,
+    | ForbiddenPhrases
+    | RequireVerifiedEmail,
     Field(discriminator="type"),
 ]
 

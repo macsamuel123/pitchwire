@@ -12,6 +12,7 @@ import type {
   NoiseGateLogEntry,
   LeadPage,
   ComplianceCheck,
+  ImportResult,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
 import { mockApi } from "./mocks/api";
@@ -64,6 +65,17 @@ export const liveApi = {
       contact_title?: string;
     }): Promise<Lead> =>
       request("/leads/", { method: "POST", body: JSON.stringify(data) }),
+
+    importCsv: async (file: File): Promise<ImportResult> => {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch(`${BASE}/leads/import`, { method: "POST", body: form });
+      if (!res.ok) { const t = await res.text().catch(() => res.statusText); throw new Error(`${res.status}: ${t}`); }
+      return res.json();
+    },
+
+    verifyEmail: (id: number): Promise<Lead> =>
+      request(`/leads/${id}/verify-email`, { method: "POST" }),
 
     score: (id: number): Promise<Lead> =>
       request(`/leads/${id}/score`, { method: "POST" }),
