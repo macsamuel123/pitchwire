@@ -12,6 +12,7 @@ import { StatusDot } from "@/components/ui/status-dot";
 import { ScoreCard } from "@/components/dashboard/score-card";
 import { resolveSignal, useConfig } from "@/lib/use-config";
 import { StageList } from "@/components/leads/stage-list";
+import { SequenceTimeline } from "@/components/leads/sequence-timeline";
 import { CompliancePanel } from "@/components/leads/compliance-panel";
 import { VerificationBadge } from "@/components/leads/verification-badge";
 import { SignalBadge } from "@/components/leads/signal-badge";
@@ -288,6 +289,8 @@ export default function LeadDetailPage() {
           retrying={retryMutation.isPending ? (retryMutation.variables ?? null) : null}
         />
       )}
+
+      {lead.status === "SENT" && <SequenceTimeline leadId={leadId} />}
 
       {/* Two-column body */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">

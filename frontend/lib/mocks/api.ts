@@ -7,14 +7,16 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { Capability, ComplianceResult, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
+import type { Capability, ComplianceResult, FollowupDraft, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
 import {
   MOCK_CAPABILITIES,
   MOCK_CONFIG,
   MOCK_LEADS,
+  MOCK_FOLLOWUPS,
   MOCK_OUTREACH,
   MOCK_SCORE,
   MOCK_SPEND,
+  mockSequence,
 } from "./data";
 import { mockStages } from "./leads";
 
@@ -24,6 +26,8 @@ let leads: Lead[] = structuredClone(MOCK_LEADS);
 let capabilities: Capability[] = structuredClone(MOCK_CAPABILITIES);
 let queries: string[] = [...MOCK_QUERIES];
 const decks: PitchDeck[] = [];
+let followups: FollowupDraft[] = structuredClone(MOCK_FOLLOWUPS);
+const stopped = new Map<number, string>();
 
 /** Restore every fixture (used by tests). */
 export function resetMocks(): void {
@@ -31,6 +35,25 @@ export function resetMocks(): void {
   capabilities = structuredClone(MOCK_CAPABILITIES);
   queries = [...MOCK_QUERIES];
   decks.length = 0;
+  followups = structuredClone(MOCK_FOLLOWUPS);
+  stopped.clear();
+}
+
+function findFollowup(id: number): FollowupDraft {
+  const draft = followups.find((f) => f.id === id);
+  if (!draft) throw new Error(`404: Follow-up ${id} not found`);
+  return draft;
+}
+
+/** Sending a follow-up in the mock: it leaves the queue, like the real sender (M21-C4). */
+function sendFollowup(id: number): { id: number; status: string } {
+  const draft = findFollowup(id);
+  const lead = findLead(draft.lead_id);
+  if (lead.email_verification?.status !== "valid") {
+    throw new Error(`409: ${draft.to_email} has never been verified`);
+  }
+  followups = followups.filter((f) => f.id !== id);
+  return { id, status: "SENT" };
 }
 
 const now = () => new Date().toISOString();
@@ -181,6 +204,12 @@ export const mockApi: Api = {
       return resolve(lead);
     },
     importCsv: async (file) => resolve(importRows(parseCsv(await readText(file)))),
+    sequence: async (id) => resolve(mockSequence(id, followups, stopped.get(id) ?? null)),
+    stopSequence: async (id) => {
+      stopped.set(id, "stopped_by_operator");
+      followups = followups.filter((f) => f.lead_id !== id);
+      return resolve(mockSequence(id, followups, "stopped_by_operator"));
+    },
     verifyEmail: async (id) => {
       const lead = findLead(id);
       if (!lead.contact_email) throw new Error("409: this lead has no contact email");
@@ -272,6 +301,27 @@ export const mockApi: Api = {
 
   outreach: {
     list: async () => resolve(MOCK_OUTREACH),
+    followups: async () => resolve(followups.filter((f) => !stopped.has(f.lead_id))),
+    followupPreview: async () => resolve([]),
+    runFollowups: async () => resolve({ drafted: 0, sent: 0, stopped: 0 }),
+    updateFollowup: async (id, draftText) => {
+      const draft = findFollowup(id);
+      draft.draft_text = draftText;
+      draft.status = "PENDING";
+      return resolve(draft);
+    },
+    approveFollowup: async (id) => resolve(sendFollowup(id)),
+    approveAllFollowups: async () => {
+      const result: { sent: number[]; blocked: { id: number; reason: string }[] } = { sent: [], blocked: [] };
+      for (const draft of [...followups]) {
+        try {
+          result.sent.push(sendFollowup(draft.id).id);
+        } catch (e) {
+          result.blocked.push({ id: draft.id, reason: (e as Error).message });
+        }
+      }
+      return resolve(result);
+    },
     complianceCheck: async (leadId, toEmail, subject) => {
       const lead = findLead(leadId);
       const unsubscribe = `https://api.harborline.example/unsubscribe?token=mock-${leadId}`;

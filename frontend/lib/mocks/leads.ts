@@ -146,6 +146,14 @@ const FILLER_LEADS: Lead[] = Array.from({ length: 20 }, (_, i) => ({
   draft_pitch_text: null,
   created_at: `2026-11-${String(28 - i).padStart(2, "0")}T09:00:00`,
 }));
+// Two filler leads were sent a pitch, so the follow-up queue has something in it (M21).
+for (const lead of FILLER_LEADS.slice(0, 2)) {
+  lead.status = "SENT";
+  lead.contact_name = "Riley Chen";
+  lead.contact_email = `ops@${lead.company_domain}`;
+  lead.contact_title = "Operations Manager";
+  lead.email_verification = { email: `ops@${lead.company_domain}`, status: "valid", verified_at: "2026-12-08T09:00:00" };
+}
 MOCK_LEADS.push(...FILLER_LEADS);
 
 function count(status: Lead["status"]): number {

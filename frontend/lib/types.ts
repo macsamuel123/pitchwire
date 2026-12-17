@@ -7,7 +7,7 @@ export type SignalCategory = string;
 export type AssetType = "case_study" | "dashboard" | "whitepaper" | "github" | "other";
 
 export type DeckStatus = "DRAFT" | "GENERATING" | "READY" | "FAILED";
-export type OutreachStatus = "PENDING" | "SCHEDULED" | "SENT" | "BOUNCED";
+export type OutreachStatus = "PENDING" | "APPROVED" | "SCHEDULED" | "SENT" | "BOUNCED" | "CANCELLED";
 
 // ── Core interfaces ───────────────────────────────────────────────────────────
 
@@ -94,6 +94,63 @@ export interface Outreach {
 export interface OutreachWithLead extends Outreach {
   company_name: string | null;
   contact_title: string | null;
+}
+
+/** One email already sent in a thread (M21). */
+export interface ThreadMessage {
+  step: number; // 0 is the first email
+  subject: string;
+  body: string;
+  sent_at: string;
+}
+
+/** A follow-up drafted because its step came due; waits for an operator (M21-C7). */
+export interface FollowupDraft {
+  id: number;
+  lead_id: number;
+  company_name: string;
+  step: number; // 1-based follow-up number
+  total_steps: number;
+  to_email: string;
+  subject: string;
+  draft_text: string;
+  status: "PENDING" | "APPROVED";
+  due_at: string;
+  thread: ThreadMessage[];
+}
+
+export interface FollowupPreviewItem {
+  lead_id: number;
+  company_name: string;
+  step: number;
+  due_at: string;
+}
+
+export interface FollowupRunResult {
+  drafted: number;
+  sent: number;
+  stopped: number;
+}
+
+export interface ApproveAllResult {
+  sent: number[];
+  blocked: { id: number; reason: string }[];
+}
+
+export type SequenceStepStatus = "sent" | "drafted" | "approved" | "scheduled" | "cancelled";
+
+/** The emails of one lead's sequence, sent and still to come (M21-C7). */
+export interface SequenceTimeline {
+  lead_id: number;
+  stopped_reason: string | null;
+  stopped_at: string | null;
+  steps: {
+    step: number;
+    status: SequenceStepStatus;
+    subject: string | null;
+    due_at: string | null;
+    sent_at: string | null;
+  }[];
 }
 
 export interface OutreachSequence {
