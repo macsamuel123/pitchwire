@@ -34,6 +34,18 @@ class Matching(Strict):
     top_n: int = Field(default=3, ge=1, le=20)
 
 
+class FollowupStep(Strict):
+    after_business_days: int = Field(ge=1, le=30)
+
+
+class OutreachSettings(Strict):
+    # Up to three follow-ups after the first email, each a number of business days after the
+    # previous email (M21). An empty list means no follow-ups.
+    followups: list[FollowupStep] = Field(default=[], max_length=3)
+    # True: every follow-up waits in the queue for a human. False: sent when due.
+    require_approval: bool = True
+
+
 class Company(Strict):
     name: NonEmpty
     tagline: str = ""
@@ -44,6 +56,7 @@ class Company(Strict):
     region: IsoCountry
     banned_strings: list[NonEmpty] = []
     matching: Matching = Matching()
+    outreach: OutreachSettings = OutreachSettings()
 
 
 # ── case_studies.json ─────────────────────────────────────────────────────────

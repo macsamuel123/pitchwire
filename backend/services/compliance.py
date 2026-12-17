@@ -52,6 +52,9 @@ class FinalMessage:
     body: str  # the draft plus the rendered footer
     footer: str
     unsubscribe_url: str
+    # "Re: " when this is a follow-up in a thread we started (M21). The rule against deceptive
+    # subjects ignores this prefix only: the system adds it, and the thread is real.
+    reply_prefix: str = ""
 
 
 @dataclass(frozen=True)
@@ -151,10 +154,23 @@ def rules_for(
 # ── The final message ─────────────────────────────────────────────────────────
 
 
+REPLY_PREFIX = "Re: "
+
+
 def build_final_message(
-    lead: models.Lead, to: str, subject: str, body: str, config: ConsultancyConfig | None = None
+    lead: models.Lead,
+    to: str,
+    subject: str,
+    body: str,
+    config: ConsultancyConfig | None = None,
+    *,
+    reply: bool = False,
 ) -> FinalMessage:
-    """The draft plus the footer from ``footer_template`` with a signed unsubscribe link."""
+    """The draft plus the footer from ``footer_template`` with a signed unsubscribe link.
+
+    ``reply``: a follow-up in an existing thread; ``subject`` is the thread's subject and the
+    final subject gets the ``Re: `` prefix.
+    """
     config = config or get_config()
     link = unsubscribe_url(to)
     footer = prompts.render_config_template(
@@ -168,8 +184,14 @@ def build_final_message(
         },
     )
     text = body.rstrip()
+    prefix = REPLY_PREFIX if reply else ""
     return FinalMessage(
-        to=to, subject=subject, body=f"{text}\n\n--\n{footer}", footer=footer, unsubscribe_url=link
+        to=to,
+        subject=f"{prefix}{subject}",
+        body=f"{text}\n\n--\n{footer}",
+        footer=footer,
+        unsubscribe_url=link,
+        reply_prefix=prefix,
     )
 
 
@@ -191,6 +213,11 @@ def _suppressed(db: Session, email: str) -> models.Suppression | None:
         .scalars()
         .first()
     )
+
+
+def is_suppressed(db: Session, email: str) -> bool:
+    """The address, or its whole domain, is on the suppression list."""
+    return _suppressed(db, email) is not None
 
 
 def _sent_today(db: Session) -> int:
@@ -239,7 +266,8 @@ def _evaluate(
             return False, f"{sent} emails already sent today; the cap is {limit}"
         return True, f"{sent} of {limit} sent today"
     if rule.type == "forbidden_phrases":
-        text = f"{message.subject}\n{message.body}".lower()
+        subject = message.subject[len(message.reply_prefix) :]
+        text = f"{subject}\n{message.body}".lower()
         found = [p for p in rule.params.phrases if p.lower() in text]
         if found:
             return False, "Forbidden phrase: " + ", ".join(f"“{p}”" for p in found)

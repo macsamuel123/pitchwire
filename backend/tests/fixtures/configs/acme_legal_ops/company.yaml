@@ -10,3 +10,8 @@ services: [Contract lifecycle workflows, Matter management reporting]
 tone: Precise and calm.
 region: US
 banned_strings: []
+
+outreach:
+  followups:
+    - after_business_days: 4
+  require_approval: false

@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -40,10 +41,12 @@ class DeckStatus(str, enum.Enum):
 
 
 class OutreachStatus(str, enum.Enum):
-    PENDING = "PENDING"
+    PENDING = "PENDING"  # a draft (a follow-up waiting for approval)
+    APPROVED = "APPROVED"  # approved; sent next, or blocked by the gate and kept for a retry
     SCHEDULED = "SCHEDULED"
     SENT = "SENT"
     BOUNCED = "BOUNCED"
+    CANCELLED = "CANCELLED"  # a follow-up draft dropped because its sequence stopped
 
 
 # ── Core tables ───────────────────────────────────────────────────────────────
@@ -95,6 +98,12 @@ class Lead(Base):
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
     )
 
+    # Follow-ups (M21): set once the sequence stops (replied, suppressed, bounced, operator).
+    sequence_stopped_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    sequence_stopped_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     # Relationships
     contact_intel: Mapped["ContactIntel | None"] = relationship(
         "ContactIntel", back_populates="lead", uselist=False
@@ -140,6 +149,16 @@ class OutreachSequence(Base):
 
 class Outreach(Base):
     __tablename__ = "outreach"
+    __table_args__ = (
+        Index(
+            "uq_outreach_lead_followup_step",
+            "lead_id",
+            "step",
+            unique=True,
+            sqlite_where=text("step > 0"),
+            postgresql_where=text("step > 0"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     lead_id: Mapped[int] = mapped_column(Integer, ForeignKey("leads.id"), nullable=False)
@@ -160,6 +179,15 @@ class Outreach(Base):
     deck_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("pitch_decks.id"), nullable=True
     )
+
+    # Threading (M21): step 0 is the first email, 1.. the follow-ups.
+    step: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    to_email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    subject: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    thread_subject: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    message_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    stopped_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     matched_capability_ids: Mapped[Any] = mapped_column(JSON, default=list)
 
