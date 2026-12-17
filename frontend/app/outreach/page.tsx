@@ -5,6 +5,7 @@ import { Send, Eye, Clock, CheckCircle } from "lucide-react";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import type { OutreachWithLead } from "@/lib/types";
+import { FollowupQueue } from "@/components/outreach/followup-queue";
 
 export default function OutreachPage() {
   const { data: outreach = [], isLoading } = useQuery({
@@ -45,6 +46,8 @@ export default function OutreachPage() {
           </div>
         ))}
       </div>
+
+      <FollowupQueue />
 
       <div className="apple-card overflow-hidden">
         <div className="px-6 py-4 border-b border-apple-divider/60">

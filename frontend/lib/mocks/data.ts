@@ -1,4 +1,4 @@
-import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary } from "../types";
+import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline } from "../types";
 
 export { MOCK_LEADS, MOCK_SCORE, MOCK_STATS } from "./leads";
 
@@ -234,3 +234,78 @@ export const MOCK_CONFIG: PublicConfig = {
     { key: "jsearch", label: "JSearch", configured: false },
   ],
 };
+
+
+const FIRST_EMAIL = (company: string) =>
+  `Hi Riley,\n\nYour postings for night-shift coordinators caught my eye. We built a dispatch dashboard for a ` +
+  `regional distributor that cut late call-outs by a third. Would a 15-minute walkthrough be useful for ${company}?\n\nAvery`;
+
+/** Follow-ups that came due for the two SENT filler leads (M21-C7). */
+export const MOCK_FOLLOWUPS: FollowupDraft[] = [
+  {
+    id: 101,
+    lead_id: 6,
+    company_name: "Example Distributor 1",
+    step: 1,
+    total_steps: 2,
+    to_email: "ops@distributor1.example",
+    subject: "Re: Night-shift cover at Example Distributor 1",
+    draft_text:
+      "Hi Riley,\n\nFollowing up on my note last week. Happy to send the two-page summary of the dispatch " +
+      "dashboard instead of a call, if that is easier.\n\nAvery",
+    status: "PENDING",
+    due_at: "2026-12-11T09:00:00",
+    thread: [
+      { step: 0, subject: "Night-shift cover at Example Distributor 1", body: FIRST_EMAIL("Example Distributor 1"), sent_at: "2026-12-08T09:30:00" },
+    ],
+  },
+  {
+    id: 102,
+    lead_id: 7,
+    company_name: "Example Distributor 2",
+    step: 2,
+    total_steps: 2,
+    to_email: "ops@distributor2.example",
+    subject: "Re: Night-shift cover at Example Distributor 2",
+    draft_text:
+      "Hi Riley,\n\nLast note from me. If shift cover isn't a priority this quarter, no problem: just reply " +
+      "\"later\" and I'll check back in the spring.\n\nAvery",
+    status: "PENDING",
+    due_at: "2026-12-15T09:00:00",
+    thread: [
+      { step: 0, subject: "Night-shift cover at Example Distributor 2", body: FIRST_EMAIL("Example Distributor 2"), sent_at: "2026-12-03T09:30:00" },
+      {
+        step: 1,
+        subject: "Re: Night-shift cover at Example Distributor 2",
+        body: "Hi Riley,\n\nFollowing up on my note last week. Happy to send a short summary instead of a call.\n\nAvery",
+        sent_at: "2026-12-08T09:30:00",
+      },
+    ],
+  },
+];
+
+/** The sequence of a SENT lead, built from its drafts and the demo's two follow-up steps. */
+export function mockSequence(leadId: number, followups: FollowupDraft[], stoppedReason: string | null): SequenceTimeline {
+  const draft = followups.find((f) => f.lead_id === leadId);
+  const thread = MOCK_FOLLOWUPS.find((f) => f.lead_id === leadId)?.thread ?? [
+    { step: 0, subject: "Night-shift cover", body: "", sent_at: "2026-12-08T09:30:00" },
+  ];
+  const steps: SequenceTimeline["steps"] = thread.map((m) => ({
+    step: m.step,
+    status: "sent",
+    subject: m.subject,
+    due_at: null,
+    sent_at: m.sent_at,
+  }));
+  for (let step = steps.length; step <= 2; step++) {
+    const isDraft = draft && draft.step === step;
+    steps.push({
+      step,
+      status: stoppedReason ? "cancelled" : isDraft ? (draft.status === "APPROVED" ? "approved" : "drafted") : "scheduled",
+      subject: isDraft ? draft.subject : null,
+      due_at: isDraft ? draft.due_at : "2026-12-18T09:00:00",
+      sent_at: null,
+    });
+  }
+  return { lead_id: leadId, stopped_reason: stoppedReason, stopped_at: stoppedReason ? "2026-12-17T10:00:00" : null, steps };
+}

@@ -30,7 +30,7 @@ from routers import (
     static_files,
     suppressions,
 )
-from services import budget, compliance, job_searcher, llm, providers
+from services import budget, compliance, followups, job_searcher, llm, providers
 from services.errors import IllegalTransition, ProviderError
 
 logging.basicConfig(level=logging.INFO)
@@ -50,6 +50,22 @@ async def scheduled_search(name: str = "cron:job_search") -> None:
     except budget.BudgetExceeded as exc:
         logger.error("Scheduled search stopped: %s", exc)
     finally:
+        llm.flush()
+
+
+async def scheduled_followups(name: str = "cron:followups") -> None:
+    """Draft the follow-ups that came due (M21-C6), in their own capped run."""
+    import db as app_db
+
+    db = app_db.SessionLocal()
+    try:
+        with budget.run_scope(name):
+            result = await followups.run(db)
+        logger.info("Follow-ups: %s", result.as_dict())
+    except budget.BudgetExceeded as exc:
+        logger.error("Scheduled follow-ups stopped: %s", exc)
+    finally:
+        db.close()
         llm.flush()
 
 
@@ -83,8 +99,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             id="job_search",
             replace_existing=True,
         )
+        scheduler.add_job(
+            scheduled_followups,
+            "interval",
+            hours=1,
+            id="followups",
+            replace_existing=True,
+        )
         scheduler.start()
-        logger.info("APScheduler started: job search runs every 6 hours")
+        logger.info("APScheduler started: job search every 6 hours, follow-ups every hour")
     if _flag("SEARCH_ON_STARTUP"):
         asyncio.create_task(scheduled_search("cron:startup_search"))
     try:

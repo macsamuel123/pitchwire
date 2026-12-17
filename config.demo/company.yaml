@@ -21,3 +21,11 @@ banned_strings:
   - old-firm.example
 matching:
   top_n: 3
+
+# Follow-ups after the first email (M21): business days after the previous email. Each one is
+# drafted when due and waits for approval; any reply, bounce or unsubscribe stops the sequence.
+outreach:
+  followups:
+    - after_business_days: 3
+    - after_business_days: 5
+  require_approval: true

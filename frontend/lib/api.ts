@@ -13,6 +13,11 @@ import type {
   LeadPage,
   ComplianceCheck,
   ImportResult,
+  FollowupDraft,
+  FollowupPreviewItem,
+  FollowupRunResult,
+  ApproveAllResult,
+  SequenceTimeline,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
 import { mockApi } from "./mocks/api";
@@ -73,6 +78,12 @@ export const liveApi = {
       if (!res.ok) { const t = await res.text().catch(() => res.statusText); throw new Error(`${res.status}: ${t}`); }
       return res.json();
     },
+
+    sequence: (id: number): Promise<SequenceTimeline> =>
+      request(`/leads/${id}/sequence`),
+
+    stopSequence: (id: number): Promise<SequenceTimeline> =>
+      request(`/leads/${id}/sequence/stop`, { method: "POST" }),
 
     verifyEmail: (id: number): Promise<Lead> =>
       request(`/leads/${id}/verify-email`, { method: "POST" }),
@@ -158,6 +169,27 @@ export const liveApi = {
   outreach: {
     list: (): Promise<OutreachWithLead[]> =>
       request("/outreach/"),
+
+    followups: (): Promise<FollowupDraft[]> =>
+      request("/outreach/followups"),
+
+    followupPreview: (): Promise<FollowupPreviewItem[]> =>
+      request("/outreach/followups/preview"),
+
+    runFollowups: (): Promise<FollowupRunResult> =>
+      request("/outreach/followups/run", { method: "POST" }),
+
+    updateFollowup: (id: number, draftText: string): Promise<FollowupDraft> =>
+      request(`/outreach/followups/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ draft_text: draftText }),
+      }),
+
+    approveFollowup: (id: number): Promise<{ id: number; status: string }> =>
+      request(`/outreach/followups/${id}/approve`, { method: "POST" }),
+
+    approveAllFollowups: (): Promise<ApproveAllResult> =>
+      request("/outreach/followups/approve-all", { method: "POST" }),
 
     complianceCheck: (leadId: number, toEmail: string, subject: string): Promise<ComplianceCheck> =>
       request(`/outreach/leads/${leadId}/compliance-check`, {

@@ -12,6 +12,7 @@ from services import (
     dedupe,
     email_verifier,
     embedding_service,
+    followups,
     lead_import,
     lead_status,
     matcher,
@@ -145,6 +146,20 @@ async def verify_email(lead_id: int, db: Session = Depends(get_db)):
     await email_verifier.verify(db, lead.contact_email, force=True)
     db.refresh(lead)
     return _detail(db, lead)
+
+
+@router.get("/{lead_id}/sequence")
+def get_sequence(lead_id: int, db: Session = Depends(get_db)):
+    """The first email and each follow-up, sent or to come (M21-C7)."""
+    return followups.timeline(db, _get_or_404(db, lead_id))
+
+
+@router.post("/{lead_id}/sequence/stop")
+def stop_sequence(lead_id: int, db: Session = Depends(get_db)):
+    """Stop the follow-ups for good and cancel open drafts (M21-C5)."""
+    lead = _get_or_404(db, lead_id)
+    followups.stop(db, lead, followups.STOPPED_BY_OPERATOR)
+    return followups.timeline(db, lead)
 
 
 @router.post("/{lead_id}/score", response_model=schemas.LeadDetail)

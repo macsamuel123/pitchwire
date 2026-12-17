@@ -6,6 +6,7 @@ from email import encoders
 from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import make_msgid, parseaddr
 from pathlib import Path
 from typing import Optional
 
@@ -18,17 +19,33 @@ SMTP_USER = os.environ.get("SMTP_USER", "")
 SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 
 
+def new_message_id(sender: str) -> str:
+    """A Message-ID on the sender's domain. Stored, so follow-ups and replies can thread (M21)."""
+    address = parseaddr(sender)[1] or sender
+    domain = address.rsplit("@", 1)[-1] if "@" in address else "pitchwire.example"
+    return make_msgid(domain=domain)
+
+
 def _send_sync(
     to: str,
     subject: str,
     body: str,
     sender: str,
     attachment_path: Optional[str] = None,
+    message_id: Optional[str] = None,
+    in_reply_to: Optional[str] = None,
+    references: Optional[list[str]] = None,
 ) -> tuple[bool, Optional[str]]:
     msg = MIMEMultipart("mixed")
     msg["Subject"] = subject
     msg["From"] = sender
     msg["To"] = to
+    if message_id:
+        msg["Message-ID"] = message_id
+    if in_reply_to:
+        msg["In-Reply-To"] = in_reply_to
+    if references:
+        msg["References"] = " ".join(references)
     msg.attach(MIMEText(body, "plain"))
 
     if attachment_path and Path(attachment_path).exists():
@@ -58,6 +75,9 @@ async def send_email(
     body: str,
     from_email: Optional[str] = None,
     attachment_path: Optional[str] = None,
+    message_id: Optional[str] = None,
+    in_reply_to: Optional[str] = None,
+    references: Optional[list[str]] = None,
 ) -> tuple[bool, Optional[str]]:
     sender = from_email or SMTP_USER or "sender@pitchwire.example"
 
@@ -65,7 +85,17 @@ async def send_email(
         return False, "SMTP_USER or SMTP_PASSWORD not configured in .env"
 
     try:
-        await asyncio.to_thread(_send_sync, to, subject, body, sender, attachment_path)
+        await asyncio.to_thread(
+            _send_sync,
+            to,
+            subject,
+            body,
+            sender,
+            attachment_path,
+            message_id,
+            in_reply_to,
+            references,
+        )
         return True, None
     except smtplib.SMTPAuthenticationError:
         return False, "SMTP authentication failed — check credentials in .env"

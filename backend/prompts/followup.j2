@@ -1,0 +1,26 @@
+Write follow-up {{ step }} of {{ total_steps }} from {{ company.name }} in an email thread that got no reply.
+
+== The thread so far (oldest first) ==
+{% for message in thread %}
+--- {{ "First email" if message.step == 0 else "Follow-up " ~ message.step }} ---
+{{ message.body }}
+
+{% endfor %}
+== The prospect ==
+Company: {{ lead.company_name }}
+{% if lead.contact_name %}Contact: {{ lead.contact_name }}{% endif %}
+
+== How to write it ==
+- Short: three to five sentences. It is a reply in the same thread, so don't repeat the first email.
+- Add one new thing: a different angle, a useful detail, or an easier next step.
+{% if step == total_steps %}
+- This is the last email. Say so politely, and make it easy to say "not now".
+{% endif %}
+- Don't invent facts, clients or numbers that aren't in the thread.
+{% if company.tone %}- Tone: {{ company.tone }}{% endif %}
+
+== Greeting ==
+{% if lead.contact_name %}Hi {{ lead.contact_name.split(" ")[0] }},{% else %}Hi,{% endif %}
+
+
+Output only the email body. No subject line and no notes.

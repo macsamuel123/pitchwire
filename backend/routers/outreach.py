@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -10,7 +10,7 @@ import models
 import schemas
 from consultancy.loader import get_config
 from db import get_db
-from services import compliance, email_sender, lead_status
+from services import budget, compliance, email_sender, followups, lead_status
 from services.errors import IllegalTransition
 
 router = APIRouter(prefix="/outreach", tags=["outreach"])
@@ -77,12 +77,14 @@ async def send_pitch_email(lead_id: int, body: SendRequest, db: Session = Depend
 
     attachment_path = _uploaded_deck_path(db, lead_id)
     sender = get_config().company.sender
+    message_id = email_sender.new_message_id(sender.email)
     ok, error = await email_sender.send_email(
         to=message.to,
         subject=message.subject,
         body=message.body,
         from_email=f"{sender.name} <{sender.email}>",
         attachment_path=attachment_path,
+        message_id=message_id,
     )
     if not ok:
         db.add(
@@ -103,6 +105,12 @@ async def send_pitch_email(lead_id: int, body: SendRequest, db: Session = Depend
         draft_text=message.body,
         outreach_status=models.OutreachStatus.SENT,
         sent_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        # Threading for follow-ups (M21)
+        step=0,
+        to_email=message.to,
+        subject=message.subject,
+        thread_subject=message.subject,
+        message_id=message_id,
     )
     db.add(outreach)
     db.flush()
@@ -186,6 +194,86 @@ def create_sequence(body: schemas.OutreachSequenceCreate, db: Session = Depends(
     db.commit()
     db.refresh(seq)
     return seq
+
+
+# ── Follow-ups (M21) ──────────────────────────────────────────────────────────
+
+
+class FollowupEdit(BaseModel):
+    draft_text: str
+
+
+def _followup_or_404(db: Session, outreach_id: int) -> models.Outreach:
+    try:
+        return followups._get_open(db, outreach_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/followups")
+def list_followups(db: Session = Depends(get_db)) -> List[Dict[str, Any]]:
+    """Follow-up drafts waiting for approval, with their threads (M21-C7)."""
+    return followups.queue(db)
+
+
+@router.get("/followups/preview")
+def preview_followups(db: Session = Depends(get_db)) -> List[Dict[str, Any]]:
+    """What a run would draft now. Writes nothing and calls no model (M21-C6)."""
+    return followups.preview(db)
+
+
+@router.post("/followups/run")
+@budget.run_scoped("api:followups_run")
+async def run_followups(db: Session = Depends(get_db)) -> Dict[str, int]:
+    """Draft every follow-up that is due now (M21-C6)."""
+    return (await followups.run(db)).as_dict()
+
+
+@router.patch("/followups/{outreach_id}")
+def edit_followup(outreach_id: int, body: FollowupEdit, db: Session = Depends(get_db)):
+    """Edit a draft; an approved one goes back to PENDING."""
+    _followup_or_404(db, outreach_id)
+    try:
+        followups.update_text(db, outreach_id, body.draft_text)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    item = next((f for f in followups.queue(db) if f["id"] == outreach_id), None)
+    if item is None:
+        raise HTTPException(status_code=409, detail="This follow-up's sequence has stopped")
+    return item
+
+
+async def _send_followup(db: Session, outreach_id: int) -> models.Outreach:
+    row = _followup_or_404(db, outreach_id)
+    try:
+        return await followups.send(db, row)
+    except followups.SendFailed as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.post("/followups/{outreach_id}/approve")
+async def approve_followup(outreach_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Approve and send one follow-up through the compliance gate (M21-C4)."""
+    row = await _send_followup(db, outreach_id)
+    return {"id": row.id, "status": row.outreach_status.value}
+
+
+@router.post("/followups/approve-all")
+async def approve_all_followups(db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Approve and send every open draft; report the ones the gate or SMTP blocked."""
+    sent: List[int] = []
+    blocked: List[Dict[str, Any]] = []
+    for item in followups.queue(db):
+        try:
+            await _send_followup(db, item["id"])
+            sent.append(item["id"])
+        except compliance.ComplianceFailed as exc:
+            reasons = "; ".join(r.reason for r in exc.failed)
+            blocked.append({"id": item["id"], "reason": reasons})
+        except (IllegalTransition, HTTPException) as exc:
+            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            blocked.append({"id": item["id"], "reason": str(detail)})
+    return {"sent": sent, "blocked": blocked}
 
 
 @router.get("/{outreach_id}", response_model=schemas.OutreachRead)

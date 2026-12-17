@@ -13,6 +13,7 @@ EMBEDDING_DIMS = 1536
 
 # Canned replies by feature, shaped like what each caller parses.
 CANNED: dict[str, str] = {
+    "followup": "Hi,\n\nFollowing up on my last note with one more idea. Fake body.\n\nAvery",
     "noise_gate": json.dumps({"confidence": 0.9, "reason": "Fake: reads as a direct employer."}),
     "deck_research": json.dumps(
         {

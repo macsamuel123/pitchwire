@@ -264,3 +264,58 @@ test("M20-C4: an unverified recipient blocks Send in the compliance panel", asyn
   await expect(panel.getByTestId("send-blocked")).toContainText("has never been verified");
   await expect(page.getByTestId("lead-actions").getByTestId("action-send")).toBeDisabled();
 });
+
+test("M21-C7: follow-ups due can be read in thread, edited, approved, and a sequence stopped", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/outreach");
+  const queue = page.getByTestId("followup-queue");
+  await expect(queue.getByTestId("followup-card")).toHaveCount(2);
+  await expect(queue).toContainText("Follow-up 1 of 2");
+  await expect(queue).toContainText("Re: Night-shift cover at Example Distributor 1");
+
+  const second = queue.getByTestId("followup-card").nth(1);
+  await second.getByTestId("toggle-thread").click();
+  await expect(second.getByTestId("thread")).toContainText("First email");
+  await page.screenshot({ path: `${SHOTS}/followups-desktop.png`, fullPage: true });
+
+  const first = queue.getByTestId("followup-card").first();
+  await first.getByTestId("followup-text").fill("Hi Riley, a short summary instead of a call?\n\nAvery");
+  await first.getByTestId("approve-followup").click();
+  await expect(queue.getByTestId("followup-card")).toHaveCount(1);
+
+  await queue.getByTestId("followup-card").first().getByTestId("stop-sequence").click();
+  await expect(queue.getByTestId("followups-empty")).toBeVisible();
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/outreach");
+  await expect(phonePage.getByTestId("followup-card")).toHaveCount(2);
+  await phonePage.screenshot({ path: `${SHOTS}/followups-phone.png`, fullPage: true });
+  await phone.close();
+});
+
+test("M21-C7: a sent lead shows its sequence timeline and can be stopped", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/leads/7");
+  const timeline = page.getByTestId("sequence-timeline");
+  const steps = timeline.getByTestId("sequence-step");
+  await expect(steps).toHaveCount(3);
+  await expect(steps.nth(0)).toHaveAttribute("data-status", "sent");
+  await expect(steps.nth(1)).toHaveAttribute("data-status", "sent");
+  await expect(steps.nth(2)).toHaveAttribute("data-status", "drafted");
+  await page.screenshot({ path: `${SHOTS}/sequence-desktop.png`, fullPage: true });
+
+  await timeline.getByTestId("timeline-stop").click();
+  await expect(timeline.getByTestId("sequence-stopped")).toContainText("you stopped it");
+  await expect(steps.nth(2)).toHaveAttribute("data-status", "cancelled");
+
+  await page.goto("/leads/1");
+  await expect(page.getByTestId("sequence-timeline")).toHaveCount(0);
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/leads/6");
+  await expect(phonePage.getByTestId("sequence-timeline")).toBeVisible();
+  await phonePage.screenshot({ path: `${SHOTS}/sequence-phone.png`, fullPage: true });
+  await phone.close();
+});
