@@ -55,6 +55,15 @@ class FakeHttpClient:
             email = str((kwargs.get("params") or {}).get("email", ""))
             status = "invalid" if "bounce" in email else "valid"
             return httpx.Response(200, json={"data": {"status": status}}, request=request)
+        if self.provider == "serpapi" and (kwargs.get("params") or {}).get("engine") == "google":
+            results = [{"title": "Fake article", "link": "https://news.example/fake-article"}]
+            return httpx.Response(200, json={"organic_results": results}, request=request)
+        if self.provider == "web":  # the research agent reading a page
+            page = (
+                "<html><body><h1>About us</h1><p>We run sites around the clock and are hiring "
+                "for night shifts.</p></body></html>"
+            )
+            return httpx.Response(200, text=page, request=request)
         if self.provider in CANNED_JSON:
             body = CANNED_JSON[self.provider]
             if self.provider == "adzuna":  # always fresh, so the search's age filter keeps it

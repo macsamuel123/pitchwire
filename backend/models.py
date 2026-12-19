@@ -500,3 +500,25 @@ class InboxMessage(Base):
     )
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class ResearchBrief(Base):
+    """One research agent run for a lead (M23). Only an approved brief reaches the pitch."""
+
+    __tablename__ = "research_briefs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lead_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False)  # draft|approved|rejected
+    # {summary, angle, claims: [{text, source_url}], case_study_id}
+    brief: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    # [{tool, argument, result_chars, refused}]
+    steps: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+    partial: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
+    cost_micros: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

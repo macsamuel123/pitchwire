@@ -50,7 +50,7 @@ footer_template: >-
 
 allowed_providers:
   llm: [anthropic, openai]
-  enrichment: [apollo, hunter]
+  enrichment: [apollo, hunter, serpapi, web]  # web: the research agent reading company pages
   observability: [langfuse]
 
 unknown_region_policy: all_regions

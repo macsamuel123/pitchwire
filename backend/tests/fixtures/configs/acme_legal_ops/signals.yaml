@@ -6,3 +6,9 @@ job_titles: [Legal Operations Manager, Contracts Manager]
 search:
   regions:
     - {country: US, location: Austin}
+
+research:
+  enabled: true
+  goal: Is this firm struggling to track legal operations work right now?
+  tools: [fetch_company_page, company_postings]
+  max_steps: 4

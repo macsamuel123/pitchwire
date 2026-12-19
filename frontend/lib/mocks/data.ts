@@ -1,4 +1,4 @@
-import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply } from "../types";
+import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply, ResearchBrief } from "../types";
 
 export { MOCK_LEADS, MOCK_SCORE, MOCK_STATS } from "./leads";
 
@@ -366,3 +366,43 @@ export const MOCK_REPLIES: Reply[] = [
     read_at: "2026-12-10T12:00:00",
   },
 ];
+
+
+/** A research brief waiting for review on lead 1 (M23-C8). Every claim cites a page it read. */
+export const MOCK_RESEARCH: Record<number, ResearchBrief> = {
+  1: {
+    id: 301,
+    lead_id: 1,
+    status: "draft",
+    partial: false,
+    summary:
+      "Regional food distributor running two cold-chain warehouses around the clock, hiring for night-shift roles repeatedly since October.",
+    angle: "Holiday-season night shifts at the new Langley warehouse are the pressure point.",
+    claims: [
+      {
+        text: "Operates two temperature-controlled warehouses, one opened in November.",
+        source_url: "https://riverbend-foods.example/about",
+      },
+      {
+        text: "Posted night-shift warehouse lead roles six times since October.",
+        source_url: "https://riverbend-foods.example/careers",
+      },
+      {
+        text: "Announced a supply contract with a grocery chain covering 40 stores.",
+        source_url: "https://news.example/riverbend-grocery-contract",
+      },
+    ],
+    case_study_id: "carrier-scorecards",
+    case_study_title: "Carrier scorecards for a cross-border 3PL",
+    steps: [
+      { tool: "fetch_company_page", argument: "https://riverbend-foods.example/about", result_chars: 2140, refused: false },
+      { tool: "company_postings", argument: "", result_chars: 610, refused: false },
+      { tool: "fetch_company_page", argument: "https://riverbend-foods.example/careers", result_chars: 1880, refused: false },
+      { tool: "search_web", argument: "Riverbend Foods Distribution contract", result_chars: 1320, refused: false },
+      { tool: "fetch_company_page", argument: "https://news.example/riverbend-grocery-contract", result_chars: 2960, refused: false },
+    ],
+    cost_micros: 4_200,
+    created_at: "2026-12-18T09:12:00",
+    reviewed_at: null,
+  },
+};

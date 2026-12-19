@@ -56,3 +56,13 @@ noise_gate:
   llm_layer:
     enabled: true
     min_confidence: 0.7
+
+# Account research agent (M23): before a pitch is written, it reads the company's website,
+# a web search, the company's other postings and our case studies, and writes a short brief
+# in which every claim cites its source. An operator approves the brief before the pitch uses
+# it. Off in the demo; set enabled: true to try it.
+research:
+  enabled: false
+  goal: Why would this company need better operations or supply-chain analytics right now?
+  tools: [fetch_company_page, search_web, company_postings, case_studies]
+  max_steps: 6

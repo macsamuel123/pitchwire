@@ -9,5 +9,5 @@ regions:
 footer_template: "{{ company.name }}, {{ company.sender.postal_address }}. Unsubscribe: {{ unsubscribe_url }}"
 allowed_providers:
   llm: [anthropic]
-  enrichment: [hunter]
+  enrichment: [hunter, web]
   observability: []

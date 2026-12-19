@@ -123,6 +123,27 @@ class NoiseGate(Strict):
     llm_layer: LlmLayer = LlmLayer()
 
 
+ResearchTool = Literal["fetch_company_page", "search_web", "company_postings", "case_studies"]
+
+
+class Research(Strict):
+    # The account research agent (M23). Off unless a deployment turns it on.
+    enabled: bool = False
+    goal: str = ""  # the question every brief answers, in the consultancy's own words
+    tools: list[ResearchTool] = Field(
+        default=["fetch_company_page", "search_web", "company_postings", "case_studies"],
+        min_length=1,
+    )
+    max_steps: int = Field(default=6, ge=1, le=10)
+
+    @model_validator(mode="after")
+    def _goal_when_enabled(self) -> Research:
+        if self.enabled and not self.goal.strip():
+            raise ValueError("goal: required when research is enabled")
+        _no_duplicates(list(self.tools), "tools")
+        return self
+
+
 class Signals(Strict):
     categories: list[SignalCategory] = Field(min_length=1)
     fallback_category: SignalKey
@@ -134,6 +155,7 @@ class Signals(Strict):
     excluded_companies: list[NonEmpty] = []
     competitors: list[NonEmpty] = []
     noise_gate: NoiseGate = NoiseGate()
+    research: Research = Field(default_factory=lambda: Research())
 
     @model_validator(mode="after")
     def _categories_consistent(self) -> Signals:

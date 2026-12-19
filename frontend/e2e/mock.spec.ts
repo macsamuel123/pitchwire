@@ -355,3 +355,37 @@ test("M22-C6: replies show interested first, the nav counts unread ones, and a c
   await phonePage.screenshot({ path: `${SHOTS}/replies-phone.png`, fullPage: true });
   await phone.close();
 });
+
+test("M23-C8: a research brief can be edited and approved, with every claim linked to its source", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/leads/1");
+  const panel = page.getByTestId("research-panel");
+  await expect(panel).toHaveAttribute("data-status", "draft");
+  await expect(panel.getByTestId("research-claim")).toHaveCount(3);
+  await expect(panel.getByRole("link", { name: "news.example" })).toHaveAttribute("href", /news\.example/);
+  await expect(page.getByTestId("stage-research").getByTestId("stage-status")).toHaveText("done");
+  await page.screenshot({ path: `${SHOTS}/research-desktop.png`, fullPage: true });
+
+  // Remove a claim, edit the angle, approve
+  await panel.getByTestId("remove-claim").nth(2).click();
+  await expect(panel.getByTestId("research-claim").nth(2)).toHaveAttribute("data-removed", "true");
+  await panel.getByTestId("research-angle").fill("Night shifts at the new warehouse");
+  await panel.getByTestId("approve-research").click();
+  await expect(panel).toHaveAttribute("data-status", "approved");
+  await expect(panel.getByTestId("research-claim")).toHaveCount(2);
+  await expect(panel).toContainText("Night shifts at the new warehouse");
+  await expect(panel.getByTestId("approve-research")).toHaveCount(0);
+
+  // A lead with no brief shows no panel
+  await page.goto("/leads/2");
+  await expect(page.getByTestId("research-panel")).toHaveCount(0);
+  await expect(page.getByTestId("stage-research").getByTestId("stage-status")).toHaveText("skipped");
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/leads/1");
+  await expect(phonePage.getByTestId("research-panel")).toBeVisible();
+  await phonePage.getByTestId("research-panel").scrollIntoViewIfNeeded();
+  await phonePage.screenshot({ path: `${SHOTS}/research-phone.png`, fullPage: true });
+  await phone.close();
+});

@@ -28,15 +28,19 @@ from services import (
     matcher,
     pitch_generator,
     providers,
+    research_agent,
     scorer,
 )
 from services.errors import ProviderError
 
 logger = logging.getLogger(__name__)
 
-STAGES = ("search", "noise_gate", "scoring", "contact", "pitch")
-RETRYABLE = ("scoring", "contact", "pitch")
-STATUSES = ("pending", "done", "skipped", "failed")
+STAGES = ("search", "noise_gate", "scoring", "contact", "research", "pitch")
+RETRYABLE = ("scoring", "contact", "research", "pitch")
+# waiting_review: the pitch waits for a human to approve or reject the research brief (M23)
+STATUSES = ("pending", "done", "skipped", "failed", "waiting_review")
+RESEARCH_OFF = "Research is off in this deployment's config"
+WAITING_FOR_REVIEW = "Waiting for the research brief to be approved or rejected"
 
 
 def _now() -> datetime:
@@ -49,8 +53,14 @@ def set_stage(db: Session, lead_id: int, stage: str, status: str, error: str | N
 
 def init_stages(db: Session, lead: models.Lead, done: tuple[str, ...] = ()) -> None:
     """A row per stage for a new lead: the given stages done, the rest pending."""
+    research_off = not research_agent.enabled()
     for stage in STAGES:
-        set_stage(db, lead.id, stage, "done" if stage in done else "pending")
+        if stage in done:
+            set_stage(db, lead.id, stage, "done")
+        elif stage == "research" and research_off:
+            set_stage(db, lead.id, stage, "skipped", RESEARCH_OFF)
+        else:
+            set_stage(db, lead.id, stage, "pending")
 
 
 def stages(db: Session, lead_id: int) -> list[dict[str, Any]]:
@@ -64,11 +74,15 @@ def stages(db: Session, lead_id: int) -> list[dict[str, Any]]:
     result = []
     for stage in STAGES:
         row = rows.get(stage)
+        status = row.status if row else "pending"
+        error = row.error if row else None
+        if row is None and stage == "research" and not research_agent.enabled():
+            status, error = "skipped", RESEARCH_OFF
         result.append(
             {
                 "stage": stage,
-                "status": row.status if row else "pending",
-                "error": row.error if row else None,
+                "status": status,
+                "error": error,
                 "updated_at": row.updated_at if row else None,
                 "retryable": stage in RETRYABLE,
             }
@@ -137,11 +151,28 @@ async def _contact(db: Session, lead: models.Lead) -> None:
     set_stage(db, lead.id, "contact", "done")
 
 
+async def _research(db: Session, lead: models.Lead) -> None:
+    if not research_agent.enabled():
+        set_stage(db, lead.id, "research", "skipped", RESEARCH_OFF)
+        return
+    brief = await research_agent.run(db, lead)
+    note = "Stopped at the step limit" if brief.partial else None
+    set_stage(db, lead.id, "research", "done", note)
+    set_stage(db, lead.id, "pitch", "waiting_review", WAITING_FOR_REVIEW)
+
+
 def _pitch(db: Session, lead: models.Lead) -> None:
+    research = None
+    if research_agent.enabled():
+        latest = research_agent.latest(db, lead.id)
+        if latest is None or latest.status == "draft":
+            set_stage(db, lead.id, "pitch", "waiting_review", WAITING_FOR_REVIEW)
+            return
+        research = research_agent.for_pitch(db, lead.id)  # None when rejected
     matches = [m.for_prompt() for m in matcher.match(db, lead)]
     db.commit()
     try:
-        text = pitch_generator.generate(lead, matches)
+        text = pitch_generator.generate(lead, matches, research=research)
     except ProviderError as exc:
         set_stage(db, lead.id, "pitch", "failed", f"Pitch: {exc}")
         return
@@ -177,6 +208,8 @@ async def run_stage(db: Session, lead: models.Lead, stage: str) -> str:
             _scoring(db, lead)
         elif stage == "contact":
             await _contact(db, lead)
+        elif stage == "research":
+            await _research(db, lead)
         else:
             _pitch(db, lead)
     except budget.BudgetExceeded as exc:
@@ -200,5 +233,8 @@ async def run_stage(db: Session, lead: models.Lead, stage: str) -> str:
 
 
 async def run_pipeline(db: Session, lead: models.Lead) -> dict[str, str]:
-    """Run scoring, contact and pitch for a lead that passed search and the noise gate."""
+    """Run scoring, contact, research and pitch for a lead that passed search and the noise gate.
+
+    With research on, the pitch stage ends as waiting_review until a human reviews the brief.
+    """
     return {stage: await run_stage(db, lead, stage) for stage in RETRYABLE}

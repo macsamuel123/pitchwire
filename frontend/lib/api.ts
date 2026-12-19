@@ -21,6 +21,8 @@ import type {
   Reply,
   ReplyCategory,
   InboxPollResult,
+  ResearchBrief,
+  ResearchApproval,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
 import { mockApi } from "./mocks/api";
@@ -81,6 +83,18 @@ export const liveApi = {
       if (!res.ok) { const t = await res.text().catch(() => res.statusText); throw new Error(`${res.status}: ${t}`); }
       return res.json();
     },
+
+    research: (id: number): Promise<{ brief: ResearchBrief | null }> =>
+      request(`/leads/${id}/research`),
+
+    approveResearch: (id: number, edits: ResearchApproval): Promise<ResearchBrief> =>
+      request(`/leads/${id}/research/approve`, { method: "POST", body: JSON.stringify(edits) }),
+
+    rejectResearch: (id: number): Promise<ResearchBrief> =>
+      request(`/leads/${id}/research/reject`, { method: "POST" }),
+
+    rerunResearch: (id: number): Promise<{ brief: ResearchBrief | null }> =>
+      request(`/leads/${id}/research/rerun`, { method: "POST" }),
 
     sequence: (id: number): Promise<SequenceTimeline> =>
       request(`/leads/${id}/sequence`),
