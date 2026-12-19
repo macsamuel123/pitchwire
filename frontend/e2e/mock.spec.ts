@@ -7,6 +7,7 @@ const PAGES = [
   { path: "/capabilities", name: "capabilities" },
   { path: "/noise-gate", name: "noise-gate" },
   { path: "/outreach", name: "outreach" },
+  { path: "/content", name: "content" },
   { path: "/settings", name: "settings" },
   { path: "/spend", name: "spend" },
 ];
@@ -388,4 +389,29 @@ test("M23-C8: a research brief can be edited and approved, with every claim link
   await phonePage.getByTestId("research-panel").scrollIntoViewIfNeeded();
   await phonePage.screenshot({ path: `${SHOTS}/research-phone.png`, fullPage: true });
   await phone.close();
+});
+
+test("M24-C5: draft, edit and approve a post on mock data", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/content");
+  await expect(page.getByRole("heading", { name: "Content" })).toBeVisible();
+  const editor = page.getByTestId("post-editor");
+  await expect(editor).toHaveAttribute("data-status", "draft");
+  await page.getByTestId("draft-topic").selectOption({ index: 1 });
+  await page.getByTestId("draft-button").click();
+  await expect(page.getByTestId("post-row")).toHaveCount(3);
+  await page.getByTestId("post-title").fill("An edited title");
+  await expect(page.getByTestId("post-approve")).toBeDisabled(); // unsaved edits block approval
+  await page.getByTestId("post-save").click();
+  await expect(page.getByTestId("post-approve")).toBeEnabled();
+  await page.getByTestId("post-approve").click();
+  await expect(editor).toHaveAttribute("data-status", "approved");
+  await expect(page.getByTestId("post-status")).toHaveText("Approved");
+});
+
+test("M24-C5: the sidebar has a Content link", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByTestId("sidebar").getByRole("link", { name: "Content" }).click();
+  await expect(page).toHaveURL(/\/content$/);
 });

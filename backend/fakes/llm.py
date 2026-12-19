@@ -13,6 +13,12 @@ EMBEDDING_DIMS = 1536
 
 # Canned replies by feature, shaped like what each caller parses.
 CANNED: dict[str, str] = {
+    "content_blog": (
+        "TITLE: A fake post about the topic\n"
+        "SUMMARY: Fake summary in one sentence.\n"
+        "---\n"
+        "A fake opening paragraph.\n\n## A fake heading\n\nA fake point."
+    ),
     "reply_classifier": json.dumps({"category": "interested", "reason": "Fake: wants to talk."}),
     "followup": "Hi,\n\nFollowing up on my last note with one more idea. Fake body.\n\nAvery",
     "noise_gate": json.dumps({"confidence": 0.9, "reason": "Fake: reads as a direct employer."}),

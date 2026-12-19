@@ -48,6 +48,24 @@ class OutreachSettings(Strict):
     out_of_office_delay_business_days: int = Field(default=5, ge=1, le=30)
 
 
+class ContentSettings(Strict):
+    # The content calendar (M24): blog posts drafted from these topics, approved by a person.
+    enabled: bool = False
+    # A new draft is due this many days after the newest one that wasn't rejected.
+    cadence_days: int = Field(default=7, ge=1, le=60)
+    # Who the posts are for, in plain words ("operations managers at guard companies").
+    audience: str = ""
+    topics: list[NonEmpty] = []
+    length_words: int = Field(default=700, ge=200, le=2000)
+
+    @model_validator(mode="after")
+    def _topics_when_enabled(self) -> ContentSettings:
+        if self.enabled and not self.topics:
+            raise ValueError("topics: at least one topic is required when content is enabled")
+        _no_duplicates(list(self.topics), "topics")
+        return self
+
+
 class Company(Strict):
     name: NonEmpty
     tagline: str = ""
@@ -62,6 +80,7 @@ class Company(Strict):
     banned_strings: list[NonEmpty] = []
     matching: Matching = Matching()
     outreach: OutreachSettings = OutreachSettings()
+    content: ContentSettings = Field(default_factory=lambda: ContentSettings())
 
 
 # ── case_studies.json ─────────────────────────────────────────────────────────

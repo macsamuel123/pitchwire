@@ -22,6 +22,9 @@ import type {
   ReplyCategory,
   InboxPollResult,
   ResearchBrief,
+  ContentCalendar,
+  ContentEdit,
+  ContentPost,
   ResearchApproval,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
@@ -274,6 +277,25 @@ export const liveApi = {
   blacklist: {
     add: (name: string, type = "company"): Promise<{ id: number; name: string; type: string }> =>
       request("/blacklist/", { method: "POST", body: JSON.stringify({ name, type }) }),
+  },
+
+  // ── Content (M24) ───────────────────────────────────────────────────────────
+
+  content: {
+    calendar: (): Promise<ContentCalendar> =>
+      request("/content/"),
+
+    draft: (topic?: string): Promise<ContentPost> =>
+      request("/content/draft", { method: "POST", body: JSON.stringify({ topic: topic || null }) }),
+
+    update: (id: number, edit: ContentEdit): Promise<ContentPost> =>
+      request(`/content/${id}`, { method: "PUT", body: JSON.stringify(edit) }),
+
+    approve: (id: number): Promise<ContentPost> =>
+      request(`/content/${id}/approve`, { method: "POST" }),
+
+    reject: (id: number): Promise<ContentPost> =>
+      request(`/content/${id}/reject`, { method: "POST" }),
   },
 
   // ── Capabilities ────────────────────────────────────────────────────────────

@@ -7,9 +7,11 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { Capability, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
+import type { Capability, ContentPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
 import {
   MOCK_CAPABILITIES,
+  MOCK_CONTENT,
+  MOCK_CONTENT_TOPICS,
   MOCK_CONFIG,
   MOCK_LEADS,
   MOCK_FOLLOWUPS,
@@ -31,6 +33,7 @@ const decks: PitchDeck[] = [];
 let followups: FollowupDraft[] = structuredClone(MOCK_FOLLOWUPS);
 let replies: Reply[] = structuredClone(MOCK_REPLIES);
 let research: Record<number, ResearchBrief> = structuredClone(MOCK_RESEARCH);
+let content: ContentPost[] = structuredClone(MOCK_CONTENT);
 const stopped = new Map<number, string>();
 
 /** Restore every fixture (used by tests). */
@@ -42,6 +45,7 @@ export function resetMocks(): void {
   followups = structuredClone(MOCK_FOLLOWUPS);
   replies = structuredClone(MOCK_REPLIES);
   research = structuredClone(MOCK_RESEARCH);
+  content = structuredClone(MOCK_CONTENT);
   stopped.clear();
 }
 
@@ -507,4 +511,57 @@ export const mockApi: Api = {
       capabilities = capabilities.filter((c) => c.id !== id);
     },
   },
+  content: {
+    calendar: async () =>
+      resolve({
+        enabled: true,
+        cadence_days: 7,
+        topics: MOCK_CONTENT_TOPICS,
+        next_due_at: "2026-12-25T16:00:00Z",
+        posts: [...content].sort((a, b) => b.id - a.id),
+      }),
+    draft: async (topic) => {
+      const chosen = topic || MOCK_CONTENT_TOPICS[2];
+      const post: ContentPost = {
+        id: Math.max(0, ...content.map((p) => p.id)) + 1,
+        kind: "blog",
+        status: "draft",
+        topic: chosen,
+        title: chosen,
+        slug: chosen.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
+        summary: "A mock draft written on demand.",
+        body_markdown: `A mock draft about: ${chosen}.\n\n## First point\n\nSome detail.`,
+        warnings: [],
+        created_at: now(),
+        updated_at: now(),
+        reviewed_at: null,
+      };
+      content.push(post);
+      return resolve(post);
+    },
+    update: async (id, edit) => {
+      const post = findPost(id);
+      Object.assign(post, edit, { status: "draft", updated_at: now(), reviewed_at: null });
+      return resolve(post);
+    },
+    approve: async (id) => {
+      const post = findPost(id);
+      if (post.status !== "draft") throw new Error(`409: Only a draft can be approved; this one is ${post.status}`);
+      if (post.warnings.length) throw new Error("409: Fix the flagged phrases before approving");
+      Object.assign(post, { status: "approved", reviewed_at: now() });
+      return resolve(post);
+    },
+    reject: async (id) => {
+      const post = findPost(id);
+      if (post.status !== "draft") throw new Error(`409: Only a draft can be rejected; this one is ${post.status}`);
+      Object.assign(post, { status: "rejected", reviewed_at: now() });
+      return resolve(post);
+    },
+  },
 };
+
+function findPost(id: number): ContentPost {
+  const post = content.find((p) => p.id === id);
+  if (!post) throw new Error(`404: post ${id} not found`);
+  return post;
+}

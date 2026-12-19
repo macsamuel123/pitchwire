@@ -65,7 +65,7 @@ for (const { label, options } of VIEWPORTS) {
 
 // A page wider than the phone makes the browser zoom out, which pushes fixed overlays
 // (modals, the bottom bar) off-centre. Keep every route within the screen width.
-const ROUTES = ["/", "/leads", "/leads/1", "/capabilities", "/noise-gate", "/outreach", "/settings", "/spend"];
+const ROUTES = ["/", "/leads", "/leads/1", "/capabilities", "/noise-gate", "/outreach", "/content", "/settings", "/spend"];
 
 for (const path of ROUTES) {
   test(`${path} has no sideways overflow on a phone`, async ({ browser, baseURL }) => {

@@ -74,6 +74,11 @@ const ARGS: Record<string, unknown[]> = {
     },
   ],
   "capabilities.delete": [1],
+  "content.calendar": [],
+  "content.draft": ["A topic"],
+  "content.update": [1, { title: "t", summary: "s", body_markdown: "b" }],
+  "content.approve": [1],
+  "content.reject": [2],
 };
 
 describe("api in mock mode", () => {

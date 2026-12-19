@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   ListFilter,
   Send,
+  PenLine,
   BookOpen,
   ShieldAlert,
   Settings,
@@ -22,6 +23,7 @@ const NAV_SECTIONS = [
       { href: "/",            label: "Overview",       icon: LayoutDashboard },
       { href: "/leads",       label: "Lead Pipeline",  icon: ListFilter,  badge: 3 },
       { href: "/outreach",    label: "Outreach",       icon: Send,        badge: "replies" as const },
+      { href: "/content",     label: "Content",        icon: PenLine },
     ],
   },
   {
