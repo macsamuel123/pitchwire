@@ -32,6 +32,7 @@ Conventions: keys are `snake_case`; signal keys are `UPPER_SNAKE`; region keys a
 | `sender` | yes | Who the email comes from: `name`, `email` and `postal_address`. Anti-spam laws require a real postal address. |
 | `services` | no | A list of what you sell; the pitch picks the relevant ones. |
 | `tone` | no | How your emails should sound, in plain words. |
+| `call_to_action` | no | The ask every pitch ends with, in your words (for example "a free 30-day pilot on one site"). Empty uses the built-in ask: a walkthrough of relevant past work. |
 | `region` | yes | Your own region key (for example `CA`). The sender's region rules always apply. |
 | `banned_strings` | no | Terms that must never appear in tracked files (for example a former employer's name). Keep real terms out of the repo; use the `BANNED_STRINGS` env var or a git-ignored `.banned-strings` file for those. |
 | `matching` | no | `top_n`: how many case studies to match to each lead (default 3). |

@@ -55,6 +55,9 @@ class Company(Strict):
     sender: Sender
     services: list[NonEmpty] = []
     tone: str = ""
+    # The ask every pitch ends with, in your words (for example "a free 30-day pilot on one
+    # site"). Empty: the pitch uses its built-in call to action.
+    call_to_action: str = ""
     region: IsoCountry
     banned_strings: list[NonEmpty] = []
     matching: Matching = Matching()

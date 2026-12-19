@@ -12,8 +12,8 @@ What we do:
 
 == The prospect ==
 Company: {{ lead.company_name }}
-Role they are hiring for: {{ job.title }}
-{% if job.tech_stack %}
+{% if job.title %}Role they are hiring for: {{ job.title }}
+{% endif %}{% if job.tech_stack %}
 Tools mentioned in the posting: {{ job.tech_stack | join(", ") }}
 {% endif %}
 Their likely problem: {{ lead.pain_point_summary or "not identified yet" }}
@@ -37,14 +37,16 @@ Why reach out now: {{ account_research.angle }}
 {% endfor %}
 
 == Call to action ==
-{% if cta_type == "strategy_call" %}
+{% if company.call_to_action %}
+{{ company.call_to_action }}
+{% elif cta_type == "strategy_call" %}
 Offer a 15-minute call to talk through their situation.
 {% else %}
 Offer a short walkthrough of a relevant piece of work we did for a similar company.
 {% endif %}
 
 == Greeting ==
-{% if lead.contact_name %}Hi {{ lead.contact_name }},{% else %}Hi,{% endif %}
+{% if lead.contact_name %}Hi {{ lead.contact_name.split(" ")[0] }},{% else %}Hi,{% endif %}
 
 
 Output only the email body. No subject line and no notes.

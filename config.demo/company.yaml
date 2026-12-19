@@ -13,6 +13,8 @@ services:
   - Transport and carrier performance reporting
   - Operations data platforms and dashboards
 tone: Plain, specific and practical. Lead with the operational problem, not the technology.
+# Optional: the ask every pitch ends with. Empty uses the built-in call to action.
+call_to_action: ""
 region: CA
 # Terms that must never appear in tracked files (checked from M13). Keep real terms out of the
 # repo: use the BANNED_STRINGS env var or a gitignored .banned-strings file for those.

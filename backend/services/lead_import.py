@@ -124,6 +124,7 @@ def _create(db: Session, row: dict[str, str], company: str, domain: str) -> mode
         job_url=None,
         source=SOURCE,
         raw_jd=notes or None,
+        pain_point_summary=notes[:500] or None,  # the operator's notes reach the pitch
         company_domain=domain,
         dedupe_key=dedupe.lead_key(company, f"https://{domain}"),
         signal_category=signal_detector.classify(f"{company} {notes}"),

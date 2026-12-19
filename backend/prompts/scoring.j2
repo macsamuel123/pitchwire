@@ -2,8 +2,8 @@ Score {{ lead.company_name }} as a prospect for {{ company.name }}, using the "{
 
 == The prospect ==
 Company: {{ lead.company_name }}
-Role they are hiring for: {{ job.title }}
-{% if job.tech_stack %}
+{% if job.title %}Role they are hiring for: {{ job.title }}
+{% endif %}{% if job.tech_stack %}
 Tools mentioned: {{ job.tech_stack | join(", ") }}
 {% endif %}
 Problem detected: {{ lead.pain_point_summary or "not identified yet" }}
