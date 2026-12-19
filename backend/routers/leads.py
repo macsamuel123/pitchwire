@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 import models
@@ -18,6 +19,7 @@ from services import (
     matcher,
     noise_gate,
     pipeline,
+    research_agent,
     scorer,
     signal_detector,
 )
@@ -146,6 +148,78 @@ async def verify_email(lead_id: int, db: Session = Depends(get_db)):
     await email_verifier.verify(db, lead.contact_email, force=True)
     db.refresh(lead)
     return _detail(db, lead)
+
+
+class ResearchApproval(BaseModel):
+    removed_claims: List[int] = []
+    angle: Optional[str] = None
+
+
+def _research_target(db: Session, lead_id: int) -> models.Lead:
+    lead = _get_or_404(db, lead_id)
+    if lead.status in (models.LeadStatus.SENT, models.LeadStatus.REJECTED):
+        raise HTTPException(
+            status_code=409, detail=f"This lead is {lead.status.value}; its pitch is final"
+        )
+    return lead
+
+
+def _brief_or_404(db: Session, lead_id: int) -> models.ResearchBrief:
+    row = research_agent.latest(db, lead_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="No research brief for this lead")
+    return row
+
+
+@router.get("/{lead_id}/research")
+def get_research(lead_id: int, db: Session = Depends(get_db)):
+    """The latest research brief, or null (M23-C8)."""
+    _get_or_404(db, lead_id)
+    row = research_agent.latest(db, lead_id)
+    return {"brief": research_agent.as_dict(row) if row else None}
+
+
+async def _review(db: Session, lead_id: int, status: str, edits: ResearchApproval | None):
+    lead = _research_target(db, lead_id)
+    row = _brief_or_404(db, lead_id)
+    try:
+        research_agent.review(
+            db,
+            row,
+            status,
+            removed_claims=edits.removed_claims if edits else None,
+            angle=edits.angle if edits else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    await pipeline.run_stage(db, lead, "pitch")
+    return research_agent.as_dict(row)
+
+
+@router.post("/{lead_id}/research/approve")
+@budget.run_scoped("api:research_approve")
+async def approve_research(lead_id: int, body: ResearchApproval, db: Session = Depends(get_db)):
+    """Approve the brief (minus removed claims, with an edited angle) and write the pitch."""
+    return await _review(db, lead_id, "approved", body)
+
+
+@router.post("/{lead_id}/research/reject")
+@budget.run_scoped("api:research_reject")
+async def reject_research(lead_id: int, db: Session = Depends(get_db)):
+    """Reject the brief and write the pitch without it (M23-C7)."""
+    return await _review(db, lead_id, "rejected", None)
+
+
+@router.post("/{lead_id}/research/rerun")
+@budget.run_scoped("api:research_rerun")
+async def rerun_research(lead_id: int, db: Session = Depends(get_db)):
+    """Research the company again; the new brief waits for review."""
+    lead = _research_target(db, lead_id)
+    if not research_agent.enabled():
+        raise HTTPException(status_code=409, detail="Research is off in this deployment's config")
+    await pipeline.run_stage(db, lead, "research")
+    row = research_agent.latest(db, lead_id)
+    return {"brief": research_agent.as_dict(row) if row else None}
 
 
 @router.get("/{lead_id}/sequence")

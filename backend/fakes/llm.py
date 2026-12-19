@@ -46,20 +46,44 @@ class FakeLLM:
     calls: list[dict[str, Any]] = field(default_factory=list)
     # Tests may set a reply per feature here to simulate a misbehaving model.
     overrides: dict[str, str] = field(default_factory=dict)
+    # Replies used in order, one per call, before overrides (multi-step features in tests).
+    scripts: dict[str, list[str]] = field(default_factory=dict)
 
     def complete(
         self, *, model: str, system: str | None, prompt: str, max_tokens: int, feature: str
     ) -> tuple[str, int, int]:
         self.calls.append({"model": model, "feature": feature, "prompt": prompt, "system": system})
-        if feature in self.overrides:
+        if self.scripts.get(feature):
+            text = self.scripts[feature].pop(0)
+        elif feature in self.overrides:
             text = self.overrides[feature]
         elif feature == "scoring":
             text = _scoring_reply(prompt)
+        elif feature == "research":
+            text = _research_reply(prompt)
         else:
             text = CANNED.get(feature, f"Fake {feature} response.")
         input_tokens = math.ceil((len(system or "") + len(prompt)) / 4)
         output_tokens = min(max_tokens, math.ceil(len(text) / 4))
         return text, input_tokens, output_tokens
+
+
+def _research_reply(prompt: str) -> str:
+    """Read the company's website first, then write a brief citing it."""
+    website = re.search(r"^WEBSITE: (https?://\S+)", prompt, re.M)
+    if "RESULT[" not in prompt and website:
+        return json.dumps({"tool": "fetch_company_page", "args": {"url": website.group(1)}})
+    source = website.group(1) if website else "https://unknown.example"
+    return json.dumps(
+        {
+            "brief": {
+                "summary": "Fake brief: the company runs sites around the clock.",
+                "angle": "Night shifts are hard to cover.",
+                "claims": [{"text": "Hiring for night shifts.", "source_url": source}],
+                "case_study_id": None,
+            }
+        }
+    )
 
 
 def _scoring_reply(prompt: str) -> str:

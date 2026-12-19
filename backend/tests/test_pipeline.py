@@ -341,7 +341,12 @@ def test_no_enrichment_keys_skips_contact_M14_C6(db: Session, no_enrichment: Non
     lead = _lead(db)
     with budget.run_scope("api:test_pipeline"):
         result = asyncio.run(pipeline.run_pipeline(db, lead))
-    assert result == {"scoring": "done", "contact": "skipped", "pitch": "done"}
+    assert result == {
+        "scoring": "done",
+        "contact": "skipped",
+        "research": "skipped",
+        "pitch": "done",
+    }
 
 
 def test_provider_429_fails_only_that_stage_M14_C6(
@@ -360,7 +365,12 @@ def test_provider_429_fails_only_that_stage_M14_C6(
     monkeypatch.setattr(contact_finder, "find_contact", _429)
     with budget.run_scope("api:test_pipeline"):
         result = asyncio.run(pipeline.run_pipeline(db, lead))
-    assert result == {"scoring": "done", "contact": "failed", "pitch": "done"}
+    assert result == {
+        "scoring": "done",
+        "contact": "failed",
+        "research": "skipped",
+        "pitch": "done",
+    }
     stage = next(s for s in pipeline.stages(db, lead.id) if s["stage"] == "contact")
     assert stage["error"] == "Apollo returned HTTP 429"
 
@@ -385,7 +395,12 @@ def test_llm_failure_fails_scoring_and_pipeline_continues_M14_C6(
     lead = _lead(db)
     with budget.run_scope("api:test_pipeline"):
         result = asyncio.run(pipeline.run_pipeline(db, lead))
-    assert result == {"scoring": "failed", "contact": "skipped", "pitch": "done"}
+    assert result == {
+        "scoring": "failed",
+        "contact": "skipped",
+        "research": "skipped",
+        "pitch": "done",
+    }
 
 
 def test_retry_reruns_a_failed_stage_in_a_new_run_M14_C6(

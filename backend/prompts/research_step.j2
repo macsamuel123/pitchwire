@@ -1,0 +1,19 @@
+== The company ==
+COMPANY: {{ lead.company_name }}
+WEBSITE: {{ website or "unknown" }}
+HIRING FOR: {{ lead.job_title }}
+
+STEP {{ step }} OF {{ max_steps }}{% if step == max_steps %} (the last step: finish with the brief now){% endif %}
+
+== Results so far ==
+{% if not results %}
+(none yet)
+{% endif %}
+{% for r in results %}
+RESULT[{{ loop.index }}] {{ r.tool }} {{ r.argument }}
+<<<DATA
+{{ r.text }}
+DATA>>>
+
+{% endfor %}
+Your next step, as JSON only:

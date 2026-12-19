@@ -18,6 +18,16 @@ Tools mentioned in the posting: {{ job.tech_stack | join(", ") }}
 {% endif %}
 Their likely problem: {{ lead.pain_point_summary or "not identified yet" }}
 
+{% if account_research %}
+== Research on this company (checked by a person; use it, cite nothing else) ==
+Summary: {{ account_research.summary }}
+Why reach out now: {{ account_research.angle }}
+{% for claim in account_research.claims %}
+- {{ claim.text }}
+{% endfor %}
+{% if account_research.case_study_title %}Lead with this case study: {{ account_research.case_study_title }}{% endif %}
+
+{% endif %}
 == Our most relevant work ==
 {% for study in case_studies %}
 - {{ study.title }}: {{ study.outcome or study.summary }}{% if study.url %} ({{ study.url }}){% endif %}

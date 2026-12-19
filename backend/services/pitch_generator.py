@@ -45,9 +45,15 @@ class LeadContext:
         )
 
 
-def template_variables(lead: LeadContext, matches: Sequence[CaseStudyMatch]) -> dict[str, Any]:
-    """The variables every pitch and deck template receives: company, lead, job, case_studies."""
+def template_variables(
+    lead: LeadContext,
+    matches: Sequence[CaseStudyMatch],
+    research: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The variables every pitch and deck template receives: company, lead, job, case_studies,
+    and account_research (an approved brief, or None)."""
     return {
+        "account_research": research,
         "company": get_config().company,
         "lead": {
             "company_name": lead.company_name,
@@ -60,10 +66,13 @@ def template_variables(lead: LeadContext, matches: Sequence[CaseStudyMatch]) -> 
 
 
 def build_prompts(
-    lead: LeadContext, matches: Sequence[CaseStudyMatch], cta_type: str = "dashboard_demo"
+    lead: LeadContext,
+    matches: Sequence[CaseStudyMatch],
+    cta_type: str = "dashboard_demo",
+    research: dict[str, Any] | None = None,
 ) -> tuple[str, str]:
     """Return (system, user) prompts for a pitch."""
-    variables = template_variables(lead, matches)
+    variables = template_variables(lead, matches, research)
     cta = cta_type if cta_type in CTA_TYPES else CTA_TYPES[0]
     return (
         prompts.render("pitch_system.j2", **variables),
@@ -71,8 +80,14 @@ def build_prompts(
     )
 
 
-def generate(lead: Any, matches: Sequence[CaseStudyMatch], cta_type: str = "dashboard_demo") -> str:
-    """Write a pitch email for ``lead`` (a Lead row or LeadContext) using the matched work."""
+def generate(
+    lead: Any,
+    matches: Sequence[CaseStudyMatch],
+    cta_type: str = "dashboard_demo",
+    research: dict[str, Any] | None = None,
+) -> str:
+    """Write a pitch email for ``lead`` (a Lead row or LeadContext) using the matched work and,
+    if a human approved one, the research brief."""
     context = lead if isinstance(lead, LeadContext) else LeadContext.from_lead(lead)
-    system, user = build_prompts(context, matches, cta_type)
+    system, user = build_prompts(context, matches, cta_type, research)
     return llm.complete("pitch", user, max_tokens=PITCH_MAX_TOKENS, system=system)
