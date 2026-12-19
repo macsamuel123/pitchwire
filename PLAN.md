@@ -496,17 +496,18 @@ Before a pitch is written, an agent researches the company and writes a short br
 
 ## M17: Docs, quickstart and portability proof
 ui: false
+> **Owner decision (Dec 18): Next.js 15.** Next.js 14 no longer receives every security fix (open critical advisories, including remote code execution in image optimisation, are fixed only in 15.5.x), so M17 moves the frontend to Next.js 15.5 and React 19 before the first public deploy.
 This is BRD M8 (R19). It covers the README, the quickstart, the guide to adapting the app for a new firm, and proof that a different config changes behaviour end to end with no code change.
-- [ ] M17-C1: `README.md` is rewritten for a generic consultancy. A test asserts that every image path in the README exists. The README includes:
+- [x] M17-C1: `README.md` is rewritten for a generic consultancy. A test asserts that every image path in the README exists. The README includes:
   - a Mermaid architecture diagram;
   - a quickstart using `config.demo/` (`docker compose up db`, `make install migrate seed dev`);
   - the `make` commands;
   - the env vars;
   - the `API_TOKEN`/proxy setup;
   - screenshots taken from `frontend/e2e/__screenshots__/`.
-- [ ] M17-C2: `docs/CONFIGURING.md`, the "adapt it to your firm" guide, documents every config file and field. A test walks the Pydantic schemas and asserts every field name and every compliance rule `type` is mentioned.
-- [ ] M17-C3: A portability test sets `CONSULTANCY_CONFIG` to `acme_legal_ops` and uses fake providers. A fixed legal-ops posting run through the API pipeline yields that config's signal key, scoring pack, matched case study and compliance result. `GET /config/public` returns that config's name.
-- [ ] M17-C4: The `Dockerfile` copies `config.demo/` into the image and sets `CONSULTANCY_CONFIG` to its absolute path. A test parses the Dockerfile for the `COPY config.demo` and `ENV CONSULTANCY_CONFIG` lines. `backend/Procfile` and `backend/railway.json` are deleted. Fly.io (backend) and Vercel (frontend) are the only deploy configs.
+- [x] M17-C2: `docs/CONFIGURING.md`, the "adapt it to your firm" guide, documents every config file and field. A test walks the Pydantic schemas and asserts every field name and every compliance rule `type` is mentioned.
+- [x] M17-C3: A portability test sets `CONSULTANCY_CONFIG` to `acme_legal_ops` and uses fake providers. A fixed legal-ops posting run through the API pipeline yields that config's signal key, scoring pack, matched case study and compliance result. `GET /config/public` returns that config's name.
+- [x] M17-C4: The `Dockerfile` copies `config.demo/` into the image and sets `CONSULTANCY_CONFIG` to an absolute path; a `CONFIG_DIR` build argument (default `config.demo`) bakes in a real, git-ignored config instead. A `.dockerignore` keeps `.env`, `.venv` and local databases out of the image, and `fly.toml` keeps one machine up for the scheduler. A test parses the Dockerfile for the `COPY config.demo` and `ENV CONSULTANCY_CONFIG` lines. `backend/Procfile` and `backend/railway.json` are deleted. Fly.io (backend) and Vercel (frontend) are the only deploy configs.
 
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
