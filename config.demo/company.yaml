@@ -32,3 +32,15 @@ outreach:
     - after_business_days: 5
   require_approval: true
   out_of_office_delay_business_days: 5
+
+# The content calendar (M24): blog posts drafted from these topics. Each draft waits for a
+# person to edit and approve it; nothing is published from here yet.
+content:
+  enabled: true
+  cadence_days: 7
+  audience: Operations and planning managers at distributors and 3PLs
+  topics:
+    - Why demand forecasts drift after a promotion
+    - "Warehouse slotting: the cheapest fix nobody schedules"
+    - What a planner's Monday looks like with clean data
+  length_words: 700

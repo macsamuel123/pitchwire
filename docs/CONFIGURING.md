@@ -37,6 +37,7 @@ Conventions: keys are `snake_case`; signal keys are `UPPER_SNAKE`; region keys a
 | `banned_strings` | no | Terms that must never appear in tracked files (for example a former employer's name). Keep real terms out of the repo; use the `BANNED_STRINGS` env var or a git-ignored `.banned-strings` file for those. |
 | `matching` | no | `top_n`: how many case studies to match to each lead (default 3). |
 | `outreach` | no | Follow-up settings, below. |
+| `content` | no | The content calendar, below. Off unless you turn it on. |
 
 `outreach`:
 
@@ -47,6 +48,18 @@ Conventions: keys are `snake_case`; signal keys are `UPPER_SNAKE`; region keys a
 | `out_of_office_delay_business_days` | `5` | An automatic out-of-office reply holds the next follow-up this many business days (1–30). |
 
 Any reply, bounce or unsubscribe stops a lead's sequence for good.
+
+`content` (M24):
+
+| Field | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | `true` turns on the Content page and the scheduled drafts. |
+| `cadence_days` | `7` | A new draft is due this many days (1–60) after the newest post that wasn't rejected. |
+| `audience` | `""` | Who the posts are for, in plain words. |
+| `topics` | `[]` | The topics to write about, used least recently first. At least one is required when `enabled` is `true`. |
+| `length_words` | `700` | Rough length of each post (200–2000). |
+
+Every draft waits for a person. Editing a post sends it back for review, and a post that contains any of `banned_strings` can't be approved until they are removed. Nothing is published yet (M25).
 
 ## case_studies.json
 

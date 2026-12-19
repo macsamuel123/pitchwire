@@ -440,3 +440,39 @@ export interface ComplianceCheck {
   passed: boolean;
   recipient_country: string | null;
 }
+
+// ── Content (M24) ─────────────────────────────────────────────────────────────
+
+export type ContentStatus = "draft" | "approved" | "rejected";
+
+/** A blog post the AI drafted; a person edits and approves it before anything publishes. */
+export interface ContentPost {
+  id: number;
+  kind: "blog";
+  status: ContentStatus;
+  topic: string;
+  title: string;
+  slug: string;
+  summary: string;
+  body_markdown: string;
+  /** Banned or risky phrases found in the text; approval is blocked while any remain. */
+  warnings: string[];
+  created_at: string;
+  updated_at: string;
+  reviewed_at: string | null;
+}
+
+/** The content calendar: settings from the config plus every post, newest first. */
+export interface ContentCalendar {
+  enabled: boolean;
+  cadence_days: number;
+  topics: string[];
+  next_due_at: string | null;
+  posts: ContentPost[];
+}
+
+export interface ContentEdit {
+  title: string;
+  summary: string;
+  body_markdown: string;
+}

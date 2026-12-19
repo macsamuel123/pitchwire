@@ -30,7 +30,20 @@ from routers import (
     static_files,
     suppressions,
 )
-from services import budget, compliance, followups, inbox, job_searcher, llm, providers, replies
+from routers import (
+    content as content_router,
+)
+from services import (
+    budget,
+    compliance,
+    content,
+    followups,
+    inbox,
+    job_searcher,
+    llm,
+    providers,
+    replies,
+)
 from services.errors import IllegalTransition, ProviderError
 
 logging.basicConfig(level=logging.INFO)
@@ -89,6 +102,26 @@ async def scheduled_inbox(name: str = "cron:inbox") -> None:
         llm.flush()
 
 
+async def scheduled_content(name: str = "cron:content") -> None:
+    """Draft the next blog post when one is due (M24-C6), in its own capped run."""
+    import db as app_db
+
+    if not content.settings().enabled:
+        return
+    db = app_db.SessionLocal()
+    try:
+        with budget.run_scope(name):
+            post = content.run(db)
+        logger.info("Content: %s", f"drafted post {post.id}" if post else "nothing due")
+    except budget.BudgetExceeded as exc:
+        logger.error("Scheduled content draft stopped: %s", exc)
+    except ProviderError:
+        logger.exception("Scheduled content draft failed")
+    finally:
+        db.close()
+        llm.flush()
+
+
 def _mark_interrupted_runs() -> None:
     """A search run still queued or running at startup died with the last server (M14-C9)."""
     import db as app_db
@@ -133,9 +166,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             id="inbox",
             replace_existing=True,
         )
+        scheduler.add_job(
+            scheduled_content,
+            "interval",
+            hours=6,
+            id="content",
+            replace_existing=True,
+        )
         scheduler.start()
         logger.info(
-            "APScheduler started: job search every 6 hours, follow-ups hourly, inbox every 15 min"
+            "APScheduler started: job search every 6 hours, follow-ups hourly, inbox every"
+            " 15 min, content check every 6 hours"
         )
     if _flag("SEARCH_ON_STARTUP"):
         asyncio.create_task(scheduled_search("cron:startup_search"))
@@ -233,6 +274,7 @@ app.include_router(noise_gate.log_router)
 app.include_router(suppressions.router)
 app.include_router(suppressions.unsubscribe_router)
 app.include_router(spend.router)
+app.include_router(content_router.router)
 app.include_router(config_public.router)
 app.include_router(static_files.router)
 

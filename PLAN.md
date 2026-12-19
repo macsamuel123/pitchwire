@@ -509,6 +509,31 @@ This is BRD M8 (R19). It covers the README, the quickstart, the guide to adaptin
 - [x] M17-C3: A portability test sets `CONSULTANCY_CONFIG` to `acme_legal_ops` and uses fake providers. A fixed legal-ops posting run through the API pipeline yields that config's signal key, scoring pack, matched case study and compliance result. `GET /config/public` returns that config's name.
 - [x] M17-C4: The `Dockerfile` copies `config.demo/` into the image and sets `CONSULTANCY_CONFIG` to an absolute path; a `CONFIG_DIR` build argument (default `config.demo`) bakes in a real, git-ignored config instead. A `.dockerignore` keeps `.env`, `.venv` and local databases out of the image, and `fly.toml` keeps one machine up for the scheduler. A test parses the Dockerfile for the `COPY config.demo` and `ENV CONSULTANCY_CONFIG` lines. `backend/Procfile` and `backend/railway.json` are deleted. Fly.io (backend) and Vercel (frontend) are the only deploy configs.
 
+## M24: Content calendar and blog drafts
+ui: true
+> **Owner decision (Dec 19): Pitchwire becomes a full growth engine.** Outbound email is joined by content: blog posts first, then publishing, LinkedIn, audio and video, built in that order from easiest to hardest (M24–M28). Every channel keeps the same rule as outreach: the AI drafts, a person approves, and only then does anything go out. This adds one route, `/content`, to the layout (INV-15 updated).
+
+- [x] M24-C1: `company.yaml` gains `content`: `enabled` (default false), `cadence_days` (1–60, default 7), `audience`, `topics` (required when enabled, no duplicates) and `length_words` (200–2000). The schema, `config.demo`, `acme_legal_ops` and docs/CONFIGURING.md are updated in the same PR.
+- [x] M24-C2: `content.draft` writes one post with one `llm.complete(feature="content_blog")` call from `prompts/content_blog.j2`. Topics rotate least recently used first unless one is chosen. Slugs are unique.
+- [x] M24-C3: A reply not in the TITLE/SUMMARY/--- shape is a `ProviderError` (502) and stores nothing.
+- [x] M24-C4: Status is `draft|approved|rejected`. Only a draft can be approved or rejected; editing puts a post back to draft; a rejected post can't be edited.
+- [x] M24-C5: A post containing any `banned_strings` (case-insensitive) can't be approved until they are removed. The `/content` page lists posts and edits, approves and rejects them: mock data first, a Playwright mock test, and desktop and phone screenshots.
+- [x] M24-C6: A scheduler job (every 6 hours, only with `SCHEDULER_ENABLED`) drafts a post when `cadence_days` have passed since the newest post that wasn't rejected, in its own capped run.
+- [x] M24-C7: With content off, the page says so, drafting returns 409, and the schedule makes no LLM calls.
+- [x] M24-C8: Migration 015 adds `content_posts` with a working downgrade (roundtrip test).
+
+## M25: Publish approved posts to a Postgres table (Supabase and others)
+- Approved posts are written to a table in the company's own Postgres database (Supabase, which Lovable sites use, or any other Postgres) through one connector, with a SQL file to create the table. Publishing is idempotent and can be undone. The destination is a new `publishing` provider kind on the allow-list.
+
+## M26: Topic research and verification
+- Proposed topics from what competitors and the market are writing about, added to the backlog for approval; a verification pass on each draft (unsupported claims, tone) before review.
+
+## M27: LinkedIn posts
+- An approved post becomes a LinkedIn post, approved again before it goes out through the official API. Needs LinkedIn API access, which LinkedIn must approve first.
+
+## M28: Audio and video
+- Narration (ElevenLabs) and short video for approved posts, each with its own spend cap and approval. Reverses the earlier removal of video (decision 7) for this purpose only.
+
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
 This is BRD M7 (R18). It adds a small labelled lead set and a config-driven script that compares models and prompts on scoring and pitch quality, with results sent to Langfuse.
@@ -542,5 +567,5 @@ Builds on M12 and M16; independent of M17 and M18. The noise gate learns to clas
 - **Open and click tracking** beyond the existing manual `mark-opened` endpoint. Reply tracking is M22.
 - **Automated data-retention purges** of contact records.
 - **Rewriting git history.** Squashing to one commit before the repo goes public is an owner action (BRD R20), done after M13.
-- **Visual redesign.** Layout, components and styling stay. The only addition is the `/spend` page.
+- **Visual redesign.** Layout, components and styling stay. The only additions are the `/spend` and `/content` pages.
 - **A "LinkedIn-ready" README.** M17 builds the README, but how it reads is the owner's judgement and is not tested.

@@ -42,7 +42,12 @@ def test_scheduler_flag_registers_job_without_running_it_M1_C5(
     monkeypatch.delenv("SEARCH_ON_STARTUP", raising=False)
     with TestClient(main.app):
         job_ids = [job.id for job in main.app.state.scheduler.get_jobs()]
-    assert sorted(job_ids) == ["followups", "inbox", "job_search"]  # M21-C6, M22-C5
+    assert sorted(job_ids) == [
+        "content",
+        "followups",
+        "inbox",
+        "job_search",
+    ]  # M21-C6, M22-C5, M24-C6
     assert fake_search == []
 
 

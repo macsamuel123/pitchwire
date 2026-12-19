@@ -1,4 +1,4 @@
-import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply, ResearchBrief } from "../types";
+import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply, ResearchBrief, ContentPost } from "../types";
 
 export { MOCK_LEADS, MOCK_SCORE, MOCK_STATS } from "./leads";
 
@@ -406,3 +406,44 @@ export const MOCK_RESEARCH: Record<number, ResearchBrief> = {
     reviewed_at: null,
   },
 };
+
+// ── Content (M24) ─────────────────────────────────────────────────────────────
+
+export const MOCK_CONTENT_TOPICS = [
+  "Why demand forecasts drift after a promotion",
+  "Warehouse slotting: the cheapest fix nobody schedules",
+  "What a planner's Monday looks like with clean data",
+];
+
+export const MOCK_CONTENT: ContentPost[] = [
+  {
+    id: 2,
+    kind: "blog",
+    status: "draft",
+    topic: MOCK_CONTENT_TOPICS[1],
+    title: "Warehouse slotting: the cheapest fix nobody schedules",
+    slug: "warehouse-slotting-the-cheapest-fix-nobody-schedules",
+    summary: "Most pick-path waste comes from slotting decisions made years ago. Here is how to spot it in an afternoon.",
+    body_markdown:
+      "Most warehouses were slotted once, when the building opened.\n\n## The signs\n\n- Pickers cross the floor for the top ten SKUs\n- Fast movers sit on the top shelf\n\n## A one-afternoon check\n\nExport last quarter's pick lines, rank SKUs by picks, and compare the top twenty with their locations.",
+    warnings: [],
+    created_at: "2026-12-18T16:00:00Z",
+    updated_at: "2026-12-18T16:00:00Z",
+    reviewed_at: null,
+  },
+  {
+    id: 1,
+    kind: "blog",
+    status: "approved",
+    topic: MOCK_CONTENT_TOPICS[0],
+    title: "Why demand forecasts drift after a promotion",
+    slug: "why-demand-forecasts-drift-after-a-promotion",
+    summary: "A promotion borrows demand from the weeks after it. Forecasts that ignore that keep over-ordering.",
+    body_markdown:
+      "A promotion doesn't only lift sales. It pulls them forward.\n\n## What goes wrong\n\nThe weeks after a promotion look weak, and a naive forecast reads that dip as a trend.\n\n## The fix\n\nFlag promotion weeks and model the dip that follows them.",
+    warnings: [],
+    created_at: "2026-12-11T16:00:00Z",
+    updated_at: "2026-12-11T17:30:00Z",
+    reviewed_at: "2026-12-11T17:30:00Z",
+  },
+];

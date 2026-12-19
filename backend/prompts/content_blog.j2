@@ -1,0 +1,32 @@
+Write a blog post for {{ company.name }}{% if company.website %} ({{ company.website }}){% endif %}.
+
+== Who we are ==
+{% for service in company.services %}
+- {{ service }}
+{% endfor %}
+
+== The post ==
+Topic: {{ topic }}
+{% if content.audience %}Written for: {{ content.audience }}{% endif %}
+Length: about {{ content.length_words }} words.
+{% if recent_titles %}
+
+Recent posts (don't repeat their angle):
+{% for title in recent_titles %}
+- {{ title }}
+{% endfor %}
+{% endif %}
+
+== How to write it ==
+- Lead with a real operational problem the reader recognises, then make one clear point.
+- Use short paragraphs and two to four "##" subheadings.
+- Teach something useful. Mention {{ company.name }} at most once, near the end, without a hard sell.
+- Don't invent customers, results, numbers, quotes or studies.
+{% if company.tone %}- Tone: {{ company.tone }}{% endif %}
+
+== Output format ==
+Reply in exactly this shape, with nothing before or after it:
+TITLE: <the post title, under 90 characters>
+SUMMARY: <one or two sentences for a preview card or social post>
+---
+<the post body in Markdown, without the title>

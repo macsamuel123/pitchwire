@@ -1,0 +1,102 @@
+"""The content calendar (M24): list, draft, edit, approve and reject posts. HTTP only."""
+
+from datetime import datetime
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from db import get_db
+from services import budget, content
+
+router = APIRouter(prefix="/content", tags=["content"])
+
+
+class Post(BaseModel):
+    id: int
+    kind: str
+    status: str
+    topic: str
+    title: str
+    slug: str
+    summary: str
+    body_markdown: str
+    warnings: list[str]
+    created_at: datetime
+    updated_at: datetime
+    reviewed_at: Optional[datetime]
+
+
+class Calendar(BaseModel):
+    enabled: bool
+    cadence_days: int
+    topics: list[str]
+    next_due_at: Optional[datetime]
+    posts: list[Post]
+
+
+class DraftRequest(BaseModel):
+    topic: Optional[str] = None
+
+
+class EditRequest(BaseModel):
+    title: str
+    summary: str
+    body_markdown: str
+
+
+def _post(db: Session, post_id: int):  # type: ignore[no-untyped-def]
+    try:
+        return content.get(db, post_id)
+    except content.ContentNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+def _out(post) -> Post:  # type: ignore[no-untyped-def]
+    return Post.model_validate(content.as_dict(post))
+
+
+@router.get("/", response_model=Calendar)
+def calendar(db: Session = Depends(get_db)) -> Calendar:
+    cfg = content.settings()
+    return Calendar(
+        enabled=cfg.enabled,
+        cadence_days=cfg.cadence_days,
+        topics=list(cfg.topics),
+        next_due_at=content.next_due_at(db),
+        posts=[_out(p) for p in content.posts(db)],
+    )
+
+
+@router.post("/draft", response_model=Post)
+@budget.run_scoped("api:content_draft")
+def draft(body: DraftRequest, db: Session = Depends(get_db)) -> Post:
+    try:
+        return _out(content.draft(db, body.topic))
+    except content.ContentDisabled as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.put("/{post_id}", response_model=Post)
+def edit(post_id: int, body: EditRequest, db: Session = Depends(get_db)) -> Post:
+    post = _post(db, post_id)
+    try:
+        content.update(db, post, body.title, body.summary, body.body_markdown)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _out(post)
+
+
+@router.post("/{post_id}/approve", response_model=Post)
+def approve(post_id: int, db: Session = Depends(get_db)) -> Post:
+    post = _post(db, post_id)
+    content.approve(db, post)
+    return _out(post)
+
+
+@router.post("/{post_id}/reject", response_model=Post)
+def reject(post_id: int, db: Session = Depends(get_db)) -> Post:
+    post = _post(db, post_id)
+    content.reject(db, post)
+    return _out(post)

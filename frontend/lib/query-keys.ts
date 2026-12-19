@@ -26,6 +26,7 @@ export const queryKeys = {
     queries: ["scraper", "queries"] as const,
   },
   spend: ["spend"] as const,
+  content: ["content"] as const,
   config: ["config", "public"] as const,
   media: {
     decks: (leadId: number) => ["media", "decks", leadId] as const,
