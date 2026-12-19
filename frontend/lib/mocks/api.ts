@@ -7,7 +7,7 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { Capability, ComplianceResult, FollowupDraft, Reply, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
+import type { Capability, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
 import {
   MOCK_CAPABILITIES,
   MOCK_CONFIG,
@@ -15,6 +15,7 @@ import {
   MOCK_FOLLOWUPS,
   MOCK_OUTREACH,
   MOCK_REPLIES,
+  MOCK_RESEARCH,
   MOCK_SCORE,
   MOCK_SPEND,
   mockSequence,
@@ -29,6 +30,7 @@ let queries: string[] = [...MOCK_QUERIES];
 const decks: PitchDeck[] = [];
 let followups: FollowupDraft[] = structuredClone(MOCK_FOLLOWUPS);
 let replies: Reply[] = structuredClone(MOCK_REPLIES);
+let research: Record<number, ResearchBrief> = structuredClone(MOCK_RESEARCH);
 const stopped = new Map<number, string>();
 
 /** Restore every fixture (used by tests). */
@@ -39,6 +41,7 @@ export function resetMocks(): void {
   decks.length = 0;
   followups = structuredClone(MOCK_FOLLOWUPS);
   replies = structuredClone(MOCK_REPLIES);
+  research = structuredClone(MOCK_RESEARCH);
   stopped.clear();
 }
 
@@ -224,6 +227,28 @@ export const mockApi: Api = {
       return resolve(lead);
     },
     importCsv: async (file) => resolve(importRows(parseCsv(await readText(file)))),
+    research: async (id) => resolve({ brief: research[id] ?? null }),
+    approveResearch: async (id, edits) => {
+      const brief = research[id];
+      if (!brief) throw new Error("404: No research brief for this lead");
+      brief.claims = brief.claims.filter((_, i) => !edits.removed_claims.includes(i));
+      if (edits.angle !== undefined) brief.angle = edits.angle;
+      brief.status = "approved";
+      brief.reviewed_at = now();
+      return resolve(brief);
+    },
+    rejectResearch: async (id) => {
+      const brief = research[id];
+      if (!brief) throw new Error("404: No research brief for this lead");
+      brief.status = "rejected";
+      brief.reviewed_at = now();
+      return resolve(brief);
+    },
+    rerunResearch: async (id) => {
+      const original = MOCK_RESEARCH[id];
+      if (original) research[id] = { ...structuredClone(original), id: original.id + 1 };
+      return resolve({ brief: research[id] ?? null });
+    },
     sequence: async (id) => resolve(mockSequence(id, followups, stopped.get(id) ?? null)),
     stopSequence: async (id) => {
       stopped.set(id, "stopped_by_operator");

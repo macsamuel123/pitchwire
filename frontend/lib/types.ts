@@ -185,6 +185,42 @@ export interface InboxPollResult {
   unmatched: number;
 }
 
+/** One claim in a research brief; it must cite a page the agent actually read (M23-C4). */
+export interface ResearchClaim {
+  text: string;
+  source_url: string;
+}
+
+/** What the research agent did in one step (M23-C6). */
+export interface ResearchStep {
+  tool: string;
+  argument: string;
+  result_chars: number;
+  refused: boolean;
+}
+
+/** The account research brief for a lead, waiting for or past human review (M23-C8). */
+export interface ResearchBrief {
+  id: number;
+  lead_id: number;
+  status: "draft" | "approved" | "rejected";
+  partial: boolean;
+  summary: string;
+  angle: string;
+  claims: ResearchClaim[];
+  case_study_id: string | null;
+  case_study_title: string | null;
+  steps: ResearchStep[];
+  cost_micros: number;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
+export interface ResearchApproval {
+  removed_claims: number[]; // indexes into claims
+  angle?: string;
+}
+
 export interface OutreachSequence {
   id: number;
   name: string;
@@ -282,7 +318,7 @@ export interface PipelineStats {
 
 // ── Pipeline stages and paging (M14) ──────────────────────────────────────────
 
-export type StageStatus = "pending" | "done" | "skipped" | "failed";
+export type StageStatus = "pending" | "done" | "skipped" | "failed" | "waiting_review";
 
 export interface LeadStage {
   stage: string;

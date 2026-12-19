@@ -8,6 +8,7 @@ const STAGE_LABELS: Record<string, string> = {
   noise_gate: "Noise gate",
   scoring: "Score",
   contact: "Contact",
+  research: "Research",
   pitch: "Pitch + deck",
 };
 
@@ -16,6 +17,7 @@ const STATUS_STYLE: Record<StageStatus, string> = {
   pending: "bg-apple-bg text-apple-subtext",
   skipped: "bg-apple-bg text-apple-subtext",
   failed: "bg-apple-red/10 text-apple-red",
+  waiting_review: "bg-apple-orange/10 text-apple-orange",
 };
 
 /** The lead's pipeline stages in order, with Retry on failed ones (M14-C1). */
@@ -51,7 +53,7 @@ export function StageList({
                 className={`text-[10px] font-medium uppercase tracking-wide rounded-full px-2 py-0.5 ${STATUS_STYLE[s.status]}`}
                 data-testid="stage-status"
               >
-                {s.status}
+                {s.status === "waiting_review" ? "needs review" : s.status}
               </span>
               {s.status === "failed" && s.retryable && (
                 <button

@@ -168,7 +168,7 @@ export const MOCK_STATS: PipelineStats = {
   total: MOCK_LEADS.length,
 };
 
-const STAGE_KEYS = ["search", "noise_gate", "scoring", "contact", "pitch"] as const;
+const STAGE_KEYS = ["search", "noise_gate", "scoring", "contact", "research", "pitch"] as const;
 
 /** Stage rows as the backend returns them: lead 1 fully done, lead 2 with a failed contact. */
 export function mockStages(lead: Lead): LeadStage[] {
@@ -177,6 +177,10 @@ export function mockStages(lead: Lead): LeadStage[] {
     let error: string | null = null;
     if (stage === "scoring" && !lead.score) status = "pending";
     if (stage === "pitch" && !lead.draft_pitch_text) status = "pending";
+    if (stage === "research" && lead.id !== 1) {
+      status = "skipped";
+      error = "Research is off for this lead";
+    }
     if (stage === "contact" && !lead.contact_email) {
       status = lead.id === 2 ? "failed" : "skipped";
       error = lead.id === 2 ? "Apollo returned HTTP 429" : "No enrichment provider keys are set";
@@ -186,7 +190,7 @@ export function mockStages(lead: Lead): LeadStage[] {
       status,
       error,
       updated_at: lead.created_at,
-      retryable: stage === "scoring" || stage === "contact" || stage === "pitch",
+      retryable: stage === "scoring" || stage === "contact" || stage === "research" || stage === "pitch",
     };
   });
 }
