@@ -12,16 +12,18 @@ export const dynamic = "force-dynamic";
 const FORWARDED_REQUEST_HEADERS = ["content-type", "accept"];
 const FORWARDED_RESPONSE_HEADERS = ["content-type", "content-disposition", "cache-control"];
 
-type Context = { params: { path: string[] } };
+// Next 15: route params arrive as a Promise.
+type Context = { params: Promise<{ path: string[] }> };
 
-async function proxy(request: NextRequest, { params }: Context): Promise<Response> {
+async function proxy(request: NextRequest, context: Context): Promise<Response> {
+  const { path } = await context.params;
   const backend = process.env.BACKEND_URL;
   const token = process.env.API_TOKEN;
   if (!backend || !token) {
     return Response.json({ detail: "Backend proxy is not configured" }, { status: 500 });
   }
 
-  const target = new URL(`${backend.replace(/\/$/, "")}/${params.path.map(encodeURIComponent).join("/")}`);
+  const target = new URL(`${backend.replace(/\/$/, "")}/${path.map(encodeURIComponent).join("/")}`);
   // FastAPI list routes end in a slash; keep the caller's trailing slash.
   if (request.nextUrl.pathname.endsWith("/")) target.pathname += "/";
   target.search = request.nextUrl.search;

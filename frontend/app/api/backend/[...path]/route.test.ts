@@ -23,7 +23,7 @@ describe("backend proxy", () => {
       headers: { "content-type": "application/json", authorization: "Bearer from-browser" },
       body: JSON.stringify({ company_name: "Northwind Freight Example" }),
     });
-    const response = await POST(request, { params: { path: ["leads"] } });
+    const response = await POST(request, { params: Promise.resolve({ path: ["leads"] }) });
 
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({ ok: true });
@@ -46,7 +46,7 @@ describe("backend proxy", () => {
       .mockResolvedValue(Response.json({ detail: "Not found" }, { status: 404 }));
 
     const request = new NextRequest("http://localhost:3000/api/backend/leads/99");
-    const response = await GET(request, { params: { path: ["leads", "99"] } });
+    const response = await GET(request, { params: Promise.resolve({ path: ["leads", "99"] }) });
 
     expect(response.status).toBe(404);
     const [url, init] = fetchSpy.mock.calls[0] as [URL, RequestInit];
@@ -59,7 +59,7 @@ describe("backend proxy", () => {
     vi.stubEnv("API_TOKEN", "");
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const response = await GET(new NextRequest("http://localhost:3000/api/backend/leads/"), {
-      params: { path: ["leads"] },
+      params: Promise.resolve({ path: ["leads"] }),
     });
     expect(response.status).toBe(500);
     expect(fetchSpy).not.toHaveBeenCalled();

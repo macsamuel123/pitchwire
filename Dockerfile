@@ -1,8 +1,6 @@
 FROM python:3.11-slim
 
-# Keep the repo layout (backend/, shared/, config folders) so a relative CONSULTANCY_CONFIG
-# resolves against the repo root, as it does locally. CONSULTANCY_CONFIG has no default:
-# set it on the host (for example to config.demo or your own config folder).
+# Keep the repo layout (backend/, shared/, config folders) so paths resolve as they do locally.
 WORKDIR /app
 
 COPY backend/requirements.txt backend/requirements.txt
@@ -11,6 +9,14 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY backend/ backend/
 COPY shared/ shared/
 COPY config.demo/ config.demo/
+
+# Which consultancy this image serves. The demo by default; to deploy your own config, keep it
+# in a git-ignored folder next to config.demo (for example config.acme/) and build with
+#   fly deploy --build-arg CONFIG_DIR=config.acme
+# Your config is baked into the image you build; it is never committed to the repo.
+ARG CONFIG_DIR=config.demo
+COPY ${CONFIG_DIR}/ /app/active-config/
+ENV CONSULTANCY_CONFIG=/app/active-config
 
 WORKDIR /app/backend
 

@@ -22,7 +22,7 @@ The stack is kept from the existing repo and is deliberately boring:
 - **Backend:** Python 3.11, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, httpx, APScheduler, FastAPI BackgroundTasks for search runs, Jinja2 for prompt templates, and PyYAML.
 - **DB:** PostgreSQL 16 with pgvector (Docker Compose locally, Neon in prod). Unit tests use SQLite; `postgres`-marked tests use a local Postgres service.
 - **LLM:** Anthropic Claude for pitch, deck, scoring and noise-gate calls, and OpenAI `text-embedding-3-small` for embeddings. Both go only through `backend/services/llm.py`. Tracing uses the Langfuse Python SDK v3; do all Langfuse work with the `langfuse` skill.
-- **Frontend:** Next.js 14 (App Router), React 18, TypeScript, Tailwind, TanStack Query, framer-motion and lucide-react. The browser reaches the backend only through a Next.js server-side proxy that adds the `API_TOKEN` header.
+- **Frontend:** Next.js 15 (App Router; 15.5.x is the patched line), React 19, TypeScript, Tailwind, TanStack Query, framer-motion and lucide-react. The browser reaches the backend only through a Next.js server-side proxy that adds the `API_TOKEN` header.
 - **Tests:** pytest, pytest-socket and respx on the backend; vitest, Testing Library and Playwright (`mock` and `live` projects) on the frontend.
 - **Hosting:** the backend runs on Fly.io from the root `Dockerfile`, the frontend on Vercel (with password protection), and Postgres on Neon. CI runs on GitHub Actions.
 
@@ -82,7 +82,7 @@ frontend/
   lib/types.ts, query-keys.ts, signal-colors.ts
   lib/mocks/                  mock API responses incl. the Harborline public config
   e2e/                        Playwright specs + __screenshots__/
-Makefile, Dockerfile, docker-compose.yml, fly.toml, vercel.json, .env.example (single, at root), OBSERVABILITY.md
+Makefile, Dockerfile, docker-compose.yml, fly.toml, vercel.json, .env.example (single, at root), README.md, docs/CONFIGURING.md, docs/OBSERVABILITY.md
 ```
 
 ## Invariants (the reviewer blocks merges that break these)
@@ -208,7 +208,8 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
 - RAPIDAPI_KEY — JSearch job board via RapidAPI
 - THEIRSTACK_KEY — TheirStack tech-stack job search
 - APOLLO_API_KEY — Apollo.io contact enrichment (optional)
-- HUNTER_API_KEY — Hunter.io email lookup (optional)
+- HUNTER_API_KEY — Hunter.io email lookup and verification (optional)
+- SCRAPERAPI_KEY — optional fallback scraper for contact lookups (Apollo or Hunter recommended)
 - SMTP_HOST — outbound mail server
 - SMTP_PORT — outbound mail port
 - SMTP_USER — SMTP username (the sending mailbox)

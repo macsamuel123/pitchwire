@@ -1,0 +1,163 @@
+# Configuring Pitchwire for your firm
+
+Everything specific to one firm lives in a config folder. The code never names a company, a niche, a keyword, a case study or a law; it reads them from here. To set Pitchwire up for your firm:
+
+1. Copy the demo: `cp -r config.demo config.yourfirm`. Every folder named `config.*` except the demo is git-ignored, so your real config never reaches the repo.
+2. Edit the five files below.
+3. Point the app at it: `export CONSULTANCY_CONFIG=config.yourfirm` (relative paths resolve against the repo root).
+4. Check it: `make config-check`. Every error names the file and the field.
+5. Load your case studies: `make seed`.
+
+The app refuses to start with a missing or invalid config. There are no defaults for your company name, sender identity or region.
+
+| File | What it holds |
+|---|---|
+| `company.yaml` | Who you are, who sends the email, your tone, follow-up timing |
+| `case_studies.json` | Your past work, matched to each lead and cited in pitches |
+| `signals.yaml` | What a buying signal looks like, how to search, what to filter out, the research agent |
+| `scoring.yaml` | How leads are scored and tiered |
+| `compliance.yaml` | Email law by region, the footer, and which providers may see contact data |
+
+Conventions: keys are `snake_case`; signal keys are `UPPER_SNAKE`; region keys are upper-case (`CA`, `US`, `EU`); countries are ISO 3166-1 alpha-2 (`CA`, `DE`); colours are tokens from `shared/color-tokens.json`.
+
+---
+
+## company.yaml
+
+| Field | Required | Meaning |
+|---|---|---|
+| `name` | yes | Your firm's name, used in prompts, the deck and the email footer. |
+| `tagline` | no | One line on what you do; given to the pitch writer. |
+| `website` | no | Your site; mentioned in pitches. |
+| `sender` | yes | Who the email comes from: `name`, `email` and `postal_address`. Anti-spam laws require a real postal address. |
+| `services` | no | A list of what you sell; the pitch picks the relevant ones. |
+| `tone` | no | How your emails should sound, in plain words. |
+| `region` | yes | Your own region key (for example `CA`). The sender's region rules always apply. |
+| `banned_strings` | no | Terms that must never appear in tracked files (for example a former employer's name). Keep real terms out of the repo; use the `BANNED_STRINGS` env var or a git-ignored `.banned-strings` file for those. |
+| `matching` | no | `top_n`: how many case studies to match to each lead (default 3). |
+| `outreach` | no | Follow-up settings, below. |
+
+`outreach`:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `followups` | `[]` | Up to three steps after the first email. Each step has `after_business_days` (1–30), counted from the previous email. Empty means no follow-ups. |
+| `require_approval` | `true` | `true`: each follow-up is drafted when due and waits in the queue for a person. `false`: it is sent when due (still through the compliance gate). |
+| `out_of_office_delay_business_days` | `5` | An automatic out-of-office reply holds the next follow-up this many business days (1–30). |
+
+Any reply, bounce or unsubscribe stops a lead's sequence for good.
+
+## case_studies.json
+
+A JSON list. Each case study:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | A unique string; the research agent and the matcher refer to it. |
+| `title` | yes | One line, ideally with the result in it. |
+| `client` | no | Who it was for (anonymise if you must). |
+| `industry` | no | The client's industry. |
+| `challenge` | no | The problem before you started. |
+| `solution` | no | What you did. |
+| `outcome` | no | The measurable result. The pitch quotes this, so make it concrete. |
+| `tags` | no | Words used to match leads when embeddings are off. |
+| `signal_match` | no | Signal keys (from `signals.yaml`) this work is evidence for. |
+| `url` | no | A public link to the write-up. |
+
+With `OPENAI_API_KEY` set, leads are matched by embeddings; otherwise by tags and `signal_match`. If you have no case studies yet, keep the list empty: the pitch then speaks to the problem and never invents a client.
+
+## signals.yaml
+
+| Field | Required | Meaning |
+|---|---|---|
+| `categories` | yes | Your buying-signal categories. Each has a `key` (`UPPER_SNAKE`), a `label`, a `color` token and `keywords`. A posting whose text contains a category's keyword (whole words) gets that category. |
+| `fallback_category` | yes | The key used when no category matches. Must be one of `categories`. |
+| `technologies` | no | Tools to pick out of postings (shown on the lead and given to the pitch). |
+| `job_titles` | yes | The titles to search job boards for. Each title is searched in each region. |
+| `keywords` | no | Words that make a posting relevant to your niche. |
+| `relevance` | no | `min_description_matches`: how many of `keywords` a posting must contain to be kept. |
+| `search` | yes | Where and how to search, below. |
+| `excluded_companies` | no | Never become leads (your own firm, existing clients). |
+| `competitors` | no | Never become leads. |
+| `noise_gate` | no | Filters for recruiters and agencies, below. |
+| `research` | no | The research agent, below. |
+
+`search`:
+
+| Field | Meaning |
+|---|---|
+| `regions` | A list of places, each with `country` (an ISO code) and `location` (a city or area). |
+| `max_age_days` | Ignore postings older than this. |
+| `results_per_query` | How many postings to ask each job board for per query. |
+
+`noise_gate`:
+
+| Field | Meaning |
+|---|---|
+| `staffing_agencies` | Company names that are always recruiters. |
+| `recruiter_terms` | Phrases that mark a posting as written by a recruiter ("our client"). |
+| `domain_patterns` | Wildcard patterns for recruiter domains (`*staffing*`). |
+| `llm_layer` | `enabled` and `min_confidence` (0–1): one AI check of "is this a real employer?" for postings the rules let through. |
+
+The operator's blacklist (Settings) always applies on top of these.
+
+`research` (the account research agent):
+
+| Field | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Turn the agent on. While on, every pitch waits until a person approves or rejects the brief. |
+| `goal` | | The question each brief answers, in your words ("Why would this company need X right now?"). Required when enabled. |
+| `tools` | all four | Which read-only tools the agent may use: `fetch_company_page` (the company's own site, or pages its search found), `search_web` (needs `SERPAPI_KEY`), `company_postings` (their postings already in the database), `case_studies` (yours). |
+| `max_steps` | `6` | The most tool calls per brief (1–10). At the limit the brief is marked partial. |
+
+Reading pages and searching also need `web` and `serpapi` on the enrichment allow-list in `compliance.yaml`. Every claim in a brief must cite a page the agent read; anything else is dropped.
+
+## scoring.yaml
+
+| Field | Meaning |
+|---|---|
+| `active_pack` | The `id` of the pack in use. |
+| `packs` | One or more scoring packs. Only the active one runs; keep others as examples. |
+
+Each pack:
+
+| Field | Meaning |
+|---|---|
+| `id` | A unique key. |
+| `name` | The full name, shown on the lead page. |
+| `label` | A short name for small spaces. |
+| `scale` | `min` and `max`: the score range for every dimension (for example 1–5). |
+| `dimensions` | What is scored. Each has a `key`, a `label`, a `weight` and a `rubric`. Weights are normalised if they don't add up to 1, with a warning. The rubric is a Jinja2 template and may use `lead`, `job`, `company` and `dimension`. |
+| `tiers` | A list of `min_total` and `label` pairs. The weighted total (0–100) picks the highest tier it reaches. |
+| `gap_threshold` | A dimension scoring at or below this is shown as a gap. |
+| `gap_recommendations` | Per dimension key: the one-line advice shown for a gap. |
+
+## compliance.yaml
+
+| Field | Meaning |
+|---|---|
+| `regions` | One entry per region key. Each has `law` (a name for display, such as `CASL`) and `rules`. |
+| `region_membership` | Maps country codes to region keys (`DE: EU`). A country that is its own region key needs no entry. |
+| `footer_template` | Jinja2 for the footer added to every email. It may use `company`, `unsubscribe_url` and `recipient`, and must contain `{{ unsubscribe_url }}` if any rule requires an unsubscribe link. |
+| `allowed_providers` | Which outside services may receive contact and company data, by kind: `llm`, `enrichment` (Apollo, Hunter, `serpapi`, `web`), and `observability` (Langfuse). A provider not listed is never called. |
+| `unknown_region_policy` | What happens when a recipient's country is unknown. The only value is `all_regions`: every region's rules apply. |
+
+The rules of the **sender's** region and the **recipient's** region both apply at send time, on the final message (the draft plus the footer). A failed rule blocks the send and is recorded.
+
+Each rule has an `id`, a `type` and, for some types, `params`. The `id` is yours (it appears in the audit and the UI); the `type` is one of:
+
+| Type | Params | Passes when |
+|---|---|---|
+| `require_sender_identity` | none | The message contains the sender's name and postal address. |
+| `require_unsubscribe_link` | none | The message contains the signed unsubscribe link. |
+| `require_footer_text` | `text` | The message contains this exact text (for example "within 10 business days"). |
+| `suppression` | none | The recipient's address and domain aren't on the suppression list. A suppressed address is never sent to, even without this rule. |
+| `daily_send_cap` | `max_per_day` | Fewer than this many emails were sent today (UTC). |
+| `forbidden_phrases` | `phrases` | The subject and body contain none of these phrases (case-insensitive). The "Re: " on a genuine follow-up in a thread we started is allowed. |
+| `require_verified_email` | `allow` | The address was verified in the last 30 days with a result in `allow`: `valid`, optionally `accept_all`. `invalid` and `unknown` never pass. |
+
+---
+
+## Checking a new config end to end
+
+`make config-check` validates the files. To see the whole pipeline with your config and no paid calls, run the app with `FAKE_PROVIDERS=true` and import a short CSV of companies on the Lead Pipeline page: each lead shows your signal categories, your scoring pack and your case studies, and the compliance panel shows your rules.

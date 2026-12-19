@@ -42,3 +42,11 @@ frontend/e2e/.tmp/
 
 # Generated pitch decks (tests and local runs write here)
 backend/static/decks/*.html
+
+# Real consultancy configs stay out of the repo: only the fictional demo is tracked.
+/config.*/
+!/config.demo/
+
+# Local SQLite databases and scratch files from manual testing
+backend/pw.db
+backend/*.db
