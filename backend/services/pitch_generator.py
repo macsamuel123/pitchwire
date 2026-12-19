@@ -36,9 +36,10 @@ class LeadContext:
 
     @classmethod
     def from_lead(cls, lead: Any) -> LeadContext:
+        imported = getattr(lead, "source", None) == "import"  # a CSV row has no job posting
         return cls(
             company_name=lead.company_name,
-            job_title=lead.job_title or "",
+            job_title="" if imported else (lead.job_title or ""),
             pain_point_summary=lead.pain_point_summary,
             contact_name=lead.contact_name,
             tech_stack=list(lead.tech_stack or []),
