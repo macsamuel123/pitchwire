@@ -49,7 +49,7 @@ config.demo/                  Harborline Analytics demo config; the ONLY place n
   case_studies.json           fictional case studies (id, title, client, industry, challenge, solution, outcome, tags, signal_match, url)
   signals.yaml                categories, fallback, technologies, job titles, keywords, regions, excluded companies, competitors, noise gate
   scoring.yaml                active_pack + packs (dimensions, weights, rubrics, tiers, gaps)
-  compliance.yaml             regions{key: {law, rules[{id,type,params}]}}, region_membership, footer_template, allowed_providers{llm,enrichment,observability,publishing}
+  compliance.yaml             regions{key: {law, rules[{id,type,params}]}}, region_membership, footer_template, allowed_providers{llm,enrichment,observability,publishing,media}
   eval/                       labelled leads (M18)
 shared/color-tokens.json      allowed colour tokens (read by the Pydantic schema and the frontend colour map)
 backend/
@@ -62,13 +62,15 @@ backend/
   routers/                    HTTP only: validate, call services, map domain errors to status codes
   services/
     llm.py                    ONLY importer of anthropic/openai and ONLY constructor of the Langfuse client; masking; usage rows; budget guard
-    paid_api.py               ONLY httpx path to job boards and enrichment; call counting and caps
+    paid_api.py               ONLY httpx path to job boards, enrichment and posting services; call counting and caps
     alerts.py                 owner-alert webhook (the only other httpx user; payload has no lead data)
     budget.py, pricing.py     run scopes, caps, cost estimate, integer micro-dollar prices
-    providers.py              allow-list check (llm | enrichment | observability | publishing)
+    providers.py              allow-list check (llm | enrichment | observability | publishing | media)
     content.py, publisher.py  content calendar (M24) and publishing to the site's Postgres table (M25)
     content_research.py       topic proposals from web search and draft checks (M26)
     content_plan.py           calendar slots: dates and headlines approved before writing (M27)
+    social.py                 social posts from approved blog posts, posted through one service (M28)
+    media.py                  narration audio and a title-card video from approved scripts (M29)
     lead_status.py            status state machine
     signal_detector.py, noise_gate.py, scorer.py, matcher.py
     pitch_generator.py, deck_generator.py, compliance.py, email_sender.py
@@ -136,7 +138,7 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
   - Every send attempt, passed or blocked, writes `compliance_audit` rows and a `lead_events` row.
   - A blocked send returns 409, calls the sender zero times, and leaves the lead `APPROVED`.
   - Suppressed addresses are never sent to.
-- INV-11 [M2 for masking, M16 for the allow-list]: Contact and company data goes only to providers listed in `compliance.yaml` `allowed_providers` for their kind (`llm`, `enrichment`, `observability`, `publishing`). Langfuse counts as an `observability` provider. `providers.ensure_allowed` runs before any network I/O in `llm.py`, in `paid_api.py`, and before the Langfuse client is constructed. When Langfuse is not allowed, no traces are sent, and usage rows and caps still work.
+- INV-11 [M2 for masking, M16 for the allow-list]: Contact and company data goes only to providers listed in `compliance.yaml` `allowed_providers` for their kind (`llm`, `enrichment`, `observability`, `publishing`, `media`). Langfuse counts as an `observability` provider. `providers.ensure_allowed` runs before any network I/O in `llm.py`, in `paid_api.py`, and before the Langfuse client is constructed. When Langfuse is not allowed, no traces are sent, and usage rows and caps still work.
 - INV-12 [M1, M2 for FAKE_PROVIDERS]: Tests never touch the network or real providers.
   - pytest-socket disables sockets. The only exception is `postgres`-marked tests, which may reach localhost.
   - HTTP is faked with respx. LLM, embeddings, Langfuse, SMTP and every provider use `backend/fakes/`.
@@ -222,6 +224,10 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
 - IMAP_USER — IMAP username (the sending mailbox)
 - IMAP_PASSWORD — IMAP password
 - PUBLISH_DATABASE_URL — the site's own Postgres database (Supabase included) that approved blog posts are published to (M25; optional)
+- AYRSHARE_API_KEY — the social posting service for approved social posts (M28; optional)
+- AYRSHARE_PROFILE_KEY — the client profile to post as, on Ayrshare business plans (M28; optional)
+- ELEVENLABS_API_KEY — narration audio for approved scripts (M29; optional)
+- MEDIA_FONT_PATH — font for the video title card (M29; default DejaVu Sans Bold)
 - BANNED_STRINGS — comma-separated terms from the previous firm for the banned-strings scan (CI secret; never committed)
 - REQUIRE_BANNED_STRINGS — `1` makes the banned-strings scan fail when no external term list is provided (set in CI)
 - TEST_DATABASE_URL — local or CI PostgreSQL+pgvector URL for `postgres`-marked tests

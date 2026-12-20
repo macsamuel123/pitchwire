@@ -471,3 +471,41 @@ test("M27-C8: approve a headline, edit one, plan more and write an approved slot
   await expect(page.getByTestId("post-title")).toHaveValue(/didn't fail after the promotion/);
   await expect(page.locator('[data-testid="plan-slot"][data-status="written"]')).toHaveCount(1);
 });
+
+test("M28-C9: approve and post a social post, and make a new one", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/content");
+  await page.getByTestId("post-row").filter({ hasText: "demand forecasts" }).click();
+  const row = page.getByTestId("social-row").first();
+  await expect(row).toHaveAttribute("data-status", "draft");
+  await row.getByTestId("social-approve").click();
+  await expect(page.getByTestId("social-row").first()).toHaveAttribute("data-status", "approved");
+  await page.getByTestId("social-row").first().getByTestId("social-post").click();
+  await expect(page.getByTestId("social-row").first()).toHaveAttribute("data-status", "posted");
+  await expect(page.getByTestId("social-link")).toHaveCount(2);
+  await page.getByTestId("social-draft").click();
+  await expect(page.getByTestId("social-row")).toHaveCount(2);
+  await expect(page.getByTestId("social-row").first()).toHaveAttribute("data-status", "draft");
+});
+
+test("M29-C10: approve a script, make audio and video, approve the video", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/content");
+  await page.getByTestId("post-row").filter({ hasText: "demand forecasts" }).click();
+  const row = page.getByTestId("media-row").first();
+  await expect(row).toHaveAttribute("data-status", "draft");
+  await expect(row.getByTestId("media-produce")).toHaveCount(0); // nothing paid for before approval
+  await row.getByTestId("media-approve").click();
+  await expect(page.getByTestId("media-row").first()).toHaveAttribute("data-status", "approved");
+  await page.getByTestId("media-row").first().getByTestId("media-produce").click();
+  await expect(page.getByTestId("media-row").first()).toHaveAttribute("data-status", "produced");
+  await expect(page.getByTestId("media-preview")).toBeVisible();
+  await page.getByTestId("media-row").first().getByTestId("media-final").click();
+  await expect(page.getByTestId("media-row").first()).toHaveAttribute("data-status", "final");
+
+  // Editing the script sends it back and clears the video.
+  await page.getByTestId("media-script").fill("A shorter script.");
+  await page.getByTestId("media-save").click();
+  await expect(page.getByTestId("media-row").first()).toHaveAttribute("data-status", "draft");
+  await expect(page.getByTestId("media-preview")).toHaveCount(0);
+});

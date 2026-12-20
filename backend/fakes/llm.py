@@ -18,6 +18,8 @@ CANNED: dict[str, str] = {
         ' "source_url": "https://news.example/fake-article"}]}'
     ),
     "content_verify": '{"issues": []}',
+    "content_social": "A fake social post about the blog.\nOne more line.",
+    "content_narration": "A fake narration script. It has two sentences.",
     "content_blog": (
         "TITLE: A fake post about the topic\n"
         "SUMMARY: Fake summary in one sentence.\n"

@@ -52,6 +52,8 @@ allowed_providers:
   llm: [anthropic, openai]
   enrichment: [apollo, hunter, serpapi, web]  # web: the research agent reading company pages
   observability: [langfuse]
-  publishing: [postgres]  # postgres: the site's own database for blog posts (M25)
+  # postgres: the site's own database for blog posts (M25); ayrshare: social posting (M28)
+  publishing: [postgres, ayrshare]
+  media: [elevenlabs]  # narration audio (M29)
 
 unknown_region_policy: all_regions

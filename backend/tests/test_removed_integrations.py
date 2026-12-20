@@ -121,7 +121,10 @@ def test_video_service_and_routes_are_gone_M8_C2() -> None:
     assert importlib.util.find_spec("services.video_generator") is None
     assert not hasattr(models, "VideoAsset")
     paths = [r.path for r in app.routes if isinstance(r, APIRoute)]
-    assert not [p for p in paths if "video" in p]
+    # M29 (owner decision in PLAN.md) brings back one narrated video per approved blog post,
+    # downloaded from the content routes. The old per-lead video service stays gone.
+    allowed = {"/content/media/{media_id}/video"}
+    assert not [p for p in paths if "video" in p and p not in allowed]
 
 
 def _lead(db: Session) -> int:

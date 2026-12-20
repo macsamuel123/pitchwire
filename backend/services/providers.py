@@ -7,7 +7,8 @@ Contact and company data may go only to the providers that ``compliance.yaml`` l
 - ``enrichment``: contact enrichment (Apollo, Hunter and any other enrich-feature HTTP call);
 - ``observability``: tracing (Langfuse receives prompts);
 - ``publishing``: where approved content goes out (``postgres`` for a site's own database,
-  later social and media services).
+  ``ayrshare`` for social posts);
+- ``media``: services that turn approved text into audio (``elevenlabs``, M29).
 
 ``ensure_allowed`` runs before any network I/O in ``llm.py``, in ``paid_api.py`` for enrichment
 calls, and before the Langfuse client is built. A refused provider raises ``ProviderNotAllowed``
@@ -23,8 +24,8 @@ from consultancy.loader import get_config
 
 logger = logging.getLogger(__name__)
 
-Kind = Literal["llm", "enrichment", "observability", "publishing"]
-KINDS: tuple[Kind, ...] = ("llm", "enrichment", "observability", "publishing")
+Kind = Literal["llm", "enrichment", "observability", "publishing", "media"]
+KINDS: tuple[Kind, ...] = ("llm", "enrichment", "observability", "publishing", "media")
 
 
 class ProviderNotAllowed(Exception):

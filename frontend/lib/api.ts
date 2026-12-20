@@ -28,6 +28,8 @@ import type {
   ContentTopic,
   ContentSlot,
   SlotEdit,
+  SocialPost,
+  ContentMedia,
   ResearchApproval,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
@@ -332,6 +334,39 @@ export const liveApi = {
 
     writeSlot: (id: number): Promise<ContentPost> =>
       request(`/content/plan/${id}/write`, { method: "POST" }),
+
+    draftSocial: (postId: number): Promise<SocialPost> =>
+      request(`/content/${postId}/social`, { method: "POST" }),
+
+    editSocial: (id: number, text: string): Promise<SocialPost> =>
+      request(`/content/social/${id}`, { method: "PUT", body: JSON.stringify({ text }) }),
+
+    approveSocial: (id: number): Promise<SocialPost> =>
+      request(`/content/social/${id}/approve`, { method: "POST" }),
+
+    rejectSocial: (id: number): Promise<SocialPost> =>
+      request(`/content/social/${id}/reject`, { method: "POST" }),
+
+    postSocial: (id: number): Promise<SocialPost> =>
+      request(`/content/social/${id}/post`, { method: "POST" }),
+
+    draftNarration: (postId: number): Promise<ContentMedia> =>
+      request(`/content/${postId}/media`, { method: "POST" }),
+
+    editNarration: (id: number, script: string): Promise<ContentMedia> =>
+      request(`/content/media/${id}`, { method: "PUT", body: JSON.stringify({ script }) }),
+
+    approveNarration: (id: number): Promise<ContentMedia> =>
+      request(`/content/media/${id}/approve`, { method: "POST" }),
+
+    rejectNarration: (id: number): Promise<ContentMedia> =>
+      request(`/content/media/${id}/reject`, { method: "POST" }),
+
+    produceMedia: (id: number): Promise<ContentMedia> =>
+      request(`/content/media/${id}/produce`, { method: "POST" }),
+
+    approveVideo: (id: number): Promise<ContentMedia> =>
+      request(`/content/media/${id}/final`, { method: "POST" }),
   },
 
   // ── Capabilities ────────────────────────────────────────────────────────────
@@ -358,3 +393,8 @@ export const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "1";
 
 /** The only way client code reaches the backend. */
 export const api: Api = USE_MOCKS ? mockApi : liveApi;
+
+/** Where the browser plays or downloads a media file (M29); none on mock data. */
+export function mediaUrl(id: number, kind: "audio" | "video"): string | null {
+  return USE_MOCKS ? null : `${BASE}/content/media/${id}/${kind}`;
+}

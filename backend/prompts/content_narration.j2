@@ -1,0 +1,17 @@
+Write a short narration script for a video about this blog post from {{ company.name }}.
+
+== The blog post ==
+Title: {{ title }}
+Summary: {{ summary }}
+
+{{ body }}
+
+== How to write it ==
+- About {{ words }} words, spoken aloud by one narrator.
+- Plain spoken sentences: no headings, bullet points, links, emoji or stage directions.
+- Open with the problem in one sentence, give the one useful idea, end with one line on where
+  to read more.
+- Don't invent facts, numbers, customers or quotes that aren't in the blog post.
+{% if company.tone %}- Tone: {{ company.tone }}{% endif %}
+
+Output only the script.

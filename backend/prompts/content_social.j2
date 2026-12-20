@@ -1,0 +1,19 @@
+Write one social media post for {{ company.name }} that shares this blog post.
+
+== The blog post ==
+Title: {{ title }}
+Summary: {{ summary }}
+
+{{ body }}
+
+== Where it goes ==
+{{ platforms | join(", ") }}. Keep the whole post under {{ max_chars }} characters.
+{% if has_link %}A link to the blog post will be added on its own line after your text. Don't write any URL yourself.{% endif %}
+
+== How to write it ==
+- Open with the problem or the one useful idea, in plain words. No "Excited to share".
+- Two to four short lines. At most two hashtags, only if they fit naturally.
+- Don't invent facts, numbers, customers or quotes that aren't in the blog post.
+{% if company.tone %}- Tone: {{ company.tone }}{% endif %}
+
+Output only the post text.
