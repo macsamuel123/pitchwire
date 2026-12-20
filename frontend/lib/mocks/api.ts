@@ -7,12 +7,13 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { Capability, ContentPost, ContentTopic, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
+import type { Capability, ContentPost, ContentTopic, ContentSlot, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
 import {
   MOCK_CAPABILITIES,
   MOCK_CONTENT,
   MOCK_CONTENT_TOPICS,
   MOCK_TOPIC_PROPOSALS,
+  MOCK_PLAN,
   MOCK_CONFIG,
   MOCK_LEADS,
   MOCK_FOLLOWUPS,
@@ -36,6 +37,7 @@ let replies: Reply[] = structuredClone(MOCK_REPLIES);
 let research: Record<number, ResearchBrief> = structuredClone(MOCK_RESEARCH);
 let content: ContentPost[] = structuredClone(MOCK_CONTENT);
 let topics: ContentTopic[] = structuredClone(MOCK_TOPIC_PROPOSALS);
+let plan: ContentSlot[] = structuredClone(MOCK_PLAN);
 const stopped = new Map<number, string>();
 
 /** Restore every fixture (used by tests). */
@@ -49,6 +51,7 @@ export function resetMocks(): void {
   research = structuredClone(MOCK_RESEARCH);
   content = structuredClone(MOCK_CONTENT);
   topics = structuredClone(MOCK_TOPIC_PROPOSALS);
+  plan = structuredClone(MOCK_PLAN);
   stopped.clear();
 }
 
@@ -520,10 +523,15 @@ export const mockApi: Api = {
         enabled: true,
         cadence_days: 7,
         topics: [...MOCK_CONTENT_TOPICS, ...topics.filter((t) => t.status === "accepted").map((t) => t.topic)],
-        next_due_at: "2026-12-25T16:00:00Z",
+        next_due_at: (() => {
+          const next = plan.filter((p) => p.status === "approved").sort((a, b) => a.due_on.localeCompare(b.due_on))[0];
+          return next ? `${next.due_on}T00:00:00Z` : null;
+        })(),
         publish_enabled: true,
         research_enabled: true,
         proposals: topics.filter((t) => t.status === "proposed"),
+        plan_approval: true,
+        plan: plan.filter((p) => p.status !== "rejected").sort((a, b) => a.due_on.localeCompare(b.due_on)),
         posts: [...content].sort((a, b) => b.id - a.id),
       }),
     draft: async (topic) => {
@@ -602,6 +610,41 @@ export const mockApi: Api = {
       topics.push(fresh);
       return resolve([fresh]);
     },
+    plan: async (count = 4) => {
+      const last = plan.filter((p) => p.status !== "rejected").map((p) => p.due_on).sort().pop() ?? "2026-12-21";
+      const fresh: ContentSlot[] = Array.from({ length: count }, (_, i) => {
+        const d = new Date(`${last}T00:00:00Z`);
+        d.setUTCDate(d.getUTCDate() + 7 * (i + 1));
+        return {
+          id: Math.max(0, ...plan.map((p) => p.id)) + i + 1,
+          due_on: d.toISOString().slice(0, 10),
+          topic: MOCK_CONTENT_TOPICS[i % MOCK_CONTENT_TOPICS.length],
+          headline: `Mock headline ${i + 1}`,
+          angle: "A mock angle.",
+          status: "proposed",
+          post_id: null,
+        };
+      });
+      plan.push(...fresh);
+      return resolve(fresh);
+    },
+    editSlot: async (id, edit) => {
+      const slot = findSlot(id);
+      if (slot.status !== "proposed" && slot.status !== "approved") throw new Error(`409: A ${slot.status} slot can't be edited`);
+      Object.assign(slot, edit, { status: "proposed" });
+      return resolve(slot);
+    },
+    approveSlot: async (id) => reviewSlot(id, "approved"),
+    rejectSlot: async (id) => reviewSlot(id, "rejected"),
+    writeSlot: async (id) => {
+      const slot = findSlot(id);
+      if (slot.status !== "approved") throw new Error(`409: Only an approved slot can be written; this one is ${slot.status}`);
+      const drafted = await mockApi.content.draft(slot.topic);
+      const post = findPost(drafted.id);
+      Object.assign(post, { title: slot.headline });
+      Object.assign(slot, { status: "written", post_id: post.id });
+      return resolve(post);
+    },
     acceptTopic: async (id) => reviewTopic(id, "accepted"),
     rejectTopic: async (id) => reviewTopic(id, "rejected"),
     reject: async (id) => {
@@ -612,6 +655,19 @@ export const mockApi: Api = {
     },
   },
 };
+
+function findSlot(id: number): ContentSlot {
+  const slot = plan.find((p) => p.id === id);
+  if (!slot) throw new Error(`404: slot ${id} not found`);
+  return slot;
+}
+
+function reviewSlot(id: number, status: "approved" | "rejected"): Promise<ContentSlot> {
+  const slot = findSlot(id);
+  if (slot.status !== "proposed") throw new Error(`409: Only a proposed slot can be reviewed; this one is ${slot.status}`);
+  slot.status = status;
+  return resolve(slot);
+}
 
 function reviewTopic(id: number, status: "accepted" | "rejected"): Promise<ContentTopic> {
   const topic = topics.find((t) => t.id === id);

@@ -447,3 +447,27 @@ test("M26-C8: accept a suggested topic and re-check an edited draft", async ({ p
   await page.getByTestId("post-recheck").click();
   await expect(page.getByTestId("post-checks")).toContainText("found nothing to flag");
 });
+
+test("M27-C8: approve a headline, edit one, plan more and write an approved slot", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/content");
+  const slots = page.getByTestId("plan-slot");
+  await expect(slots).toHaveCount(2);
+  const first = slots.first();
+  await expect(first).toHaveAttribute("data-status", "proposed");
+  await first.getByTestId("slot-approve").click();
+  await expect(slots.first()).toHaveAttribute("data-status", "approved");
+
+  // Editing an approved slot sends it back for approval.
+  await slots.first().getByTestId("slot-headline").fill("A sharper headline");
+  await slots.first().getByTestId("slot-save").click();
+  await expect(slots.first()).toHaveAttribute("data-status", "proposed");
+
+  await page.getByTestId("plan-propose").click();
+  await expect(slots).toHaveCount(6);
+
+  const approved = page.locator('[data-testid="plan-slot"][data-status="approved"]').first();
+  await approved.getByTestId("slot-write").click();
+  await expect(page.getByTestId("post-title")).toHaveValue(/didn't fail after the promotion/);
+  await expect(page.locator('[data-testid="plan-slot"][data-status="written"]')).toHaveCount(1);
+});

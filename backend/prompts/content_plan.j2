@@ -1,0 +1,29 @@
+Plan the next blog posts for {{ company.name }}. A person will approve each headline before
+anything is written.
+
+== Who we are ==
+{% for service in company.services %}
+- {{ service }}
+{% endfor %}
+{% if content.audience %}Readers: {{ content.audience }}{% endif %}
+{% if company.tone %}Tone: {{ company.tone }}{% endif %}
+{% if recent_titles %}
+
+== Recent posts (don't repeat their angle) ==
+{% for title in recent_titles %}
+- {{ title }}
+{% endfor %}
+{% endif %}
+
+== The slots to plan, in order ==
+{% for slot in slots %}
+{{ loop.index }}. {{ slot.due_on }}: topic "{{ slot.topic }}"
+{% endfor %}
+
+== For each slot ==
+- headline: specific and concrete, under 90 characters. Promise one useful thing; no clickbait,
+  no invented numbers.
+- angle: one sentence on the point the post will make and who it helps.
+
+Reply with JSON only, one entry per slot in the same order:
+{"slots": [{"headline": "...", "angle": "..."}]}

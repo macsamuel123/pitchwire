@@ -61,6 +61,7 @@ Any reply, bounce or unsubscribe stops a lead's sequence for good.
 | `publish` | off | Where approved posts go live, below. |
 | `verify` | `true` | A second model pass lists unsupported claims, possibly invented customers and overpromises in each new draft, shown next to the text. It never blocks approval. |
 | `research` | off | Topic proposals from web searches, below. |
+| `require_plan_approval` | `true` | The schedule writes only calendar slots whose date and headline a person approved ("Plan next posts" proposes them). `false`: a draft on the next topic whenever `cadence_days` have passed. |
 
 Every draft waits for a person. Editing a post sends it back for review, and a post that contains any of `banned_strings` can't be approved until they are removed.
 

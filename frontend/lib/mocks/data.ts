@@ -1,4 +1,4 @@
-import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply, ResearchBrief, ContentPost, ContentTopic } from "../types";
+import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply, ResearchBrief, ContentPost, ContentTopic, ContentSlot } from "../types";
 
 export { MOCK_LEADS, MOCK_SCORE, MOCK_STATS } from "./leads";
 
@@ -478,5 +478,26 @@ export const MOCK_TOPIC_PROPOSALS: ContentTopic[] = [
     source_url: null,
     status: "proposed",
     created_at: "2026-12-19T16:00:00Z",
+  },
+];
+
+export const MOCK_PLAN: ContentSlot[] = [
+  {
+    id: 1,
+    due_on: "2026-12-28",
+    topic: "What a planner's Monday looks like with clean data",
+    headline: "The Monday planning meeting that takes 15 minutes, not two hours",
+    angle: "Shows planners which three numbers to agree on before the meeting, so the meeting is about decisions.",
+    status: "proposed",
+    post_id: null,
+  },
+  {
+    id: 2,
+    due_on: "2027-01-04",
+    topic: "Why demand forecasts drift after a promotion",
+    headline: "Your forecast didn't fail after the promotion. It read the dip as a trend.",
+    angle: "Explains the post-promotion dip and the one flag that stops it skewing the next order.",
+    status: "approved",
+    post_id: null,
   },
 ];

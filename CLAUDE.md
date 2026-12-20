@@ -68,6 +68,7 @@ backend/
     providers.py              allow-list check (llm | enrichment | observability | publishing)
     content.py, publisher.py  content calendar (M24) and publishing to the site's Postgres table (M25)
     content_research.py       topic proposals from web search and draft checks (M26)
+    content_plan.py           calendar slots: dates and headlines approved before writing (M27)
     lead_status.py            status state machine
     signal_detector.py, noise_gate.py, scorer.py, matcher.py
     pitch_generator.py, deck_generator.py, compliance.py, email_sender.py

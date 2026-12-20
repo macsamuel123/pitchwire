@@ -547,7 +547,18 @@ ui: true
 - [x] M26-C9: Migration 017 adds `content_topics` and `content_posts.checks` (roundtrip test).
 
 ## M27: Approve the calendar and headlines before writing
+ui: true
 > **Owner decision (Dec 20):** the person approves the content calendar and every headline before any post is written. Scheduled drafting writes only approved slots.
+
+- [x] M27-C1: "Plan next posts" proposes up to eight slots in one `content_plan` call: dates at `cadence_days` intervals after the last planned or written post (never before today), topics in rotation (planned slots count as uses), and a headline and angle each. Planning writes no posts.
+- [x] M27-C2: A plan reply that isn't the expected JSON, or has the wrong number of slots, is a 502 that stores nothing.
+- [x] M27-C3: A person approves or rejects each proposed slot once, or edits its date, headline and angle; editing an approved slot sends it back to proposed. Rejected slots leave the calendar.
+- [x] M27-C4: Only an approved slot can be written ("Write now"); the draft's title is exactly the approved headline and the prompt carries the approved angle. A written slot links to its post and can't be written again.
+- [x] M27-C5: With `content.require_plan_approval` (default true), the schedule writes only the earliest approved slot whose date has come, once.
+- [x] M27-C6: "Next draft due" is the next approved slot's date, or none until something is approved.
+- [x] M27-C7: With content off, planning is a 409 and makes no calls.
+- [x] M27-C8: The Content page gains a Calendar card (date, headline and angle editing, approve, reject, write now); mock data first, a Playwright mock test and screenshots.
+- [x] M27-C9: Migration 018 adds `content_slots` (roundtrip test).
 
 ## M28: Social posts through one posting service
 - An approved post becomes social posts (LinkedIn, Facebook, Instagram, X), approved again before they go out. Owner decision (Dec 19): post through one aggregator API instead of wiring each network, so no per-network API approval is needed; each company connects its own accounts there.

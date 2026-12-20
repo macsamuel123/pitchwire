@@ -100,6 +100,9 @@ class ContentSettings(Strict):
     research: ContentResearchSettings = Field(default_factory=lambda: ContentResearchSettings())
     # M26: a second model pass flags unsupported claims in each new draft before review.
     verify: bool = True
+    # M27: true means the schedule writes only calendar slots whose date and headline a person
+    # approved. False keeps the M24 behaviour (a draft on the next topic when one is due).
+    require_plan_approval: bool = True
 
     @model_validator(mode="after")
     def _topics_when_enabled(self) -> ContentSettings:
