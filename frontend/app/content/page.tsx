@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { cn, formatDate } from "@/lib/utils";
 import { PostEditor, POST_STATUS } from "@/components/content/post-editor";
+import { TopicProposals } from "@/components/content/topic-proposals";
 
 /** The content calendar (M24): AI-drafted blog posts that a person edits and approves. */
 export default function ContentPage() {
@@ -93,6 +94,8 @@ export default function ContentPage() {
           {draft.error && <p className="text-xs text-apple-red">{(draft.error as Error).message}</p>}
         </div>
       )}
+
+      {data?.enabled && data.research_enabled && <TopicProposals proposals={data.proposals} />}
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-4">
         <div className="apple-card overflow-hidden" data-testid="post-list">

@@ -1,0 +1,22 @@
+Check this blog draft for {{ company.name }} before a person reviews it.
+
+== What we offer ==
+{% for service in company.services %}
+- {{ service }}
+{% endfor %}
+
+== The draft ==
+Title: {{ title }}
+Summary: {{ summary }}
+
+{{ body }}
+
+== What to flag ==
+- unsupported_claim: a statistic, number, study or fact stated as true with no source given.
+- invented_customer: a named or described customer, result or quote that may not be real.
+- overpromise: a guarantee or result we can't promise.
+Flag only real problems. Quote the exact words from the draft, under 20 words.
+
+Reply with JSON only, in this shape:
+{"issues": [{"kind": "unsupported_claim", "quote": "...", "note": "why it's a problem"}]}
+If there are no problems, reply {"issues": []}.

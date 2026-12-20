@@ -546,3 +546,19 @@ class ContentPost(Base):
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     published_slug: Mapped[str | None] = mapped_column(String(200), nullable=True)
     published_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # M26: issues the verification pass found ([{kind, quote, note}]); None means not checked.
+    checks: Mapped[list[dict[str, str]] | None] = mapped_column(JSON, nullable=True)
+
+
+class ContentTopic(Base):
+    """A topic proposed from web research (M26). Accepted topics join the rotation."""
+
+    __tablename__ = "content_topics"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    topic: Mapped[str] = mapped_column(Text, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)  # proposed|accepted|rejected
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

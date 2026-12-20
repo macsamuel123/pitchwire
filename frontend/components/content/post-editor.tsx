@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, ExternalLink, Globe, Save, Undo2, X } from "lucide-react";
+import { AlertTriangle, Check, ExternalLink, Globe, RefreshCw, Save, ShieldCheck, Undo2, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { cn, formatDate } from "@/lib/utils";
@@ -50,7 +50,8 @@ export function PostEditor({
   const reject = useMutation({ mutationFn: () => api.content.reject(post.id), onSuccess: done });
   const publish = useMutation({ mutationFn: () => api.content.publish(post.id), onSuccess: done });
   const unpublish = useMutation({ mutationFn: () => api.content.unpublish(post.id), onSuccess: done });
-  const error = (save.error ?? approve.error ?? reject.error ?? publish.error ?? unpublish.error) as Error | null;
+  const recheck = useMutation({ mutationFn: () => api.content.check(post.id), onSuccess: done });
+  const error = (save.error ?? approve.error ?? reject.error ?? publish.error ?? unpublish.error ?? recheck.error) as Error | null;
   const style = POST_STATUS[post.status];
   const reviewable = post.status === "draft" && !dirty;
 
@@ -70,6 +71,33 @@ export function PostEditor({
           <span>Remove these before approving: {post.warnings.join(", ")}</span>
         </div>
       )}
+
+      <div className="rounded-xl bg-apple-bg px-3 py-2 text-xs space-y-1.5" data-testid="post-checks">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 text-apple-blue flex-shrink-0" />
+          <span className="font-medium text-apple-ink flex-1">
+            {post.checks === null
+              ? "Not checked since the last edit"
+              : post.checks.length === 0
+                ? "Automatic check found nothing to flag"
+                : `Check these before approving (${post.checks.length})`}
+          </span>
+          <button
+            onClick={() => recheck.mutate()}
+            disabled={dirty || recheck.isPending}
+            className="inline-flex items-center gap-1 text-apple-blue disabled:opacity-40"
+            data-testid="post-recheck"
+          >
+            <RefreshCw className="h-3 w-3" /> {recheck.isPending ? "Checking…" : "Check again"}
+          </button>
+        </div>
+        {post.checks?.map((c, i) => (
+          <p key={i} className="text-apple-subtext pl-6" data-testid="post-check">
+            <span className="font-medium text-apple-ink">{c.kind.replace(/_/g, " ")}</span>
+            {c.quote && <> · &ldquo;{c.quote}&rdquo;</>} · {c.note}
+          </p>
+        ))}
+      </div>
 
       <label className="block space-y-1">
         <span className="text-xs font-medium text-apple-subtext">Title</span>

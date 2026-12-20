@@ -43,7 +43,7 @@ def test_m24_c2_a_draft_is_parsed_stored_as_draft_and_priced(
     assert post["topic"] == TOPICS[0]
     usage = db.query(models.LlmUsage).filter(models.LlmUsage.feature == "content_blog").all()
     assert len(usage) == 1
-    prompt = fake_llm.calls[-1]["prompt"]
+    prompt = [c for c in fake_llm.calls if c["feature"] == "content_blog"][-1]["prompt"]
     assert TOPICS[0] in prompt and get_config().company.name in prompt
 
 

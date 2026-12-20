@@ -67,6 +67,7 @@ backend/
     budget.py, pricing.py     run scopes, caps, cost estimate, integer micro-dollar prices
     providers.py              allow-list check (llm | enrichment | observability | publishing)
     content.py, publisher.py  content calendar (M24) and publishing to the site's Postgres table (M25)
+    content_research.py       topic proposals from web search and draft checks (M26)
     lead_status.py            status state machine
     signal_detector.py, noise_gate.py, scorer.py, matcher.py
     pitch_generator.py, deck_generator.py, compliance.py, email_sender.py

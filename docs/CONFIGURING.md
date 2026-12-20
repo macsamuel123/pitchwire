@@ -59,8 +59,20 @@ Any reply, bounce or unsubscribe stops a lead's sequence for good.
 | `topics` | `[]` | The topics to write about, used least recently first. At least one is required when `enabled` is `true`. |
 | `length_words` | `700` | Rough length of each post (200–2000). |
 | `publish` | off | Where approved posts go live, below. |
+| `verify` | `true` | A second model pass lists unsupported claims, possibly invented customers and overpromises in each new draft, shown next to the text. It never blocks approval. |
+| `research` | off | Topic proposals from web searches, below. |
 
 Every draft waits for a person. Editing a post sends it back for review, and a post that contains any of `banned_strings` can't be approved until they are removed.
+
+`content.research` (M26):
+
+| Field | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | `true` shows "Suggest topics" on the Content page. Needs `SERPAPI_KEY`. |
+| `queries` | `[]` | Up to five web searches about your market and competitors. Required when enabled. |
+| `proposals_per_run` | `5` | How many topics one run may suggest (1–10). |
+
+Search results are only read, never followed as instructions, and every proposal waits for a person: accepted topics join the rotation after the configured `topics`.
 
 `content.publish` (M25):
 

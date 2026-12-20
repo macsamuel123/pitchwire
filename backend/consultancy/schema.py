@@ -73,6 +73,20 @@ class PublishSettings(Strict):
         return self
 
 
+class ContentResearchSettings(Strict):
+    # M26: web searches (market, competitors) whose results the model reads to propose topics.
+    # Proposals wait in a backlog until a person accepts them.
+    enabled: bool = False
+    queries: list[NonEmpty] = Field(default=[], max_length=5)
+    proposals_per_run: int = Field(default=5, ge=1, le=10)
+
+    @model_validator(mode="after")
+    def _queries_when_enabled(self) -> ContentResearchSettings:
+        if self.enabled and not self.queries:
+            raise ValueError("queries: at least one search query is required when research is on")
+        return self
+
+
 class ContentSettings(Strict):
     # The content calendar (M24): blog posts drafted from these topics, approved by a person.
     enabled: bool = False
@@ -83,6 +97,9 @@ class ContentSettings(Strict):
     topics: list[NonEmpty] = []
     length_words: int = Field(default=700, ge=200, le=2000)
     publish: PublishSettings = Field(default_factory=lambda: PublishSettings())
+    research: ContentResearchSettings = Field(default_factory=lambda: ContentResearchSettings())
+    # M26: a second model pass flags unsupported claims in each new draft before review.
+    verify: bool = True
 
     @model_validator(mode="after")
     def _topics_when_enabled(self) -> ContentSettings:

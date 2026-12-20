@@ -25,6 +25,7 @@ import type {
   ContentCalendar,
   ContentEdit,
   ContentPost,
+  ContentTopic,
   ResearchApproval,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
@@ -302,6 +303,18 @@ export const liveApi = {
 
     unpublish: (id: number): Promise<ContentPost> =>
       request(`/content/${id}/unpublish`, { method: "POST" }),
+
+    check: (id: number): Promise<ContentPost> =>
+      request(`/content/${id}/check`, { method: "POST" }),
+
+    proposeTopics: (): Promise<ContentTopic[]> =>
+      request("/content/topics/propose", { method: "POST" }),
+
+    acceptTopic: (id: number): Promise<ContentTopic> =>
+      request(`/content/topics/${id}/accept`, { method: "POST" }),
+
+    rejectTopic: (id: number): Promise<ContentTopic> =>
+      request(`/content/topics/${id}/reject`, { method: "POST" }),
   },
 
   // ── Capabilities ────────────────────────────────────────────────────────────

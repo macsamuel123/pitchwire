@@ -7,11 +7,12 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { Capability, ContentPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
+import type { Capability, ContentPost, ContentTopic, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
 import {
   MOCK_CAPABILITIES,
   MOCK_CONTENT,
   MOCK_CONTENT_TOPICS,
+  MOCK_TOPIC_PROPOSALS,
   MOCK_CONFIG,
   MOCK_LEADS,
   MOCK_FOLLOWUPS,
@@ -34,6 +35,7 @@ let followups: FollowupDraft[] = structuredClone(MOCK_FOLLOWUPS);
 let replies: Reply[] = structuredClone(MOCK_REPLIES);
 let research: Record<number, ResearchBrief> = structuredClone(MOCK_RESEARCH);
 let content: ContentPost[] = structuredClone(MOCK_CONTENT);
+let topics: ContentTopic[] = structuredClone(MOCK_TOPIC_PROPOSALS);
 const stopped = new Map<number, string>();
 
 /** Restore every fixture (used by tests). */
@@ -46,6 +48,7 @@ export function resetMocks(): void {
   replies = structuredClone(MOCK_REPLIES);
   research = structuredClone(MOCK_RESEARCH);
   content = structuredClone(MOCK_CONTENT);
+  topics = structuredClone(MOCK_TOPIC_PROPOSALS);
   stopped.clear();
 }
 
@@ -516,9 +519,11 @@ export const mockApi: Api = {
       resolve({
         enabled: true,
         cadence_days: 7,
-        topics: MOCK_CONTENT_TOPICS,
+        topics: [...MOCK_CONTENT_TOPICS, ...topics.filter((t) => t.status === "accepted").map((t) => t.topic)],
         next_due_at: "2026-12-25T16:00:00Z",
         publish_enabled: true,
+        research_enabled: true,
+        proposals: topics.filter((t) => t.status === "proposed"),
         posts: [...content].sort((a, b) => b.id - a.id),
       }),
     draft: async (topic) => {
@@ -539,13 +544,14 @@ export const mockApi: Api = {
         live: false,
         published_at: null,
         published_url: null,
+        checks: [],
       };
       content.push(post);
       return resolve(post);
     },
     update: async (id, edit) => {
       const post = findPost(id);
-      Object.assign(post, edit, { status: "draft", updated_at: now(), reviewed_at: null });
+      Object.assign(post, edit, { status: "draft", updated_at: now(), reviewed_at: null, checks: null });
       return resolve(post);
     },
     approve: async (id) => {
@@ -579,6 +585,25 @@ export const mockApi: Api = {
       });
       return resolve(post);
     },
+    check: async (id) => {
+      const post = findPost(id);
+      post.checks = [];
+      return resolve(post);
+    },
+    proposeTopics: async () => {
+      const fresh: ContentTopic = {
+        id: Math.max(0, ...topics.map((t) => t.id)) + 1,
+        topic: "Cycle counts that planners actually trust",
+        reason: "A mock proposal.",
+        source_url: null,
+        status: "proposed",
+        created_at: now(),
+      };
+      topics.push(fresh);
+      return resolve([fresh]);
+    },
+    acceptTopic: async (id) => reviewTopic(id, "accepted"),
+    rejectTopic: async (id) => reviewTopic(id, "rejected"),
     reject: async (id) => {
       const post = findPost(id);
       if (post.status !== "draft") throw new Error(`409: Only a draft can be rejected; this one is ${post.status}`);
@@ -587,6 +612,14 @@ export const mockApi: Api = {
     },
   },
 };
+
+function reviewTopic(id: number, status: "accepted" | "rejected"): Promise<ContentTopic> {
+  const topic = topics.find((t) => t.id === id);
+  if (!topic) throw new Error(`404: topic ${id} not found`);
+  if (topic.status !== "proposed") throw new Error(`409: This topic was already ${topic.status}`);
+  topic.status = status;
+  return resolve(topic);
+}
 
 function findPost(id: number): ContentPost {
   const post = content.find((p) => p.id === id);

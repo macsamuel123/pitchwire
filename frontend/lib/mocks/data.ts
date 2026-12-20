@@ -1,4 +1,4 @@
-import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply, ResearchBrief, ContentPost } from "../types";
+import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply, ResearchBrief, ContentPost, ContentTopic } from "../types";
 
 export { MOCK_LEADS, MOCK_SCORE, MOCK_STATS } from "./leads";
 
@@ -433,6 +433,13 @@ export const MOCK_CONTENT: ContentPost[] = [
     live: false,
     published_at: null,
     published_url: null,
+    checks: [
+      {
+        kind: "unsupported_claim",
+        quote: "Most pick-path waste comes from slotting decisions",
+        note: "Stated as fact with no source. Soften it or cite a study.",
+      },
+    ],
   },
   {
     id: 1,
@@ -451,5 +458,25 @@ export const MOCK_CONTENT: ContentPost[] = [
     live: false,
     published_at: null,
     published_url: null,
+    checks: [],
+  },
+];
+
+export const MOCK_TOPIC_PROPOSALS: ContentTopic[] = [
+  {
+    id: 1,
+    topic: "Peak-season returns: planning for the January wave",
+    reason: "Several logistics outlets are covering post-holiday returns this month, and no one is writing for mid-size distributors.",
+    source_url: "https://news.example/returns-wave",
+    status: "proposed",
+    created_at: "2026-12-19T16:00:00Z",
+  },
+  {
+    id: 2,
+    topic: "Safety stock is a policy, not a number",
+    reason: "Competitor posts treat safety stock as a formula; there's room for a practical take.",
+    source_url: null,
+    status: "proposed",
+    created_at: "2026-12-19T16:00:00Z",
   },
 ];
