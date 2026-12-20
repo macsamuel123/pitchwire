@@ -415,3 +415,17 @@ test("M24-C5: the sidebar has a Content link", async ({ page }) => {
   await page.getByTestId("sidebar").getByRole("link", { name: "Content" }).click();
   await expect(page).toHaveURL(/\/content$/);
 });
+
+test("M25-C8: publish an approved post and take it down again", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/content");
+  await page.getByTestId("post-row").filter({ hasText: "demand forecasts" }).click();
+  const editor = page.getByTestId("post-editor");
+  await expect(editor).toHaveAttribute("data-status", "approved");
+  await page.getByTestId("post-publish").click();
+  await expect(editor).toHaveAttribute("data-status", "published");
+  await expect(page.getByTestId("post-live-link")).toHaveAttribute("href", /harborline\.example\/blog\//);
+  await page.getByTestId("post-unpublish").click();
+  await expect(editor).toHaveAttribute("data-status", "approved");
+  await expect(page.getByTestId("post-live-link")).toHaveCount(0);
+});

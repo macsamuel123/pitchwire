@@ -11,3 +11,4 @@ allowed_providers:
   llm: [anthropic]
   enrichment: [hunter, web]
   observability: []
+  publishing: []

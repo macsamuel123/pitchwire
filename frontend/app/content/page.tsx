@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, CheckCircle, FileText, PenLine, Sparkles } from "lucide-react";
+import { CalendarClock, CheckCircle, FileText, Globe, PenLine, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { cn, formatDate } from "@/lib/utils";
@@ -27,6 +27,7 @@ export default function ContentPage() {
   const current = posts.find((p) => p.id === selected) ?? posts.find((p) => p.status === "draft") ?? posts[0];
   const toReview = posts.filter((p) => p.status === "draft").length;
   const approved = posts.filter((p) => p.status === "approved").length;
+  const live = posts.filter((p) => p.live).length;
 
   return (
     <div className="space-y-6">
@@ -38,10 +39,11 @@ export default function ContentPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           { label: "To review", value: String(toReview), icon: PenLine, color: "text-apple-orange" },
           { label: "Approved", value: String(approved), icon: CheckCircle, color: "text-apple-green" },
+          { label: "Live on site", value: String(live), icon: Globe, color: "text-apple-blue" },
           {
             label: "Next draft due",
             value: data?.enabled && data.next_due_at ? formatDate(data.next_due_at) : "Off",
@@ -130,7 +132,7 @@ export default function ContentPage() {
             </ul>
           )}
         </div>
-        {current && <PostEditor post={current} />}
+        {current && <PostEditor post={current} publishEnabled={data?.publish_enabled ?? false} />}
       </div>
     </div>
   );

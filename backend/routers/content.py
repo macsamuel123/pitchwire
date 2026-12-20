@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from db import get_db
-from services import budget, content
+from services import budget, content, publisher
 
 router = APIRouter(prefix="/content", tags=["content"])
 
@@ -26,6 +26,9 @@ class Post(BaseModel):
     created_at: datetime
     updated_at: datetime
     reviewed_at: Optional[datetime]
+    live: bool
+    published_at: Optional[datetime]
+    published_url: Optional[str]
 
 
 class Calendar(BaseModel):
@@ -33,6 +36,7 @@ class Calendar(BaseModel):
     cadence_days: int
     topics: list[str]
     next_due_at: Optional[datetime]
+    publish_enabled: bool
     posts: list[Post]
 
 
@@ -65,6 +69,7 @@ def calendar(db: Session = Depends(get_db)) -> Calendar:
         cadence_days=cfg.cadence_days,
         topics=list(cfg.topics),
         next_due_at=content.next_due_at(db),
+        publish_enabled=content.publish_enabled(),
         posts=[_out(p) for p in content.posts(db)],
     )
 
@@ -99,4 +104,24 @@ def approve(post_id: int, db: Session = Depends(get_db)) -> Post:
 def reject(post_id: int, db: Session = Depends(get_db)) -> Post:
     post = _post(db, post_id)
     content.reject(db, post)
+    return _out(post)
+
+
+@router.post("/{post_id}/publish", response_model=Post)
+def publish(post_id: int, db: Session = Depends(get_db)) -> Post:
+    post = _post(db, post_id)
+    try:
+        content.publish(db, post)
+    except publisher.PublishNotConfigured as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return _out(post)
+
+
+@router.post("/{post_id}/unpublish", response_model=Post)
+def unpublish(post_id: int, db: Session = Depends(get_db)) -> Post:
+    post = _post(db, post_id)
+    try:
+        content.unpublish(db, post)
+    except publisher.PublishNotConfigured as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return _out(post)

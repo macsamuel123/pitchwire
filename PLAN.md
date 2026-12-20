@@ -523,7 +523,16 @@ ui: true
 - [x] M24-C8: Migration 015 adds `content_posts` with a working downgrade (roundtrip test).
 
 ## M25: Publish approved posts to a Postgres table (Supabase and others)
-- Approved posts are written to a table in the company's own Postgres database (Supabase, which Lovable sites use, or any other Postgres) through one connector, with a SQL file to create the table. Publishing is idempotent and can be undone. The destination is a new `publishing` provider kind on the allow-list.
+ui: true
+- [x] M25-C1: `content.publish` (`enabled`, `table`, `url_template`) in `company.yaml`; `PUBLISH_DATABASE_URL` holds the site's connection string. Publishing upserts the post (slug, title, summary, body, timestamps) into that table, so publishing twice changes nothing. `docs/publish_table.sql` creates the table with read-only public access for Supabase and an optional publish-only login.
+- [x] M25-C2: Only an approved post can be published; its status becomes `published`.
+- [x] M25-C3: Editing a live post sends it back to review while the site keeps the last published version; publishing the new version replaces the row, and removes the old row when the slug changed.
+- [x] M25-C4: Unpublish deletes the row and returns a published post to `approved`.
+- [x] M25-C5: Publishing off in config, or no `PUBLISH_DATABASE_URL`, is a 409 and nothing changes.
+- [x] M25-C6: A new `publishing` provider kind on the allow-list; `postgres` must be listed or publishing is refused (403) before connecting.
+- [x] M25-C7: A database error is a 502 and the post stays approved.
+- [x] M25-C8: The editor gains Publish, Unpublish and a live link; mock data first, a Playwright mock test and screenshots.
+- [x] M25-C9: Migration 016 adds published_at, published_slug and published_url (roundtrip test).
 
 ## M26: Topic research and verification
 - Proposed topics from what competitors and the market are writing about, added to the backlog for approval; a verification pass on each draft (unsupported claims, tone) before review.

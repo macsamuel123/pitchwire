@@ -541,3 +541,8 @@ class ContentPost(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # M25: the live copy on the site. published_slug is set while a version is live, even after
+    # an edit sends the post back to draft (the site keeps the last published version).
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    published_slug: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    published_url: Mapped[str | None] = mapped_column(Text, nullable=True)

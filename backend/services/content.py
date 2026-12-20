@@ -2,8 +2,10 @@
 
 A draft is written by one LLM call and stored as status ``draft``. Only a person moves it to
 ``approved`` or ``rejected``; editing a post puts it back to ``draft``. Approval is blocked
-while the text contains any of the company's banned strings. Nothing here publishes: that
-is M25.
+while the text contains any of the company's banned strings. An approved post can be
+published to the site's own database (M25, ``services/publisher.py``) and unpublished again;
+an edit to a live post leaves the last published version on the site until it is
+re-approved and published.
 """
 
 from __future__ import annotations
@@ -19,13 +21,13 @@ from sqlalchemy.orm import Session
 import models
 from consultancy.loader import get_config
 from consultancy.schema import ContentSettings
-from services import llm, prompts
+from services import llm, prompts, publisher
 from services.budget import utcnow
 from services.errors import IllegalTransition, ProviderError
 
 logger = logging.getLogger(__name__)
 
-DRAFT, APPROVED, REJECTED = "draft", "approved", "rejected"
+DRAFT, APPROVED, REJECTED, PUBLISHED = "draft", "approved", "rejected", "published"
 KIND_BLOG = "blog"
 RECENT_TITLES = 8
 SLUG_MAX = 80
@@ -224,6 +226,60 @@ def reject(db: Session, post: models.ContentPost) -> None:
     db.commit()
 
 
+# ── Publishing (M25) ──────────────────────────────────────────────────────────
+
+
+def publish_enabled() -> bool:
+    return settings().publish.enabled
+
+
+def _url_for(slug: str) -> str | None:
+    template = settings().publish.url_template
+    return template.replace("{slug}", slug) if template else None
+
+
+def publish(db: Session, post: models.ContentPost) -> None:
+    """Make an approved post live on the site. Re-publishing replaces the live version."""
+    cfg = settings().publish
+    if not cfg.enabled:
+        raise publisher.PublishNotConfigured("Publishing is off in this deployment's config")
+    if post.status != APPROVED:
+        raise IllegalTransition(
+            f"Only an approved post can be published; this post is {post.status}"
+        )
+    now = utcnow()
+    db.commit()  # release the read transaction before the network call
+    publisher.upsert(
+        cfg.table,
+        slug=post.slug,
+        title=post.title,
+        summary=post.summary,
+        body_markdown=post.body_markdown,
+        published_at=_aware(post.published_at) if post.published_at else now,
+        updated_at=now,
+        replaces_slug=post.published_slug,
+    )
+    post.published_at = post.published_at or now
+    post.published_slug = post.slug
+    post.published_url = _url_for(post.slug)
+    post.status = PUBLISHED
+    post.updated_at = now
+    db.commit()
+
+
+def unpublish(db: Session, post: models.ContentPost) -> None:
+    """Take the live version off the site. A published post goes back to approved."""
+    if not post.published_slug:
+        raise IllegalTransition("This post isn't live on the site")
+    db.commit()
+    publisher.remove(settings().publish.table, post.published_slug)
+    post.published_at = post.published_slug = post.published_url = None
+    if post.status == PUBLISHED:
+        post.status = APPROVED
+    post.updated_at = utcnow()
+    db.commit()
+
+
 # ── Schedule ──────────────────────────────────────────────────────────────────
 
 
@@ -249,4 +305,7 @@ def as_dict(post: models.ContentPost) -> dict[str, object]:
         "created_at": post.created_at,
         "updated_at": post.updated_at,
         "reviewed_at": post.reviewed_at,
+        "live": post.published_slug is not None,
+        "published_at": post.published_at,
+        "published_url": post.published_url,
     }

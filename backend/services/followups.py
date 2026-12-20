@@ -209,6 +209,7 @@ def preview(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
 
 def _draft_text(d: Due) -> str:
     config = get_config()
+    step_cfg = get_config().company.outreach.followups[d.step - 1]
     prompt = prompts.render(
         "followup.j2",
         company=config.company,
@@ -216,8 +217,12 @@ def _draft_text(d: Due) -> str:
         step=d.step,
         total_steps=len(steps()),
         thread=[{"step": r.step, "body": _body_without_footer(r.draft_text)} for r in d.previous],
+        link_note=step_cfg.link_note if step_cfg.link else "",
     )
-    return llm.complete("followup", prompt, max_tokens=FOLLOWUP_MAX_TOKENS)
+    text = llm.complete("followup", prompt, max_tokens=FOLLOWUP_MAX_TOKENS)
+    if step_cfg.link:
+        text = f"{text.rstrip()}\n\n{step_cfg.link}"  # exactly as configured, never model-written
+    return text
 
 
 def _body_without_footer(text: str) -> str:
