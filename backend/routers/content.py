@@ -3,12 +3,20 @@
 from datetime import date, datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from db import get_db
-from services import budget, content, content_plan, content_research, publisher, social
+from services import (
+    budget,
+    content,
+    content_plan,
+    content_research,
+    media,
+    publisher,
+    social,
+)
 
 router = APIRouter(prefix="/content", tags=["content"])
 
@@ -31,6 +39,24 @@ class SocialEdit(BaseModel):
     text: str
 
 
+class Media(BaseModel):
+    id: int
+    content_post_id: int
+    script: str
+    status: str
+    has_audio: bool
+    has_video: bool
+    audio_bytes: int
+    video_bytes: int
+    error: Optional[str]
+    created_at: datetime
+    updated_at: datetime
+
+
+class MediaEdit(BaseModel):
+    script: str
+
+
 class Post(BaseModel):
     id: int
     kind: str
@@ -49,6 +75,7 @@ class Post(BaseModel):
     published_url: Optional[str]
     checks: Optional[list[dict[str, str]]]
     social: list[Social] = []
+    media: list[Media] = []
 
 
 class Topic(BaseModel):
@@ -92,6 +119,7 @@ class Calendar(BaseModel):
     plan: list[Slot]
     social_enabled: bool
     social_platforms: list[str]
+    media_enabled: bool
     posts: list[Post]
 
 
@@ -117,8 +145,13 @@ def _out(post) -> Post:  # type: ignore[no-untyped-def]
 
     session = object_session(post)
     rows = social.for_post(session, post.id) if session is not None else []
+    clips = media.for_post(session, post.id) if session is not None else []
     return Post.model_validate(
-        {**content.as_dict(post), "social": [social.as_dict(r) for r in rows]}
+        {
+            **content.as_dict(post),
+            "social": [social.as_dict(r) for r in rows],
+            "media": [media.as_dict(m) for m in clips],
+        }
     )
 
 
@@ -135,6 +168,7 @@ def calendar(db: Session = Depends(get_db)) -> Calendar:
         plan_approval=cfg.require_plan_approval,
         social_enabled=cfg.enabled and cfg.social.enabled,
         social_platforms=list(cfg.social.platforms),
+        media_enabled=cfg.enabled and cfg.media.enabled,
         plan=[Slot.model_validate(content_plan.as_dict(s)) for s in content_plan.slots(db)],
         proposals=[
             Topic.model_validate(content_research.topic_dict(t))
@@ -338,3 +372,89 @@ def post_social(social_id: int, db: Session = Depends(get_db)) -> Social:
     except social.SocialDisabled as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return _social_out(row)
+
+
+def _media(db: Session, media_id: int):  # type: ignore[no-untyped-def]
+    try:
+        return media.get(db, media_id)
+    except media.MediaNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+def _media_out(row) -> Media:  # type: ignore[no-untyped-def]
+    return Media.model_validate(media.as_dict(row))
+
+
+@router.post("/{post_id}/media", response_model=Media)
+@budget.run_scoped("api:content_narration")
+def draft_narration(post_id: int, db: Session = Depends(get_db)) -> Media:
+    post = _post(db, post_id)
+    try:
+        return _media_out(media.draft_script(db, post))
+    except media.MediaDisabled as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.put("/media/{media_id}", response_model=Media)
+def edit_narration(media_id: int, body: MediaEdit, db: Session = Depends(get_db)) -> Media:
+    row = _media(db, media_id)
+    try:
+        media.edit(db, row, body.script)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _media_out(row)
+
+
+@router.post("/media/{media_id}/approve", response_model=Media)
+def approve_narration(media_id: int, db: Session = Depends(get_db)) -> Media:
+    row = _media(db, media_id)
+    media.review_script(db, row, True)
+    return _media_out(row)
+
+
+@router.post("/media/{media_id}/reject", response_model=Media)
+def reject_narration(media_id: int, db: Session = Depends(get_db)) -> Media:
+    row = _media(db, media_id)
+    media.review_script(db, row, False)
+    return _media_out(row)
+
+
+@router.post("/media/{media_id}/produce", response_model=Media)
+@budget.run_scoped("api:content_media")
+def produce_media(media_id: int, db: Session = Depends(get_db)) -> Media:
+    row = _media(db, media_id)
+    post = _post(db, row.content_post_id)
+    try:
+        media.produce(db, row, post)
+    except media.MediaDisabled as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return _media_out(row)
+
+
+@router.post("/media/{media_id}/final", response_model=Media)
+def approve_video(media_id: int, db: Session = Depends(get_db)) -> Media:
+    row = _media(db, media_id)
+    media.approve_final(db, row)
+    return _media_out(row)
+
+
+def _download(data: bytes | None, media_type: str, filename: str) -> Response:
+    if data is None:
+        raise HTTPException(status_code=404, detail="Not made yet")
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
+
+
+@router.get("/media/{media_id}/audio")
+def download_audio(media_id: int, db: Session = Depends(get_db)) -> Response:
+    row = _media(db, media_id)
+    return _download(row.audio, "audio/mpeg", f"narration-{row.id}.mp3")
+
+
+@router.get("/media/{media_id}/video")
+def download_video(media_id: int, db: Session = Depends(get_db)) -> Response:
+    row = _media(db, media_id)
+    return _download(row.video, "video/mp4", f"video-{row.id}.mp4")

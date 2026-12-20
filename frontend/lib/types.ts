@@ -468,6 +468,22 @@ export interface ContentPost {
   checks: ContentCheck[] | null;
   /** Social posts made from this blog post (M28). */
   social: SocialPost[];
+  /** Narration and video made from this blog post (M29). */
+  media: ContentMedia[];
+}
+
+export interface ContentMedia {
+  id: number;
+  content_post_id: number;
+  script: string;
+  status: "draft" | "approved" | "rejected" | "producing" | "produced" | "final";
+  has_audio: boolean;
+  has_video: boolean;
+  audio_bytes: number;
+  video_bytes: number;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface SocialPost {
@@ -530,6 +546,7 @@ export interface ContentCalendar {
   plan: ContentSlot[];
   social_enabled: boolean;
   social_platforms: string[];
+  media_enabled: boolean;
   posts: ContentPost[];
 }
 

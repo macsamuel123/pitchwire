@@ -28,7 +28,7 @@ describe("rename and removals", () => {
   });
 
   it("M7-C8: the frontend no longer references removed integrations", () => {
-    const terms = ["video", "gamma", "onedrive", "msgraph", "pptx", "heygen"];
+    const terms = ["gamma", "onedrive", "msgraph", "pptx", "heygen"];
     const pattern = terms.join("\\|");
     const hits = gitGrep([
       "-i",
@@ -40,6 +40,24 @@ describe("rename and removals", () => {
       ":!frontend/lib/repo-grep.test.ts",
     ]);
     expect(hits).toEqual([]);
+    // M29 (owner decision in PLAN.md) brings back one narrated video per approved blog post.
+    // "video" may appear only in the files that build that feature.
+    const videoHits = gitGrep([
+      "-i",
+      "video",
+      "--",
+      "frontend/app",
+      "frontend/components",
+      "frontend/lib",
+      ":!frontend/lib/repo-grep.test.ts",
+      ":!frontend/components/content/media-panel.tsx",
+      ":!frontend/lib/api.ts",
+      ":!frontend/lib/api.test.ts",
+      ":!frontend/lib/types.ts",
+      ":!frontend/lib/mocks/api.ts",
+      ":!frontend/lib/mocks/data.ts",
+    ]);
+    expect(videoHits).toEqual([]);
   });
 
   it("M7-C8: the deck call still asks for the claude provider", () => {

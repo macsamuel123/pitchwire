@@ -151,6 +151,7 @@ export default function ContentPage() {
             post={current}
             publishEnabled={data?.publish_enabled ?? false}
             socialPlatforms={data?.social_enabled ? data.social_platforms : null}
+            mediaEnabled={data?.media_enabled ?? false}
           />
         )}
       </div>

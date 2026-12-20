@@ -58,6 +58,10 @@ class FakeHttpClient:
         if self.provider == "serpapi" and (kwargs.get("params") or {}).get("engine") == "google":
             results = [{"title": "Fake article", "link": "https://news.example/fake-article"}]
             return httpx.Response(200, json={"organic_results": results}, request=request)
+        if self.provider == "elevenlabs":  # narration audio (M29); tests may swap in real audio
+            return httpx.Response(
+                200, content=fake_audio[0], headers={"content-type": "audio/mpeg"}, request=request
+            )
         if self.provider == "ayrshare":  # posting to social networks (M28)
             body = kwargs.get("json") or {}
             results = [
@@ -91,3 +95,5 @@ class FakeHttpClient:
 
 # Every fake HTTP call in this process, for assertions.
 fake_calls: list[dict[str, Any]] = []
+# The bytes the fake narration service returns (a list so tests can replace them).
+fake_audio: list[bytes] = [b"ID3fake-audio"]

@@ -3,6 +3,11 @@ FROM python:3.11-slim
 # Keep the repo layout (backend/, shared/, config folders) so paths resolve as they do locally.
 WORKDIR /app
 
+# ffmpeg and a font build the narrated title-card videos (M29).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
 

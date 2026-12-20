@@ -8,6 +8,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { cn, formatDate } from "@/lib/utils";
 import type { ContentPost } from "@/lib/types";
 import { SocialPosts } from "@/components/content/social-posts";
+import { MediaPanel } from "@/components/content/media-panel";
 
 const FIELD =
   "w-full rounded-apple-input bg-apple-bg border border-apple-divider px-4 py-2.5 text-sm text-apple-ink focus:outline-none focus:ring-2 focus:ring-apple-blue focus:border-transparent";
@@ -27,11 +28,13 @@ export function PostEditor({
   post,
   publishEnabled = false,
   socialPlatforms = null,
+  mediaEnabled = false,
 }: {
   post: ContentPost;
   publishEnabled?: boolean;
   /** The configured platforms when social posting is on (M28), otherwise null. */
   socialPlatforms?: string[] | null;
+  mediaEnabled?: boolean;
 }) {
   const qc = useQueryClient();
   const [title, setTitle] = useState(post.title);
@@ -201,6 +204,9 @@ export function PostEditor({
       )}
       {socialPlatforms && (post.status === "approved" || post.status === "published" || post.social.length > 0) && (
         <SocialPosts post={post} platforms={socialPlatforms} />
+      )}
+      {mediaEnabled && (post.status === "approved" || post.status === "published" || post.media.length > 0) && (
+        <MediaPanel post={post} />
       )}
     </div>
   );

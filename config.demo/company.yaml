@@ -54,6 +54,13 @@ content:
   social:
     enabled: true
     platforms: [linkedin, facebook]
+  # M29: narration (ElevenLabs, ELEVENLABS_API_KEY) and a simple title-card video, each
+  # approved: the script before any audio is made, and the finished video.
+  media:
+    enabled: true
+    voice_id: demo-voice-id
+    model_id: eleven_multilingual_v2
+    words: 180
   # M26: a second model pass flags unsupported claims in each new draft.
   verify: true
   # M26: web searches the model reads to propose new topics (each proposal needs approval).

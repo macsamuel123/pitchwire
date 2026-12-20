@@ -54,5 +54,6 @@ allowed_providers:
   observability: [langfuse]
   # postgres: the site's own database for blog posts (M25); ayrshare: social posting (M28)
   publishing: [postgres, ayrshare]
+  media: [elevenlabs]  # narration audio (M29)
 
 unknown_region_policy: all_regions

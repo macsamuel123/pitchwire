@@ -7,7 +7,7 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { Capability, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
+import type { Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
 import {
   MOCK_CAPABILITIES,
   MOCK_CONTENT,
@@ -533,6 +533,7 @@ export const mockApi: Api = {
         plan_approval: true,
         social_enabled: true,
         social_platforms: ["linkedin", "facebook"],
+        media_enabled: true,
         plan: plan.filter((p) => p.status !== "rejected").sort((a, b) => a.due_on.localeCompare(b.due_on)),
         posts: [...content].sort((a, b) => b.id - a.id),
       }),
@@ -556,6 +557,7 @@ export const mockApi: Api = {
         published_url: null,
         checks: [],
         social: [],
+        media: [],
       };
       content.push(post);
       return resolve(post);
@@ -698,6 +700,41 @@ export const mockApi: Api = {
       });
       return resolve(row);
     },
+    draftNarration: async (postId) => {
+      const post = findPost(postId);
+      if (post.status !== "approved" && post.status !== "published") {
+        throw new Error("409: Approve the blog post before making narration from it");
+      }
+      const row: ContentMedia = {
+        id: Math.max(0, ...content.flatMap((p) => p.media.map((m) => m.id))) + 1,
+        content_post_id: postId,
+        script: `A mock narration script for: ${post.title}.`,
+        status: "draft",
+        has_audio: false,
+        has_video: false,
+        audio_bytes: 0,
+        video_bytes: 0,
+        error: null,
+        created_at: now(),
+        updated_at: now(),
+      };
+      post.media.unshift(row);
+      return resolve(row);
+    },
+    editNarration: async (id, script) => {
+      const row = findMedia(id);
+      Object.assign(row, { script, status: "draft", has_audio: false, has_video: false, audio_bytes: 0, video_bytes: 0, error: null });
+      return resolve(row);
+    },
+    approveNarration: async (id) => setMediaStatus(id, "draft", "approved"),
+    rejectNarration: async (id) => setMediaStatus(id, "draft", "rejected"),
+    produceMedia: async (id) => {
+      const row = findMedia(id);
+      if (row.status !== "approved") throw new Error(`409: Approve the script first; this one is ${row.status}`);
+      Object.assign(row, { status: "produced", has_audio: true, has_video: true, audio_bytes: 960000, video_bytes: 1400000 });
+      return resolve(row);
+    },
+    approveVideo: async (id) => setMediaStatus(id, "produced", "final"),
     acceptTopic: async (id) => reviewTopic(id, "accepted"),
     rejectTopic: async (id) => reviewTopic(id, "rejected"),
     reject: async (id) => {
@@ -708,6 +745,19 @@ export const mockApi: Api = {
     },
   },
 };
+
+function findMedia(id: number): ContentMedia {
+  const row = content.flatMap((p) => p.media).find((m) => m.id === id);
+  if (!row) throw new Error(`404: media ${id} not found`);
+  return row;
+}
+
+function setMediaStatus(id: number, from: ContentMedia["status"], to: ContentMedia["status"]): Promise<ContentMedia> {
+  const row = findMedia(id);
+  if (row.status !== from) throw new Error(`409: This one is ${row.status}`);
+  row.status = to;
+  return resolve(row);
+}
 
 function findSocial(id: number): SocialPost {
   const row = content.flatMap((p) => p.social).find((s) => s.id === id);

@@ -12,3 +12,4 @@ allowed_providers:
   enrichment: [hunter, web]
   observability: []
   publishing: []
+  media: []

@@ -62,6 +62,7 @@ Any reply, bounce or unsubscribe stops a lead's sequence for good.
 | `verify` | `true` | A second model pass lists unsupported claims, possibly invented customers and overpromises in each new draft, shown next to the text. It never blocks approval. |
 | `research` | off | Topic proposals from web searches, below. |
 | `social` | off | Social posts made from approved blog posts, below. |
+| `media` | off | Narration and a simple video for approved blog posts, below. |
 | `require_plan_approval` | `true` | The schedule writes only calendar slots whose date and headline a person approved ("Plan next posts" proposes them). `false`: a draft on the next topic whenever `cadence_days` have passed. |
 
 Every draft waits for a person. Editing a post sends it back for review, and a post that contains any of `banned_strings` can't be approved until they are removed.
@@ -84,6 +85,17 @@ Search results are only read, never followed as instructions, and every proposal
 | `platforms` | `[]` | Any of `linkedin`, `facebook`, `twitter` (X), `bluesky`, `threads`. Required when enabled. With `twitter`, posts are limited to 280 characters. |
 
 Posting goes through Ayrshare: the company links its accounts in Ayrshare, `AYRSHARE_API_KEY` (and on business plans `AYRSHARE_PROFILE_KEY`) is set, and `ayrshare` is listed under `allowed_providers.publishing`. A social post is approved separately from its blog post, can't be approved while it has banned strings or is too long, and is posted once (a failed post can be retried; a timeout tells you to check the networks first). The blog's live link is added exactly as published.
+
+`content.media` (M29):
+
+| Field | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | `true` shows "Make narration" on approved blog posts. |
+| `voice_id` | `""` | The ElevenLabs voice to use. Required when enabled. |
+| `model_id` | `""` | The ElevenLabs model (for example `eleven_multilingual_v2`). Required when enabled. |
+| `words` | `180` | Rough length of the narration script (60–400 words, about a minute at 180). |
+
+Steps, each approved by a person: the model writes a script; you edit and approve it (no audio is paid for before this); "Make audio and video" creates the narration with ElevenLabs and builds an MP4 locally (a title card with the narration, using ffmpeg); you watch it and approve the final video, then download it. Editing the script clears the audio and video. Needs `ELEVENLABS_API_KEY` and `elevenlabs` under `allowed_providers.media`.
 
 `content.publish` (M25):
 
@@ -187,7 +199,7 @@ Each pack:
 | `regions` | One entry per region key. Each has `law` (a name for display, such as `CASL`) and `rules`. |
 | `region_membership` | Maps country codes to region keys (`DE: EU`). A country that is its own region key needs no entry. |
 | `footer_template` | Jinja2 for the footer added to every email. It may use `company`, `unsubscribe_url` and `recipient`, and must contain `{{ unsubscribe_url }}` if any rule requires an unsubscribe link. |
-| `allowed_providers` | Which outside services may receive contact and company data, by kind: `llm`, `enrichment` (Apollo, Hunter, `serpapi`, `web`), `observability` (Langfuse) and `publishing` (`postgres` for M25 blog publishing). A provider not listed is never called. |
+| `allowed_providers` | Which outside services may receive contact and company data, by kind: `llm`, `enrichment` (Apollo, Hunter, `serpapi`, `web`), `observability` (Langfuse), `publishing` (`postgres` for blog publishing, `ayrshare` for social posts) and `media` (`elevenlabs` for narration). A provider not listed is never called. |
 | `unknown_region_policy` | What happens when a recipient's country is unknown. The only value is `all_regions`: every region's rules apply. |
 
 The rules of the **sender's** region and the **recipient's** region both apply at send time, on the final message (the draft plus the footer). A failed rule blocks the send and is recorded.

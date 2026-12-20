@@ -104,6 +104,21 @@ class SocialSettings(Strict):
         return self
 
 
+class MediaSettings(Strict):
+    # M29: an approved narration script becomes audio (ElevenLabs, ELEVENLABS_API_KEY) and a
+    # simple video made locally: a title card with the narration.
+    enabled: bool = False
+    voice_id: str = ""
+    model_id: str = ""
+    words: int = Field(default=180, ge=60, le=400)
+
+    @model_validator(mode="after")
+    def _voice_when_enabled(self) -> MediaSettings:
+        if self.enabled and (not self.voice_id.strip() or not self.model_id.strip()):
+            raise ValueError("voice_id and model_id are required when media is on")
+        return self
+
+
 class ContentSettings(Strict):
     # The content calendar (M24): blog posts drafted from these topics, approved by a person.
     enabled: bool = False
@@ -121,6 +136,7 @@ class ContentSettings(Strict):
     # approved. False keeps the M24 behaviour (a draft on the next topic when one is due).
     require_plan_approval: bool = True
     social: SocialSettings = Field(default_factory=lambda: SocialSettings())
+    media: MediaSettings = Field(default_factory=lambda: MediaSettings())
 
     @model_validator(mode="after")
     def _topics_when_enabled(self) -> ContentSettings:
@@ -407,6 +423,7 @@ class AllowedProviders(Strict):
     enrichment: list[NonEmpty] = []
     observability: list[NonEmpty] = []
     publishing: list[NonEmpty] = []
+    media: list[NonEmpty] = []
 
 
 class Compliance(Strict):

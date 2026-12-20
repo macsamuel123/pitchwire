@@ -95,6 +95,12 @@ const ARGS: Record<string, unknown[]> = {
   "content.approveSocial": [1],
   "content.rejectSocial": [2],
   "content.postSocial": [1],
+  "content.draftNarration": [1],
+  "content.editNarration": [1, "An edited script."],
+  "content.approveNarration": [1],
+  "content.rejectNarration": [2],
+  "content.produceMedia": [1],
+  "content.approveVideo": [1],
 };
 
 describe("api in mock mode", () => {

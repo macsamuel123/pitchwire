@@ -575,7 +575,19 @@ ui: true
 - [x] M28-C10: Migration 019 adds `social_posts` (roundtrip test).
 
 ## M29: Audio and video
-- Narration (ElevenLabs) and short video for approved posts, each with its own spend cap and approval. Reverses the earlier removal of video (decision 7) for this purpose only.
+ui: true
+- Reverses the earlier removal of video (decision 7) for this purpose only: narration through one voice service and a simple video built locally, each approved by a person.
+- [x] M29-C1: `content.media` (`enabled`, `voice_id`, `model_id`, `words`). "Make narration" on an approved or published post writes a spoken script (`content_narration`); a draft post is refused. Writing a script pays for no audio.
+- [x] M29-C2: Audio is made only from an approved script, once: production claims the row before the voice call (ElevenLabs through `paid_api`, feature `media`).
+- [x] M29-C3: Editing the script clears the audio and video and sends it back to draft; empty or over-long scripts are 422.
+- [x] M29-C4: The finished video is approved last; audio and video download through authenticated routes.
+- [x] M29-C5: A voice refusal returns the item to approved with the reason; a failed video build keeps the audio and can be retried.
+- [x] M29-C6: `elevenlabs` must be on the new `allowed_providers.media` list (403 before any call).
+- [x] M29-C7: With media off, drafting is a 409 and makes no calls.
+- [x] M29-C8: The voice call is recorded in `api_usage` as feature `media` (daily paid-API cap).
+- [x] M29-C9: The video is a real MP4 built with ffmpeg (title card plus narration); title text reaches ffmpeg through files so no character can break the filter. The image installs ffmpeg and a font.
+- [x] M29-C10: The editor gains a Narration and video section (script editing with a length estimate, approve, make, preview, approve video, downloads); mock data first, a Playwright mock test and screenshots.
+- [x] M29-C11: Migration 020 adds `content_media` (roundtrip test).
 
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false

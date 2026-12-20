@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -606,3 +607,25 @@ class SocialPost(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ContentMedia(Base):
+    """Narration and video for an approved blog post (M29).
+
+    The script is approved before any audio is paid for; editing it clears the audio and the
+    video, and the finished video is approved last."""
+
+    __tablename__ = "content_media"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    content_post_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("content_posts.id", ondelete="CASCADE"), nullable=False
+    )
+    script: Mapped[str] = mapped_column(Text, nullable=False)
+    # draft | approved | rejected | produced | final
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    audio: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    video: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
