@@ -429,3 +429,21 @@ test("M25-C8: publish an approved post and take it down again", async ({ page })
   await expect(editor).toHaveAttribute("data-status", "approved");
   await expect(page.getByTestId("post-live-link")).toHaveCount(0);
 });
+
+test("M26-C8: accept a suggested topic and re-check an edited draft", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/content");
+  await expect(page.getByTestId("topic-row")).toHaveCount(2);
+  await page.getByTestId("topic-accept").first().click();
+  await expect(page.getByTestId("topic-row")).toHaveCount(1);
+  await expect(page.getByTestId("draft-topic").locator("option", { hasText: "January wave" })).toHaveCount(1);
+  await page.getByTestId("suggest-topics").click();
+  await expect(page.getByTestId("topic-row")).toHaveCount(2);
+
+  await expect(page.getByTestId("post-check")).toHaveCount(1);
+  await page.getByTestId("post-summary").fill("A softer summary.");
+  await page.getByTestId("post-save").click();
+  await expect(page.getByTestId("post-checks")).toContainText("Not checked since the last edit");
+  await page.getByTestId("post-recheck").click();
+  await expect(page.getByTestId("post-checks")).toContainText("found nothing to flag");
+});

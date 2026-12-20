@@ -464,6 +464,24 @@ export interface ContentPost {
   live: boolean;
   published_at: string | null;
   published_url: string | null;
+  /** Problems the automatic check found; null means the current text hasn't been checked. */
+  checks: ContentCheck[] | null;
+}
+
+export interface ContentCheck {
+  kind: string;
+  quote: string;
+  note: string;
+}
+
+/** A topic suggested from web research, waiting for a person to accept or reject it. */
+export interface ContentTopic {
+  id: number;
+  topic: string;
+  reason: string;
+  source_url: string | null;
+  status: "proposed" | "accepted" | "rejected";
+  created_at: string;
 }
 
 /** The content calendar: settings from the config plus every post, newest first. */
@@ -473,6 +491,8 @@ export interface ContentCalendar {
   topics: string[];
   next_due_at: string | null;
   publish_enabled: boolean;
+  research_enabled: boolean;
+  proposals: ContentTopic[];
   posts: ContentPost[];
 }
 

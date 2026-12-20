@@ -511,7 +511,7 @@ This is BRD M8 (R19). It covers the README, the quickstart, the guide to adaptin
 
 ## M24: Content calendar and blog drafts
 ui: true
-> **Owner decision (Dec 19): Pitchwire becomes a full growth engine.** Outbound email is joined by content: blog posts first, then publishing, LinkedIn, audio and video, built in that order from easiest to hardest (M24–M28). Every channel keeps the same rule as outreach: the AI drafts, a person approves, and only then does anything go out. This adds one route, `/content`, to the layout (INV-15 updated).
+> **Owner decision (Dec 19): Pitchwire becomes a full growth engine.** Outbound email is joined by content: blog posts first, then publishing, topic research, calendar approval, social posts, audio and video, built in that order from easiest to hardest (M24–M29). Every channel keeps the same rule as outreach: the AI drafts, a person approves, and only then does anything go out. This adds one route, `/content`, to the layout (INV-15 updated).
 
 - [x] M24-C1: `company.yaml` gains `content`: `enabled` (default false), `cadence_days` (1–60, default 7), `audience`, `topics` (required when enabled, no duplicates) and `length_words` (200–2000). The schema, `config.demo`, `acme_legal_ops` and docs/CONFIGURING.md are updated in the same PR.
 - [x] M24-C2: `content.draft` writes one post with one `llm.complete(feature="content_blog")` call from `prompts/content_blog.j2`. Topics rotate least recently used first unless one is chosen. Slugs are unique.
@@ -535,12 +535,24 @@ ui: true
 - [x] M25-C9: Migration 016 adds published_at, published_slug and published_url (roundtrip test).
 
 ## M26: Topic research and verification
-- Proposed topics from what competitors and the market are writing about, added to the backlog for approval; a verification pass on each draft (unsupported claims, tone) before review.
+ui: true
+- [x] M26-C1: `content.research` (`enabled`, up to five `queries`, `proposals_per_run`). "Suggest topics" runs each query through `paid_api` (serpapi, search caps) and one `llm.complete(feature="content_topics")` that proposes topics; proposals are stored as `proposed`.
+- [x] M26-C2: Proposals that repeat a known topic (case-insensitive) are dropped, a `source_url` the search didn't return is cleared, and a reply that isn't the expected JSON is a 502 that stores nothing.
+- [x] M26-C3: A person accepts or rejects each proposal (once); accepted topics join the rotation after the config topics and appear in the topic picker.
+- [x] M26-C4: With research off, suggesting is a 409 and makes no calls.
+- [x] M26-C5: With `content.verify` on, every new draft gets one `content_verify` pass that lists unsupported claims, possibly invented customers and overpromises (unknown kinds dropped). A failed check is recorded as `check_failed`, never as "nothing found". Checks never block approval.
+- [x] M26-C6: Editing a post clears its checks; "Check again" runs the pass on the current text.
+- [x] M26-C7: Search results are data: the prompt says so, and a hostile result can only become a proposal that waits for a person (test).
+- [x] M26-C8: The Content page gains Suggested topics (accept/reject, source link) and a checks panel in the editor; mock data first, a Playwright mock test and screenshots.
+- [x] M26-C9: Migration 017 adds `content_topics` and `content_posts.checks` (roundtrip test).
 
-## M27: LinkedIn posts
-- An approved post becomes a LinkedIn post, approved again before it goes out through the official API. Needs LinkedIn API access, which LinkedIn must approve first.
+## M27: Approve the calendar and headlines before writing
+> **Owner decision (Dec 20):** the person approves the content calendar and every headline before any post is written. Scheduled drafting writes only approved slots.
 
-## M28: Audio and video
+## M28: Social posts through one posting service
+- An approved post becomes social posts (LinkedIn, Facebook, Instagram, X), approved again before they go out. Owner decision (Dec 19): post through one aggregator API instead of wiring each network, so no per-network API approval is needed; each company connects its own accounts there.
+
+## M29: Audio and video
 - Narration (ElevenLabs) and short video for approved posts, each with its own spend cap and approval. Reverses the earlier removal of video (decision 7) for this purpose only.
 
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)

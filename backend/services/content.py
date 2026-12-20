@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 import models
 from consultancy.loader import get_config
 from consultancy.schema import ContentSettings
-from services import llm, prompts, publisher
+from services import content_research, llm, prompts, publisher
 from services.budget import utcnow
 from services.errors import IllegalTransition, ProviderError
 
@@ -82,8 +82,8 @@ def next_due_at(db: Session) -> datetime | None:
 
 
 def next_topic(db: Session) -> str:
-    """The configured topic used least recently (never-used topics first, in config order)."""
-    topics = list(settings().topics)
+    """The topic used least recently (never-used first): config topics, then accepted ones."""
+    topics = content_research.known_topics(db)
     last_used: dict[str, datetime] = {}
     for post in db.query(models.ContentPost).all():
         when = _aware(post.created_at)
@@ -177,8 +177,17 @@ def draft(db: Session, topic: str | None = None) -> models.ContentPost:
             db.rollback()  # another draft took the slug first; pick the next one
             continue
         db.refresh(post)
+        if cfg.verify:
+            run_check(db, post)
         return post
     raise ProviderError("Could not find a free slug for the draft")
+
+
+def run_check(db: Session, post: models.ContentPost) -> None:
+    """Run the M26 check on the post's current text and store what it found."""
+    db.commit()
+    post.checks = content_research.check(post.title, post.summary, post.body_markdown)
+    db.commit()
 
 
 # ── Review ────────────────────────────────────────────────────────────────────
@@ -198,6 +207,7 @@ def update(db: Session, post: models.ContentPost, title: str, summary: str, body
         post.slug = _unique_slug(db, title, exclude_id=post.id)
     post.title, post.summary, post.body_markdown = title, summary, body
     post.warnings = warnings_for(title, summary, body)
+    post.checks = None  # the old checks were for the old text
     post.status = DRAFT
     post.reviewed_at = None
     post.updated_at = utcnow()
@@ -306,6 +316,7 @@ def as_dict(post: models.ContentPost) -> dict[str, object]:
         "updated_at": post.updated_at,
         "reviewed_at": post.reviewed_at,
         "live": post.published_slug is not None,
+        "checks": post.checks,
         "published_at": post.published_at,
         "published_url": post.published_url,
     }

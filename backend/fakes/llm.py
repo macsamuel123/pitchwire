@@ -13,6 +13,11 @@ EMBEDDING_DIMS = 1536
 
 # Canned replies by feature, shaped like what each caller parses.
 CANNED: dict[str, str] = {
+    "content_topics": (
+        '{"topics": [{"topic": "A fake proposed topic", "reason": "Fake reason.",'
+        ' "source_url": "https://news.example/fake-article"}]}'
+    ),
+    "content_verify": '{"issues": []}',
     "content_blog": (
         "TITLE: A fake post about the topic\n"
         "SUMMARY: Fake summary in one sentence.\n"

@@ -47,6 +47,15 @@ content:
     - "Warehouse slotting: the cheapest fix nobody schedules"
     - What a planner's Monday looks like with clean data
   length_words: 700
+  # M26: a second model pass flags unsupported claims in each new draft.
+  verify: true
+  # M26: web searches the model reads to propose new topics (each proposal needs approval).
+  research:
+    enabled: true
+    queries:
+      - demand forecasting after promotions distributors
+      - warehouse slotting 3PL operations
+    proposals_per_run: 5
   # M25: approved posts can be published to the site's own Postgres table (Supabase included).
   publish:
     enabled: true
