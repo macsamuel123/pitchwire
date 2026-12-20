@@ -85,6 +85,11 @@ const ARGS: Record<string, unknown[]> = {
   "content.proposeTopics": [],
   "content.acceptTopic": [1],
   "content.rejectTopic": [2],
+  "content.plan": [2],
+  "content.editSlot": [1, { headline: "h", angle: "a", due_on: "2026-12-28" }],
+  "content.approveSlot": [1],
+  "content.rejectSlot": [3],
+  "content.writeSlot": [1],
 };
 
 describe("api in mock mode", () => {

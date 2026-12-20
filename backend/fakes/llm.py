@@ -72,11 +72,20 @@ class FakeLLM:
             text = _scoring_reply(prompt)
         elif feature == "research":
             text = _research_reply(prompt)
+        elif feature == "content_plan":
+            text = _plan_reply(prompt)
         else:
             text = CANNED.get(feature, f"Fake {feature} response.")
         input_tokens = math.ceil((len(system or "") + len(prompt)) / 4)
         output_tokens = min(max_tokens, math.ceil(len(text) / 4))
         return text, input_tokens, output_tokens
+
+
+def _plan_reply(prompt: str) -> str:
+    """One fake headline per planned slot ("1. <date>: topic ..." lines in the prompt)."""
+    count = len(re.findall(r"^\d+\. \d{4}-\d{2}-\d{2}: topic", prompt, flags=re.M))
+    slots = [{"headline": f"Fake headline {i + 1}", "angle": "A fake angle."} for i in range(count)]
+    return json.dumps({"slots": slots})
 
 
 def _research_reply(prompt: str) -> str:

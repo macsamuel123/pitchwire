@@ -26,6 +26,8 @@ import type {
   ContentEdit,
   ContentPost,
   ContentTopic,
+  ContentSlot,
+  SlotEdit,
   ResearchApproval,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
@@ -315,6 +317,21 @@ export const liveApi = {
 
     rejectTopic: (id: number): Promise<ContentTopic> =>
       request(`/content/topics/${id}/reject`, { method: "POST" }),
+
+    plan: (count = 4): Promise<ContentSlot[]> =>
+      request("/content/plan", { method: "POST", body: JSON.stringify({ count }) }),
+
+    editSlot: (id: number, edit: SlotEdit): Promise<ContentSlot> =>
+      request(`/content/plan/${id}`, { method: "PUT", body: JSON.stringify(edit) }),
+
+    approveSlot: (id: number): Promise<ContentSlot> =>
+      request(`/content/plan/${id}/approve`, { method: "POST" }),
+
+    rejectSlot: (id: number): Promise<ContentSlot> =>
+      request(`/content/plan/${id}/reject`, { method: "POST" }),
+
+    writeSlot: (id: number): Promise<ContentPost> =>
+      request(`/content/plan/${id}/write`, { method: "POST" }),
   },
 
   // ── Capabilities ────────────────────────────────────────────────────────────

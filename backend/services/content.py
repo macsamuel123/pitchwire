@@ -66,10 +66,22 @@ def get(db: Session, post_id: int) -> models.ContentPost:
 
 
 def next_due_at(db: Session) -> datetime | None:
-    """When the next scheduled draft is due: now if there's no live post yet."""
+    """When the next scheduled draft is due: now if there's no live post yet.
+
+    With plan approval on, the date of the earliest approved slot not yet written (or None)."""
     cfg = settings()
     if not cfg.enabled:
         return None
+    if cfg.require_plan_approval:
+        slot = (
+            db.query(models.ContentSlot)
+            .filter(models.ContentSlot.status == "approved")
+            .order_by(models.ContentSlot.due_on, models.ContentSlot.id)
+            .first()
+        )
+        if slot is None:
+            return None
+        return datetime(slot.due_on.year, slot.due_on.month, slot.due_on.day, tzinfo=timezone.utc)
     latest = (
         db.query(models.ContentPost)
         .filter(models.ContentPost.status != REJECTED)
@@ -139,8 +151,12 @@ def warnings_for(*texts: str) -> list[str]:
     return [term for term in get_config().company.banned_strings if term.lower() in haystack]
 
 
-def draft(db: Session, topic: str | None = None) -> models.ContentPost:
-    """Write one blog draft. Needs a budget run scope (it is an LLM call)."""
+def draft(
+    db: Session, topic: str | None = None, *, headline: str = "", angle: str = ""
+) -> models.ContentPost:
+    """Write one blog draft. Needs a budget run scope (it is an LLM call).
+
+    With an approved ``headline`` (M27), the post's title is exactly that headline."""
     cfg = settings()
     if not cfg.enabled:
         raise ContentDisabled("Content is off in this deployment's config")
@@ -152,10 +168,14 @@ def draft(db: Session, topic: str | None = None) -> models.ContentPost:
         content=cfg,
         topic=chosen,
         recent_titles=recent,
+        headline=headline,
+        angle=angle,
     )
     db.commit()  # release any read transaction before the LLM call (SQLite single writer)
     text = llm.complete("content_blog", prompt, max_tokens=cfg.length_words * 3)
     parsed = parse(text)
+    if headline:
+        parsed.title = headline
     now = utcnow()
     for _ in range(3):
         post = models.ContentPost(
@@ -294,7 +314,13 @@ def unpublish(db: Session, post: models.ContentPost) -> None:
 
 
 def run(db: Session, now: datetime | None = None) -> models.ContentPost | None:
-    """The scheduled job: draft one post if one is due. Needs a budget run scope."""
+    """The scheduled job: draft one post if one is due. Needs a budget run scope.
+
+    With ``require_plan_approval`` (M27) only an approved calendar slot is ever written."""
+    if settings().enabled and settings().require_plan_approval:
+        from services import content_plan
+
+        return content_plan.write_due(db, now)
     due = next_due_at(db)
     if due is None or _aware(due) > (now or utcnow()):
         return None

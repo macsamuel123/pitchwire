@@ -484,6 +484,23 @@ export interface ContentTopic {
   created_at: string;
 }
 
+/** A planned post: a date and headline a person approves before anything is written (M27). */
+export interface ContentSlot {
+  id: number;
+  due_on: string;
+  topic: string;
+  headline: string;
+  angle: string;
+  status: "proposed" | "approved" | "rejected" | "written";
+  post_id: number | null;
+}
+
+export interface SlotEdit {
+  headline: string;
+  angle: string;
+  due_on: string;
+}
+
 /** The content calendar: settings from the config plus every post, newest first. */
 export interface ContentCalendar {
   enabled: boolean;
@@ -493,6 +510,8 @@ export interface ContentCalendar {
   publish_enabled: boolean;
   research_enabled: boolean;
   proposals: ContentTopic[];
+  plan_approval: boolean;
+  plan: ContentSlot[];
   posts: ContentPost[];
 }
 

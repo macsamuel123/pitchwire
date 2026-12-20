@@ -7,7 +7,9 @@ Write a blog post for {{ company.name }}{% if company.website %} ({{ company.web
 
 == The post ==
 Topic: {{ topic }}
-{% if content.audience %}Written for: {{ content.audience }}{% endif %}
+{% if headline %}Approved headline (use it exactly as the title): {{ headline }}
+{% endif %}{% if angle %}Approved angle: {{ angle }}
+{% endif %}{% if content.audience %}Written for: {{ content.audience }}{% endif %}
 Length: about {{ content.length_words }} words.
 {% if recent_titles %}
 

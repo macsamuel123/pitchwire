@@ -1,6 +1,6 @@
 """The content calendar (M24): list, draft, edit, approve and reject posts. HTTP only."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from db import get_db
-from services import budget, content, content_research, publisher
+from services import budget, content, content_plan, content_research, publisher
 
 router = APIRouter(prefix="/content", tags=["content"])
 
@@ -41,6 +41,26 @@ class Topic(BaseModel):
     created_at: datetime
 
 
+class Slot(BaseModel):
+    id: int
+    due_on: date
+    topic: str
+    headline: str
+    angle: str
+    status: str
+    post_id: Optional[int]
+
+
+class PlanRequest(BaseModel):
+    count: int = 4
+
+
+class SlotEdit(BaseModel):
+    headline: str
+    angle: str
+    due_on: date
+
+
 class Calendar(BaseModel):
     enabled: bool
     cadence_days: int
@@ -49,6 +69,8 @@ class Calendar(BaseModel):
     publish_enabled: bool
     research_enabled: bool
     proposals: list[Topic]
+    plan_approval: bool
+    plan: list[Slot]
     posts: list[Post]
 
 
@@ -83,6 +105,8 @@ def calendar(db: Session = Depends(get_db)) -> Calendar:
         next_due_at=content.next_due_at(db),
         publish_enabled=content.publish_enabled(),
         research_enabled=cfg.enabled and cfg.research.enabled,
+        plan_approval=cfg.require_plan_approval,
+        plan=[Slot.model_validate(content_plan.as_dict(s)) for s in content_plan.slots(db)],
         proposals=[
             Topic.model_validate(content_research.topic_dict(t))
             for t in content_research.proposals(db)
@@ -178,3 +202,54 @@ def check(post_id: int, db: Session = Depends(get_db)) -> Post:
     post = _post(db, post_id)
     content.run_check(db, post)
     return _out(post)
+
+
+def _slot(db: Session, slot_id: int):  # type: ignore[no-untyped-def]
+    try:
+        return content_plan.get(db, slot_id)
+    except content_plan.SlotNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+def _slot_out(slot) -> Slot:  # type: ignore[no-untyped-def]
+    return Slot.model_validate(content_plan.as_dict(slot))
+
+
+@router.post("/plan", response_model=list[Slot])
+@budget.run_scoped("api:content_plan")
+def plan(body: PlanRequest, db: Session = Depends(get_db)) -> list[Slot]:
+    try:
+        return [_slot_out(s) for s in content_plan.propose(db, body.count)]
+    except content.ContentDisabled as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.put("/plan/{slot_id}", response_model=Slot)
+def edit_slot(slot_id: int, body: SlotEdit, db: Session = Depends(get_db)) -> Slot:
+    slot = _slot(db, slot_id)
+    try:
+        content_plan.edit(db, slot, body.headline, body.angle, body.due_on)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _slot_out(slot)
+
+
+@router.post("/plan/{slot_id}/approve", response_model=Slot)
+def approve_slot(slot_id: int, db: Session = Depends(get_db)) -> Slot:
+    slot = _slot(db, slot_id)
+    content_plan.review(db, slot, True)
+    return _slot_out(slot)
+
+
+@router.post("/plan/{slot_id}/reject", response_model=Slot)
+def reject_slot(slot_id: int, db: Session = Depends(get_db)) -> Slot:
+    slot = _slot(db, slot_id)
+    content_plan.review(db, slot, False)
+    return _slot_out(slot)
+
+
+@router.post("/plan/{slot_id}/write", response_model=Post)
+@budget.run_scoped("api:content_write")
+def write_slot(slot_id: int, db: Session = Depends(get_db)) -> Post:
+    slot = _slot(db, slot_id)
+    return _out(content_plan.write(db, slot))

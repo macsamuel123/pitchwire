@@ -8,6 +8,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { cn, formatDate } from "@/lib/utils";
 import { PostEditor, POST_STATUS } from "@/components/content/post-editor";
 import { TopicProposals } from "@/components/content/topic-proposals";
+import { PlanCard } from "@/components/content/plan-card";
 
 /** The content calendar (M24): AI-drafted blog posts that a person edits and approves. */
 export default function ContentPage() {
@@ -47,7 +48,13 @@ export default function ContentPage() {
           { label: "Live on site", value: String(live), icon: Globe, color: "text-apple-blue" },
           {
             label: "Next draft due",
-            value: data?.enabled && data.next_due_at ? formatDate(data.next_due_at) : "Off",
+            value: !data?.enabled
+              ? "Off"
+              : data.next_due_at
+                ? formatDate(data.next_due_at)
+                : data.plan_approval
+                  ? "Needs a plan"
+                  : "Now",
             icon: CalendarClock,
             color: "text-apple-blue",
           },
@@ -93,6 +100,10 @@ export default function ContentPage() {
           </button>
           {draft.error && <p className="text-xs text-apple-red">{(draft.error as Error).message}</p>}
         </div>
+      )}
+
+      {data?.enabled && data.plan_approval && (
+        <PlanCard plan={data.plan} onWritten={(post) => setSelected(post.id)} />
       )}
 
       {data?.enabled && data.research_enabled && <TopicProposals proposals={data.proposals} />}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -16,13 +17,24 @@ from services.budget import utcnow
 TOPICS = get_config().company.content.topics
 
 
+@pytest.fixture
+def without_plan_approval(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The M24 schedule (a draft on the next topic when due), as with require_plan_approval off."""
+    real = content.settings
+    monkeypatch.setattr(
+        content, "settings", lambda: real().model_copy(update={"require_plan_approval": False})
+    )
+
+
 def _draft(client: TestClient, topic: str | None = None) -> dict:  # type: ignore[type-arg]
     response = client.post("/content/draft", json={"topic": topic})
     assert response.status_code == 200, response.text
     return response.json()  # type: ignore[no-any-return]
 
 
-def test_m24_c1_the_calendar_shows_config_settings_and_posts(client: TestClient) -> None:
+def test_m24_c1_the_calendar_shows_config_settings_and_posts(
+    client: TestClient, without_plan_approval: None
+) -> None:
     body = client.get("/content/").json()
     assert body["enabled"] is True
     assert body["cadence_days"] == 7
@@ -121,7 +133,7 @@ def test_m24_c5_banned_strings_block_approval_until_removed(client: TestClient) 
     assert client.post(f"/content/{post['id']}/approve").json()["status"] == "approved"
 
 
-def test_m24_c6_the_schedule_drafts_only_when_due(db: Session) -> None:
+def test_m24_c6_the_schedule_drafts_only_when_due(db: Session, without_plan_approval: None) -> None:
     with budget.run_scope("cron:content"):
         first = content.run(db)
         assert first is not None
@@ -130,7 +142,9 @@ def test_m24_c6_the_schedule_drafts_only_when_due(db: Session) -> None:
         assert content.run(db, now=later) is not None
 
 
-def test_m24_c6_a_rejected_post_does_not_count_toward_the_cadence(db: Session) -> None:
+def test_m24_c6_a_rejected_post_does_not_count_toward_the_cadence(
+    db: Session, without_plan_approval: None
+) -> None:
     with budget.run_scope("cron:content"):
         post = content.run(db)
         assert post is not None
