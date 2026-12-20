@@ -16,6 +16,9 @@ Company: {{ lead.company_name }}
 {% if step == total_steps %}
 - This is the last email. Say so politely, and make it easy to say "not now".
 {% endif %}
+{% if link_note %}
+- A link to {{ link_note }} will be added on its own line after your text. Refer to it in one short sentence ("there's a short demo below"). Don't write any URL yourself.
+{% endif %}
 - Don't invent facts, clients or numbers that aren't in the thread.
 {% if company.tone %}- Tone: {{ company.tone }}{% endif %}
 

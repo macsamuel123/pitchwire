@@ -36,6 +36,16 @@ class Matching(Strict):
 
 class FollowupStep(Strict):
     after_business_days: int = Field(ge=1, le=30)
+    # Optional link added to the end of this follow-up exactly as written (a demo video, say),
+    # with a few words telling the writer what it is. The model never writes the URL itself.
+    link: str = Field(default="", pattern=r"^(https://\S+)?$")
+    link_note: str = ""
+
+    @model_validator(mode="after")
+    def _note_with_link(self) -> FollowupStep:
+        if self.link and not self.link_note.strip():
+            raise ValueError("link_note: say what the link is (for example 'a 40-second demo')")
+        return self
 
 
 class OutreachSettings(Strict):

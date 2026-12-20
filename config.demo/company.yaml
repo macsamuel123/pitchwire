@@ -29,6 +29,9 @@ matching:
 outreach:
   followups:
     - after_business_days: 3
+      # Optional: a link added to this follow-up exactly as written.
+      link: https://harborline.example/demo
+      link_note: a two-minute walkthrough of a planning dashboard
     - after_business_days: 5
   require_approval: true
   out_of_office_delay_business_days: 5

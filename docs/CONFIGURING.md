@@ -43,7 +43,7 @@ Conventions: keys are `snake_case`; signal keys are `UPPER_SNAKE`; region keys a
 
 | Field | Default | Meaning |
 |---|---|---|
-| `followups` | `[]` | Up to three steps after the first email. Each step has `after_business_days` (1–30), counted from the previous email. Empty means no follow-ups. |
+| `followups` | `[]` | Up to three steps after the first email. Each step has `after_business_days` (1–30), counted from the previous email, and optionally `link` (an `https://` URL added to the end of that follow-up exactly as written, such as a demo video) with `link_note` (what the link is, so the email can refer to it). Empty means no follow-ups. |
 | `require_approval` | `true` | `true`: each follow-up is drafted when due and waits in the queue for a person. `false`: it is sent when due (still through the compliance gate). |
 | `out_of_office_delay_business_days` | `5` | An automatic out-of-office reply holds the next follow-up this many business days (1–30). |
 

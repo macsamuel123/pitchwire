@@ -527,3 +527,37 @@ def test_a_lead_never_sent_has_an_empty_timeline_M21_C6(client: TestClient, db: 
     db.add(lead)
     db.commit()
     assert client.get(f"/leads/{lead.id}/sequence").json()["steps"] == []
+
+
+# ── Follow-up link (config) ───────────────────────────────────────────────────
+
+
+def test_a_configured_link_is_added_exactly_and_the_model_never_writes_it(
+    client: TestClient, db: Session
+) -> None:
+    from consultancy.loader import get_config
+
+    step = get_config().company.outreach.followups[0]
+    assert step.link and step.link_note
+    lead = _sent_lead(client, db)
+    _age(db, lead, 7)
+    _run(client)
+    _, draft = _rows(db, lead)
+    assert draft.draft_text.endswith(f"\n\n{step.link}")
+    (call,) = _llm_calls("followup")
+    prompt = str(call["prompt"])
+    assert step.link_note in prompt
+    assert step.link not in prompt
+
+
+def test_a_link_needs_a_note_and_must_be_https() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from consultancy.schema import FollowupStep
+
+    with pytest.raises(ValidationError, match="link_note"):
+        FollowupStep(after_business_days=3, link="https://x.example/demo")
+    with pytest.raises(ValidationError):
+        FollowupStep(after_business_days=3, link="http://x.example/demo", link_note="a demo")
+    assert FollowupStep(after_business_days=3).link == ""
