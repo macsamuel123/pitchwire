@@ -296,6 +296,12 @@ export const liveApi = {
 
     reject: (id: number): Promise<ContentPost> =>
       request(`/content/${id}/reject`, { method: "POST" }),
+
+    publish: (id: number): Promise<ContentPost> =>
+      request(`/content/${id}/publish`, { method: "POST" }),
+
+    unpublish: (id: number): Promise<ContentPost> =>
+      request(`/content/${id}/unpublish`, { method: "POST" }),
   },
 
   // ── Capabilities ────────────────────────────────────────────────────────────

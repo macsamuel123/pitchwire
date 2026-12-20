@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, Save, X } from "lucide-react";
+import { AlertTriangle, Check, ExternalLink, Globe, Save, Undo2, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { cn, formatDate } from "@/lib/utils";
@@ -15,13 +15,20 @@ export const POST_STATUS = {
   draft: { label: "Needs review", className: "text-apple-orange bg-apple-orange/10" },
   approved: { label: "Approved", className: "text-apple-green bg-apple-green/10" },
   rejected: { label: "Rejected", className: "text-apple-subtext bg-apple-bg" },
+  published: { label: "Published", className: "text-apple-blue bg-apple-blue/10" },
 } as const;
 
 /**
  * Read, edit and approve one post (M24-C5). Saving an edit puts an approved post back to
  * "Needs review", so what gets published is always what a person approved last.
  */
-export function PostEditor({ post }: { post: ContentPost }) {
+export function PostEditor({
+  post,
+  publishEnabled = false,
+}: {
+  post: ContentPost;
+  publishEnabled?: boolean;
+}) {
   const qc = useQueryClient();
   const [title, setTitle] = useState(post.title);
   const [summary, setSummary] = useState(post.summary);
@@ -41,7 +48,9 @@ export function PostEditor({ post }: { post: ContentPost }) {
   });
   const approve = useMutation({ mutationFn: () => api.content.approve(post.id), onSuccess: done });
   const reject = useMutation({ mutationFn: () => api.content.reject(post.id), onSuccess: done });
-  const error = (save.error ?? approve.error ?? reject.error) as Error | null;
+  const publish = useMutation({ mutationFn: () => api.content.publish(post.id), onSuccess: done });
+  const unpublish = useMutation({ mutationFn: () => api.content.unpublish(post.id), onSuccess: done });
+  const error = (save.error ?? approve.error ?? reject.error ?? publish.error ?? unpublish.error) as Error | null;
   const style = POST_STATUS[post.status];
   const reviewable = post.status === "draft" && !dirty;
 
@@ -120,10 +129,43 @@ export function PostEditor({ post }: { post: ContentPost }) {
           <X className="h-3.5 w-3.5" /> Reject
         </button>
       </div>
-      {post.status === "approved" && (
-        <p className="text-xs text-apple-subtext">
-          Approved {post.reviewed_at ? formatDate(post.reviewed_at) : ""}. Publishing to the website comes next (M25).
-        </p>
+      {publishEnabled && (post.status === "approved" || post.live) && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-apple-divider/60 pt-4" data-testid="post-publishing">
+          {post.status === "approved" && (
+            <button
+              onClick={() => publish.mutate()}
+              disabled={dirty || publish.isPending}
+              className="flex items-center gap-1.5 px-4 py-2 bg-apple-green text-white text-xs font-medium rounded-apple-input disabled:opacity-40 min-h-[44px] sm:min-h-0"
+              data-testid="post-publish"
+            >
+              <Globe className="h-3.5 w-3.5" /> {post.live ? "Publish this version" : "Publish to site"}
+            </button>
+          )}
+          {post.live && (
+            <button
+              onClick={() => unpublish.mutate()}
+              disabled={unpublish.isPending}
+              className="flex items-center gap-1.5 px-4 py-2 border border-apple-divider bg-white text-xs font-medium text-apple-ink rounded-apple-input disabled:opacity-40 min-h-[44px] sm:min-h-0"
+              data-testid="post-unpublish"
+            >
+              <Undo2 className="h-3.5 w-3.5" /> Unpublish
+            </button>
+          )}
+          {post.live && post.published_url && (
+            <a
+              href={post.published_url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-xs text-apple-blue"
+              data-testid="post-live-link"
+            >
+              View live <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
+          {post.live && post.status !== "published" && (
+            <span className="text-xs text-apple-subtext">The site still shows the last published version.</span>
+          )}
+        </div>
       )}
     </div>
   );

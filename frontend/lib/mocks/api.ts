@@ -518,6 +518,7 @@ export const mockApi: Api = {
         cadence_days: 7,
         topics: MOCK_CONTENT_TOPICS,
         next_due_at: "2026-12-25T16:00:00Z",
+        publish_enabled: true,
         posts: [...content].sort((a, b) => b.id - a.id),
       }),
     draft: async (topic) => {
@@ -535,6 +536,9 @@ export const mockApi: Api = {
         created_at: now(),
         updated_at: now(),
         reviewed_at: null,
+        live: false,
+        published_at: null,
+        published_url: null,
       };
       content.push(post);
       return resolve(post);
@@ -549,6 +553,30 @@ export const mockApi: Api = {
       if (post.status !== "draft") throw new Error(`409: Only a draft can be approved; this one is ${post.status}`);
       if (post.warnings.length) throw new Error("409: Fix the flagged phrases before approving");
       Object.assign(post, { status: "approved", reviewed_at: now() });
+      return resolve(post);
+    },
+    publish: async (id) => {
+      const post = findPost(id);
+      if (post.status !== "approved") throw new Error(`409: Only an approved post can be published; this one is ${post.status}`);
+      Object.assign(post, {
+        status: "published",
+        live: true,
+        published_at: post.published_at ?? now(),
+        published_url: `https://harborline.example/blog/${post.slug}`,
+        updated_at: now(),
+      });
+      return resolve(post);
+    },
+    unpublish: async (id) => {
+      const post = findPost(id);
+      if (!post.live) throw new Error("409: This post isn't live on the site");
+      Object.assign(post, {
+        status: post.status === "published" ? "approved" : post.status,
+        live: false,
+        published_at: null,
+        published_url: null,
+        updated_at: now(),
+      });
       return resolve(post);
     },
     reject: async (id) => {

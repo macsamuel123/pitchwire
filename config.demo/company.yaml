@@ -44,3 +44,8 @@ content:
     - "Warehouse slotting: the cheapest fix nobody schedules"
     - What a planner's Monday looks like with clean data
   length_words: 700
+  # M25: approved posts can be published to the site's own Postgres table (Supabase included).
+  publish:
+    enabled: true
+    table: blog_posts
+    url_template: https://harborline.example/blog/{slug}

@@ -79,6 +79,8 @@ const ARGS: Record<string, unknown[]> = {
   "content.update": [1, { title: "t", summary: "s", body_markdown: "b" }],
   "content.approve": [1],
   "content.reject": [2],
+  "content.publish": [1],
+  "content.unpublish": [1],
 };
 
 describe("api in mock mode", () => {

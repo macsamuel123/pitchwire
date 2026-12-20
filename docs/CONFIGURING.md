@@ -58,8 +58,19 @@ Any reply, bounce or unsubscribe stops a lead's sequence for good.
 | `audience` | `""` | Who the posts are for, in plain words. |
 | `topics` | `[]` | The topics to write about, used least recently first. At least one is required when `enabled` is `true`. |
 | `length_words` | `700` | Rough length of each post (200–2000). |
+| `publish` | off | Where approved posts go live, below. |
 
-Every draft waits for a person. Editing a post sends it back for review, and a post that contains any of `banned_strings` can't be approved until they are removed. Nothing is published yet (M25).
+Every draft waits for a person. Editing a post sends it back for review, and a post that contains any of `banned_strings` can't be approved until they are removed.
+
+`content.publish` (M25):
+
+| Field | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | `true` shows Publish and Unpublish on approved posts. |
+| `table` | `blog_posts` | The table in the site's database that posts are written to (lower-case letters, digits and `_`). |
+| `url_template` | `""` | Where a published post can be read, with `{slug}` (for example `https://example.com/blog/{slug}`). |
+
+The connection string is the `PUBLISH_DATABASE_URL` secret, and `postgres` must be listed under `allowed_providers.publishing` in `compliance.yaml`. Create the table once with `docs/publish_table.sql` (in Supabase: SQL Editor, paste, Run). Publishing twice changes nothing; Unpublish deletes the row. If a live post is edited, the site keeps showing the last published version until the post is approved and published again.
 
 ## case_studies.json
 
@@ -153,7 +164,7 @@ Each pack:
 | `regions` | One entry per region key. Each has `law` (a name for display, such as `CASL`) and `rules`. |
 | `region_membership` | Maps country codes to region keys (`DE: EU`). A country that is its own region key needs no entry. |
 | `footer_template` | Jinja2 for the footer added to every email. It may use `company`, `unsubscribe_url` and `recipient`, and must contain `{{ unsubscribe_url }}` if any rule requires an unsubscribe link. |
-| `allowed_providers` | Which outside services may receive contact and company data, by kind: `llm`, `enrichment` (Apollo, Hunter, `serpapi`, `web`), and `observability` (Langfuse). A provider not listed is never called. |
+| `allowed_providers` | Which outside services may receive contact and company data, by kind: `llm`, `enrichment` (Apollo, Hunter, `serpapi`, `web`), `observability` (Langfuse) and `publishing` (`postgres` for M25 blog publishing). A provider not listed is never called. |
 | `unknown_region_policy` | What happens when a recipient's country is unknown. The only value is `all_regions`: every region's rules apply. |
 
 The rules of the **sender's** region and the **recipient's** region both apply at send time, on the final message (the draft plus the footer). A failed rule blocks the send and is recorded.

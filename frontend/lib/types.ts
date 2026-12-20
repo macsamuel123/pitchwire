@@ -443,7 +443,7 @@ export interface ComplianceCheck {
 
 // ── Content (M24) ─────────────────────────────────────────────────────────────
 
-export type ContentStatus = "draft" | "approved" | "rejected";
+export type ContentStatus = "draft" | "approved" | "rejected" | "published";
 
 /** A blog post the AI drafted; a person edits and approves it before anything publishes. */
 export interface ContentPost {
@@ -460,6 +460,10 @@ export interface ContentPost {
   created_at: string;
   updated_at: string;
   reviewed_at: string | null;
+  /** A version is live on the site (it may be older than the text here after an edit). */
+  live: boolean;
+  published_at: string | null;
+  published_url: string | null;
 }
 
 /** The content calendar: settings from the config plus every post, newest first. */
@@ -468,6 +472,7 @@ export interface ContentCalendar {
   cadence_days: number;
   topics: string[];
   next_due_at: string | null;
+  publish_enabled: boolean;
   posts: ContentPost[];
 }
 

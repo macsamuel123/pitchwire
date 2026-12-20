@@ -430,6 +430,9 @@ export const MOCK_CONTENT: ContentPost[] = [
     created_at: "2026-12-18T16:00:00Z",
     updated_at: "2026-12-18T16:00:00Z",
     reviewed_at: null,
+    live: false,
+    published_at: null,
+    published_url: null,
   },
   {
     id: 1,
@@ -445,5 +448,8 @@ export const MOCK_CONTENT: ContentPost[] = [
     created_at: "2026-12-11T16:00:00Z",
     updated_at: "2026-12-11T17:30:00Z",
     reviewed_at: "2026-12-11T17:30:00Z",
+    live: false,
+    published_at: null,
+    published_url: null,
   },
 ];

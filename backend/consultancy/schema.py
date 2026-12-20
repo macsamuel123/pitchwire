@@ -48,6 +48,21 @@ class OutreachSettings(Strict):
     out_of_office_delay_business_days: int = Field(default=5, ge=1, le=30)
 
 
+class PublishSettings(Strict):
+    # M25: approved posts are written to this table in the site's own Postgres database
+    # (Supabase included), reached through the PUBLISH_DATABASE_URL secret.
+    enabled: bool = False
+    table: str = Field(default="blog_posts", pattern=r"^[a-z_][a-z0-9_]{0,62}$")
+    # Where a published post can be read, with {slug} filled in. Empty: no link is shown.
+    url_template: str = ""
+
+    @model_validator(mode="after")
+    def _slug_in_template(self) -> PublishSettings:
+        if self.url_template and "{slug}" not in self.url_template:
+            raise ValueError("url_template must contain {slug}")
+        return self
+
+
 class ContentSettings(Strict):
     # The content calendar (M24): blog posts drafted from these topics, approved by a person.
     enabled: bool = False
@@ -57,6 +72,7 @@ class ContentSettings(Strict):
     audience: str = ""
     topics: list[NonEmpty] = []
     length_words: int = Field(default=700, ge=200, le=2000)
+    publish: PublishSettings = Field(default_factory=lambda: PublishSettings())
 
     @model_validator(mode="after")
     def _topics_when_enabled(self) -> ContentSettings:
@@ -342,6 +358,7 @@ class AllowedProviders(Strict):
     llm: list[NonEmpty] = []
     enrichment: list[NonEmpty] = []
     observability: list[NonEmpty] = []
+    publishing: list[NonEmpty] = []
 
 
 class Compliance(Strict):
