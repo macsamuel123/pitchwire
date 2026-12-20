@@ -471,3 +471,19 @@ test("M27-C8: approve a headline, edit one, plan more and write an approved slot
   await expect(page.getByTestId("post-title")).toHaveValue(/didn't fail after the promotion/);
   await expect(page.locator('[data-testid="plan-slot"][data-status="written"]')).toHaveCount(1);
 });
+
+test("M28-C9: approve and post a social post, and make a new one", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/content");
+  await page.getByTestId("post-row").filter({ hasText: "demand forecasts" }).click();
+  const row = page.getByTestId("social-row").first();
+  await expect(row).toHaveAttribute("data-status", "draft");
+  await row.getByTestId("social-approve").click();
+  await expect(page.getByTestId("social-row").first()).toHaveAttribute("data-status", "approved");
+  await page.getByTestId("social-row").first().getByTestId("social-post").click();
+  await expect(page.getByTestId("social-row").first()).toHaveAttribute("data-status", "posted");
+  await expect(page.getByTestId("social-link")).toHaveCount(2);
+  await page.getByTestId("social-draft").click();
+  await expect(page.getByTestId("social-row")).toHaveCount(2);
+  await expect(page.getByTestId("social-row").first()).toHaveAttribute("data-status", "draft");
+});

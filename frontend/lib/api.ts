@@ -28,6 +28,7 @@ import type {
   ContentTopic,
   ContentSlot,
   SlotEdit,
+  SocialPost,
   ResearchApproval,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
@@ -332,6 +333,21 @@ export const liveApi = {
 
     writeSlot: (id: number): Promise<ContentPost> =>
       request(`/content/plan/${id}/write`, { method: "POST" }),
+
+    draftSocial: (postId: number): Promise<SocialPost> =>
+      request(`/content/${postId}/social`, { method: "POST" }),
+
+    editSocial: (id: number, text: string): Promise<SocialPost> =>
+      request(`/content/social/${id}`, { method: "PUT", body: JSON.stringify({ text }) }),
+
+    approveSocial: (id: number): Promise<SocialPost> =>
+      request(`/content/social/${id}/approve`, { method: "POST" }),
+
+    rejectSocial: (id: number): Promise<SocialPost> =>
+      request(`/content/social/${id}/reject`, { method: "POST" }),
+
+    postSocial: (id: number): Promise<SocialPost> =>
+      request(`/content/social/${id}/post`, { method: "POST" }),
   },
 
   // ── Capabilities ────────────────────────────────────────────────────────────

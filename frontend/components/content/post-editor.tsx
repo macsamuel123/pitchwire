@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { cn, formatDate } from "@/lib/utils";
 import type { ContentPost } from "@/lib/types";
+import { SocialPosts } from "@/components/content/social-posts";
 
 const FIELD =
   "w-full rounded-apple-input bg-apple-bg border border-apple-divider px-4 py-2.5 text-sm text-apple-ink focus:outline-none focus:ring-2 focus:ring-apple-blue focus:border-transparent";
@@ -25,9 +26,12 @@ export const POST_STATUS = {
 export function PostEditor({
   post,
   publishEnabled = false,
+  socialPlatforms = null,
 }: {
   post: ContentPost;
   publishEnabled?: boolean;
+  /** The configured platforms when social posting is on (M28), otherwise null. */
+  socialPlatforms?: string[] | null;
 }) {
   const qc = useQueryClient();
   const [title, setTitle] = useState(post.title);
@@ -194,6 +198,9 @@ export function PostEditor({
             <span className="text-xs text-apple-subtext">The site still shows the last published version.</span>
           )}
         </div>
+      )}
+      {socialPlatforms && (post.status === "approved" || post.status === "published" || post.social.length > 0) && (
+        <SocialPosts post={post} platforms={socialPlatforms} />
       )}
     </div>
   );

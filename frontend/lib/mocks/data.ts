@@ -440,6 +440,7 @@ export const MOCK_CONTENT: ContentPost[] = [
         note: "Stated as fact with no source. Soften it or cite a study.",
       },
     ],
+    social: [],
   },
   {
     id: 1,
@@ -459,6 +460,21 @@ export const MOCK_CONTENT: ContentPost[] = [
     published_at: null,
     published_url: null,
     checks: [],
+    social: [
+      {
+        id: 1,
+        content_post_id: 1,
+        text: "A promotion doesn't only lift sales. It borrows them from the weeks after.\n\nIf your forecast reads that dip as a trend, you over-order twice.",
+        platforms: ["linkedin", "facebook"],
+        status: "draft",
+        warnings: [],
+        results: null,
+        error: null,
+        max_chars: 2000,
+        created_at: "2026-12-12T16:00:00Z",
+        posted_at: null,
+      },
+    ],
   },
 ];
 

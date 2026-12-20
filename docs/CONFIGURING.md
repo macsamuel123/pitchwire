@@ -61,6 +61,7 @@ Any reply, bounce or unsubscribe stops a lead's sequence for good.
 | `publish` | off | Where approved posts go live, below. |
 | `verify` | `true` | A second model pass lists unsupported claims, possibly invented customers and overpromises in each new draft, shown next to the text. It never blocks approval. |
 | `research` | off | Topic proposals from web searches, below. |
+| `social` | off | Social posts made from approved blog posts, below. |
 | `require_plan_approval` | `true` | The schedule writes only calendar slots whose date and headline a person approved ("Plan next posts" proposes them). `false`: a draft on the next topic whenever `cadence_days` have passed. |
 
 Every draft waits for a person. Editing a post sends it back for review, and a post that contains any of `banned_strings` can't be approved until they are removed.
@@ -74,6 +75,15 @@ Every draft waits for a person. Editing a post sends it back for review, and a p
 | `proposals_per_run` | `5` | How many topics one run may suggest (1–10). |
 
 Search results are only read, never followed as instructions, and every proposal waits for a person: accepted topics join the rotation after the configured `topics`.
+
+`content.social` (M28):
+
+| Field | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | `true` shows "Make a social post" on approved blog posts. |
+| `platforms` | `[]` | Any of `linkedin`, `facebook`, `twitter` (X), `bluesky`, `threads`. Required when enabled. With `twitter`, posts are limited to 280 characters. |
+
+Posting goes through Ayrshare: the company links its accounts in Ayrshare, `AYRSHARE_API_KEY` (and on business plans `AYRSHARE_PROFILE_KEY`) is set, and `ayrshare` is listed under `allowed_providers.publishing`. A social post is approved separately from its blog post, can't be approved while it has banned strings or is too long, and is posted once (a failed post can be retried; a timeout tells you to check the networks first). The blog's live link is added exactly as published.
 
 `content.publish` (M25):
 

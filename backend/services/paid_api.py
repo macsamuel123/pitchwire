@@ -23,6 +23,11 @@ logger = logging.getLogger(__name__)
 
 SEARCH = budget.SEARCH_FEATURE
 ENRICH = budget.ENRICH_FEATURE
+PUBLISH = budget.PUBLISH_FEATURE
+
+# For callers that must tell a timeout from other network errors without importing httpx.
+TimeoutError_ = httpx.TimeoutException
+NetworkError = httpx.HTTPError
 
 
 class GuardedClient:
@@ -38,6 +43,8 @@ class GuardedClient:
     async def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
         if self.feature == ENRICH:  # contact and company data: only to allowed providers
             providers.ensure_allowed(self.provider, "enrichment")
+        if self.feature == PUBLISH:  # approved content going out (M28)
+            providers.ensure_allowed(self.provider, "publishing")
         budget.check_and_record_api_call(self.provider, self.feature)
         return await self._transport.request(method, url, **kwargs)
 
@@ -72,5 +79,7 @@ async def request(
     }
     if feature == ENRICH:
         providers.ensure_allowed(provider, "enrichment")
+    if feature == PUBLISH:
+        providers.ensure_allowed(provider, "publishing")
     async with client(provider, feature, **client_options) as guarded:
         return await guarded.request(method, url, **kwargs)

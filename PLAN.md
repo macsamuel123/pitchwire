@@ -561,7 +561,18 @@ ui: true
 - [x] M27-C9: Migration 018 adds `content_slots` (roundtrip test).
 
 ## M28: Social posts through one posting service
-- An approved post becomes social posts (LinkedIn, Facebook, Instagram, X), approved again before they go out. Owner decision (Dec 19): post through one aggregator API instead of wiring each network, so no per-network API approval is needed; each company connects its own accounts there.
+ui: true
+- Owner decision (Dec 19): post through one aggregator API (Ayrshare) instead of wiring each network, so no per-network API approval is needed; each company links its own accounts there.
+- [x] M28-C1: `content.social` (`enabled`, `platforms` from linkedin, facebook, twitter, bluesky, threads). "Make a social post" on an approved or published blog post writes one with `content_social`; a draft blog post is refused (409).
+- [x] M28-C2: A published blog's live link is appended exactly; the model never writes it.
+- [x] M28-C3: A social post is approved separately and goes out once: posting claims the row (approved/failed -> posting) before the network call, so a repeat is refused and never posts twice.
+- [x] M28-C4: Banned strings, or text over the limit (280 with X, otherwise 2000), block approval; edits send a post back to draft.
+- [x] M28-C5: A refusal is recorded as `failed` with the service's reason and can be retried; a timeout says to check the networks before retrying.
+- [x] M28-C6: Posting goes through `paid_api` with a new `publish` feature (daily paid-API cap); `ayrshare` must be on `allowed_providers.publishing` (403 before any call).
+- [x] M28-C7: With social off, drafting is a 409 and makes no calls.
+- [x] M28-C8: Every post is recorded in `api_usage` as feature `publish`.
+- [x] M28-C9: The editor gains a Social posts section (edit with a character count, approve, reject, post, retry, links to the live posts); mock data first, a Playwright mock test and screenshots.
+- [x] M28-C10: Migration 019 adds `social_posts` (roundtrip test).
 
 ## M29: Audio and video
 - Narration (ElevenLabs) and short video for approved posts, each with its own spend cap and approval. Reverses the earlier removal of video (decision 7) for this purpose only.

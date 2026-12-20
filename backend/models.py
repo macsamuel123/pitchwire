@@ -584,3 +584,25 @@ class ContentSlot(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SocialPost(Base):
+    """A social post made from an approved blog post (M28), approved again before posting."""
+
+    __tablename__ = "social_posts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    content_post_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("content_posts.id", ondelete="CASCADE"), nullable=False
+    )
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    platforms: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    # draft | approved | rejected | posting | posted | failed
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    warnings: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    provider_post_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    results: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

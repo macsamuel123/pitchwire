@@ -49,6 +49,11 @@ content:
   length_words: 700
   # M27: the schedule writes only slots whose date and headline a person approved.
   require_plan_approval: true
+  # M28: approved posts become social posts, approved again, then posted through one
+  # posting service (AYRSHARE_API_KEY) to the accounts the company linked there.
+  social:
+    enabled: true
+    platforms: [linkedin, facebook]
   # M26: a second model pass flags unsupported claims in each new draft.
   verify: true
   # M26: web searches the model reads to propose new topics (each proposal needs approval).

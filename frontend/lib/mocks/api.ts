@@ -7,7 +7,7 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { Capability, ContentPost, ContentTopic, ContentSlot, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
+import type { Capability, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
 import {
   MOCK_CAPABILITIES,
   MOCK_CONTENT,
@@ -531,6 +531,8 @@ export const mockApi: Api = {
         research_enabled: true,
         proposals: topics.filter((t) => t.status === "proposed"),
         plan_approval: true,
+        social_enabled: true,
+        social_platforms: ["linkedin", "facebook"],
         plan: plan.filter((p) => p.status !== "rejected").sort((a, b) => a.due_on.localeCompare(b.due_on)),
         posts: [...content].sort((a, b) => b.id - a.id),
       }),
@@ -553,6 +555,7 @@ export const mockApi: Api = {
         published_at: null,
         published_url: null,
         checks: [],
+        social: [],
       };
       content.push(post);
       return resolve(post);
@@ -645,6 +648,56 @@ export const mockApi: Api = {
       Object.assign(slot, { status: "written", post_id: post.id });
       return resolve(post);
     },
+    draftSocial: async (postId) => {
+      const post = findPost(postId);
+      if (post.status !== "approved" && post.status !== "published") {
+        throw new Error("409: Approve the blog post before making social posts from it");
+      }
+      const row: SocialPost = {
+        id: Math.max(0, ...content.flatMap((p) => p.social.map((s) => s.id))) + 1,
+        content_post_id: postId,
+        text: `A mock social post about: ${post.title}${post.published_url ? `\n\n${post.published_url}` : ""}`,
+        platforms: ["linkedin", "facebook"],
+        status: "draft",
+        warnings: [],
+        results: null,
+        error: null,
+        max_chars: 2000,
+        created_at: now(),
+        posted_at: null,
+      };
+      post.social.unshift(row);
+      return resolve(row);
+    },
+    editSocial: async (id, text) => {
+      const row = findSocial(id);
+      Object.assign(row, { text, status: "draft", error: null, warnings: text.length > row.max_chars ? [`longer than ${row.max_chars} characters`] : [] });
+      return resolve(row);
+    },
+    approveSocial: async (id) => {
+      const row = findSocial(id);
+      if (row.status !== "draft") throw new Error(`409: Only a draft can be reviewed; this one is ${row.status}`);
+      if (row.warnings.length) throw new Error(`409: Fix these before approving: ${row.warnings.join(", ")}`);
+      row.status = "approved";
+      return resolve(row);
+    },
+    rejectSocial: async (id) => {
+      const row = findSocial(id);
+      if (row.status !== "draft") throw new Error(`409: Only a draft can be reviewed; this one is ${row.status}`);
+      row.status = "rejected";
+      return resolve(row);
+    },
+    postSocial: async (id) => {
+      const row = findSocial(id);
+      if (row.status !== "approved" && row.status !== "failed") throw new Error(`409: Only an approved post can go out; this one is ${row.status}`);
+      Object.assign(row, {
+        status: "posted",
+        posted_at: now(),
+        error: null,
+        results: row.platforms.map((platform) => ({ platform, status: "success", url: `https://social.example/${platform}/mock` })),
+      });
+      return resolve(row);
+    },
     acceptTopic: async (id) => reviewTopic(id, "accepted"),
     rejectTopic: async (id) => reviewTopic(id, "rejected"),
     reject: async (id) => {
@@ -655,6 +708,12 @@ export const mockApi: Api = {
     },
   },
 };
+
+function findSocial(id: number): SocialPost {
+  const row = content.flatMap((p) => p.social).find((s) => s.id === id);
+  if (!row) throw new Error(`404: social post ${id} not found`);
+  return row;
+}
 
 function findSlot(id: number): ContentSlot {
   const slot = plan.find((p) => p.id === id);

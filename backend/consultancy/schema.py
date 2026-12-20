@@ -87,6 +87,23 @@ class ContentResearchSettings(Strict):
         return self
 
 
+SocialPlatform = Literal["linkedin", "facebook", "twitter", "bluesky", "threads"]
+
+
+class SocialSettings(Strict):
+    # M28: approved posts become social posts, approved again, then posted through one
+    # posting service (AYRSHARE_API_KEY). The company links its own accounts there.
+    enabled: bool = False
+    platforms: list[SocialPlatform] = []
+
+    @model_validator(mode="after")
+    def _platforms_when_enabled(self) -> SocialSettings:
+        if self.enabled and not self.platforms:
+            raise ValueError("platforms: at least one platform is required when social is on")
+        _no_duplicates(list(self.platforms), "platforms")
+        return self
+
+
 class ContentSettings(Strict):
     # The content calendar (M24): blog posts drafted from these topics, approved by a person.
     enabled: bool = False
@@ -103,6 +120,7 @@ class ContentSettings(Strict):
     # M27: true means the schedule writes only calendar slots whose date and headline a person
     # approved. False keeps the M24 behaviour (a draft on the next topic when one is due).
     require_plan_approval: bool = True
+    social: SocialSettings = Field(default_factory=lambda: SocialSettings())
 
     @model_validator(mode="after")
     def _topics_when_enabled(self) -> ContentSettings:

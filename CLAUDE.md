@@ -62,13 +62,14 @@ backend/
   routers/                    HTTP only: validate, call services, map domain errors to status codes
   services/
     llm.py                    ONLY importer of anthropic/openai and ONLY constructor of the Langfuse client; masking; usage rows; budget guard
-    paid_api.py               ONLY httpx path to job boards and enrichment; call counting and caps
+    paid_api.py               ONLY httpx path to job boards, enrichment and posting services; call counting and caps
     alerts.py                 owner-alert webhook (the only other httpx user; payload has no lead data)
     budget.py, pricing.py     run scopes, caps, cost estimate, integer micro-dollar prices
     providers.py              allow-list check (llm | enrichment | observability | publishing)
     content.py, publisher.py  content calendar (M24) and publishing to the site's Postgres table (M25)
     content_research.py       topic proposals from web search and draft checks (M26)
     content_plan.py           calendar slots: dates and headlines approved before writing (M27)
+    social.py                 social posts from approved blog posts, posted through one service (M28)
     lead_status.py            status state machine
     signal_detector.py, noise_gate.py, scorer.py, matcher.py
     pitch_generator.py, deck_generator.py, compliance.py, email_sender.py
@@ -222,6 +223,8 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
 - IMAP_USER — IMAP username (the sending mailbox)
 - IMAP_PASSWORD — IMAP password
 - PUBLISH_DATABASE_URL — the site's own Postgres database (Supabase included) that approved blog posts are published to (M25; optional)
+- AYRSHARE_API_KEY — the social posting service for approved social posts (M28; optional)
+- AYRSHARE_PROFILE_KEY — the client profile to post as, on Ayrshare business plans (M28; optional)
 - BANNED_STRINGS — comma-separated terms from the previous firm for the banned-strings scan (CI secret; never committed)
 - REQUIRE_BANNED_STRINGS — `1` makes the banned-strings scan fail when no external term list is provided (set in CI)
 - TEST_DATABASE_URL — local or CI PostgreSQL+pgvector URL for `postgres`-marked tests

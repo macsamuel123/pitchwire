@@ -44,6 +44,8 @@ logger = logging.getLogger(__name__)
 # Features that count toward the per-run job-board and enrichment caps.
 SEARCH_FEATURE = "job_search"
 ENRICH_FEATURE = "enrich"
+# Posting approved content to an outside service (M28): counts toward the daily paid-API cap.
+PUBLISH_FEATURE = "publish"
 # Providers that cost nothing per call. They are recorded but do not count toward the daily
 # paid-API cap.
 FREE_PROVIDERS = frozenset({"web", "duckduckgo"})
