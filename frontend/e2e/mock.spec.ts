@@ -633,3 +633,37 @@ test("M32-C5: the setup wizard checks each step, saves it and finishes on the da
   await phonePage.screenshot({ path: `${SHOTS}/setup-phone.png`, fullPage: true });
   await phone.close();
 });
+
+test("M34-C1: a saved brand changes the sidebar, the tab title and the accent colour", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings#brand");
+  const sidebar = page.getByTestId("sidebar");
+  await expect(sidebar.getByTestId("product-name")).toHaveText("Pitchwire");
+  const accent = () =>
+    page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent-rgb").trim());
+  await expect.poll(accent).toBe("0 113 227");
+
+  await page.getByTestId("brand-app-name").fill("Harbor Growth");
+  await page.getByRole("radio", { name: "teal" }).click();
+  await page.getByTestId("brand-logo-input").setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    // A 1x1 PNG.
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await page.getByTestId("save").click();
+  await expect(page.getByTestId("saved")).toBeVisible();
+
+  await expect(sidebar.getByTestId("product-name")).toHaveText("Harbor Growth");
+  await expect(sidebar.getByTestId("brand-logo")).toBeVisible();
+  await expect(page).toHaveTitle("Harbor Growth");
+  await expect.poll(accent).toBe("13 148 136");
+  await expect(page.locator("link[data-brand-icon]")).toHaveAttribute("href", /^data:image\/png;base64,/);
+  // The active nav item uses the accent.
+  const active = sidebar.getByRole("link", { name: "Settings" });
+  await expect(active).toHaveCSS("background-color", "rgb(13, 148, 136)");
+  await page.screenshot({ path: `${SHOTS}/brand-applied-desktop.png`, fullPage: true });
+});

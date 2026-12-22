@@ -28,3 +28,30 @@ export const SIGNAL_COLORS: Record<string, SignalColorClasses> = {
 export function signalColor(token: string): SignalColorClasses {
   return SIGNAL_COLORS[token] ?? SIGNAL_COLORS.slate;
 }
+
+/** Brand accent colours (M34), the same values as `hex` in shared/color-tokens.json. */
+export const ACCENT_HEX: Record<string, string> = {
+  blue: "#0071E3",
+  violet: "#7C3AED",
+  cyan: "#0891B2",
+  teal: "#0D9488",
+  green: "#16A34A",
+  amber: "#D97706",
+  orange: "#EA580C",
+  red: "#DC2626",
+  pink: "#DB2777",
+  indigo: "#4F46E5",
+  slate: "#475569",
+};
+
+export function accentHex(token: string): string {
+  return ACCENT_HEX[token] ?? ACCENT_HEX.blue;
+}
+
+/** "#0D9488" → "13 148 136", the form the --accent-rgb CSS variable takes. */
+export function rgbTriplet(hex: string): string {
+  const value = hex.replace("#", "");
+  const n = Number.parseInt(value.length === 3 ? value.replace(/./g, "$&$&") : value, 16);
+  if (!/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(value) || Number.isNaN(n)) return "0 113 227";
+  return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
+}

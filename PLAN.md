@@ -625,7 +625,7 @@ Saved sections are fragments of their config file; startup lays them over the YA
 
 ## M34: Apply the brand
 ui: true
-- [ ] M34-C1: The sidebar, bottom nav, browser title and favicon use the brand; the accent token drives primary buttons and active states through a fixed class map; pitch decks use the logo and accent.
+- [x] M34-C1: (The accent is the `--accent-rgb` CSS variable behind `apple-blue`, from the `hex` table in `shared/color-tokens.json`; decks swap the skeleton blue and add the logo after generation, so a logo never goes to the model.) The sidebar, bottom nav, browser title and favicon use the brand; the accent token drives primary buttons and active states through a fixed class map; pitch decks use the logo and accent.
 
 ## M35: Login with Better Auth
 ui: true

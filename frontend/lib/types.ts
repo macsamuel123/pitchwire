@@ -365,6 +365,8 @@ export interface SpendSummary {
 
 /** GET /config/public: the display parts of the consultancy config. */
 export interface PublicConfig {
+  /** M34: how the dashboard looks (accent_hex is the token's colour). */
+  brand: { app_name: string; logo_url: string; accent: string; accent_hex: string };
   company: {
     name: string;
     tagline: string;

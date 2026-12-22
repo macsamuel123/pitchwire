@@ -21,3 +21,15 @@ describe("signal colours", () => {
     expect(signalColor("neon")).toBe(SIGNAL_COLORS.slate);
   });
 });
+
+describe("accent colours (M34)", () => {
+  it("M34-C1: ACCENT_HEX matches the hex table in shared/color-tokens.json", async () => {
+    const { ACCENT_HEX, rgbTriplet, accentHex } = await import("./signal-colors");
+    const shared = JSON.parse(readFileSync(path.resolve(__dirname, "../../shared/color-tokens.json"), "utf8"));
+    expect(ACCENT_HEX).toEqual(shared.hex);
+    expect(Object.keys(ACCENT_HEX).sort()).toEqual([...TOKENS].sort());
+    expect(rgbTriplet("#0071E3")).toBe("0 113 227");
+    expect(rgbTriplet("nonsense")).toBe("0 113 227");
+    expect(accentHex("unknown")).toBe("#0071E3");
+  });
+});

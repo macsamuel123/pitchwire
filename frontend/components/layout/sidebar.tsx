@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BrandMark } from "@/components/ui/brand-mark";
 import {
   LayoutDashboard,
   ListFilter,
@@ -11,7 +12,6 @@ import {
   ShieldAlert,
   Settings,
   Wallet,
-  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useConfig } from "@/lib/use-config";
@@ -52,11 +52,15 @@ export function Sidebar() {
     <aside data-testid="sidebar" className="fixed inset-y-0 left-0 w-56 bg-[#FAFAFA] border-r border-[#E8E8ED] hidden md:flex flex-col z-40">
       {/* Logo */}
       <div className="h-14 flex items-center gap-2.5 px-5 border-b border-[#E8E8ED]">
-        <div className="h-7 w-7 rounded-lg bg-apple-blue flex items-center justify-center shadow-apple-button flex-shrink-0">
-          <Zap className="h-4 w-4 text-white fill-white" />
-        </div>
-        <div>
-          <p className="text-[13px] font-semibold text-apple-ink leading-none" data-testid="product-name">Pitchwire</p>
+        {config ? (
+          <BrandMark appName={config.brand.app_name} logoUrl={config.brand.logo_url} accent={config.brand.accent} size="sm" />
+        ) : (
+          <div className="h-7 w-7 rounded-lg bg-apple-divider flex-shrink-0" />
+        )}
+        <div className="min-w-0">
+          <p className="text-[13px] font-semibold text-apple-ink leading-none truncate max-w-[9.5rem]" data-testid="product-name">
+            {config?.brand.app_name ?? ""}
+          </p>
           <p className="text-[10px] text-apple-subtext leading-none mt-0.5 truncate max-w-[9.5rem]" data-testid="company-name">
             {config?.company.name ?? ""}
           </p>

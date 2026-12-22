@@ -29,6 +29,7 @@ import {
   mockSequence,
 } from "./data";
 import { mockStages } from "./leads";
+import { accentHex } from "../signal-colors";
 
 const MOCK_QUERIES = ["supply chain analyst", "demand planner", "warehouse operations analyst"];
 
@@ -544,7 +545,20 @@ export const mockApi: Api = {
   },
 
   config: {
-    get: async () => resolve(MOCK_CONFIG),
+    // The brand and company follow what Settings saved, as the real /config/public does.
+    get: async () =>
+      resolve({
+        ...MOCK_CONFIG,
+        brand: { ...settings.brand, accent_hex: accentHex(settings.brand.accent) },
+        company: {
+          ...MOCK_CONFIG.company,
+          name: settings.company.name,
+          tagline: settings.company.tagline,
+          website: settings.company.website,
+          sender_name: settings.company.sender.name,
+          sender_email: settings.company.sender.email,
+        },
+      }),
   },
 
   spend: {

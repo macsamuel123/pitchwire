@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    --accent-rgb: 0 113 227;      /* brand accent (M34); BrandHead sets it from the config */
     --background: 0 0% 100%;       /* #FFFFFF — pure white */
     --foreground: 240 3% 11%;      /* #1D1D1F — Apple ink */
     --card: 0 0% 100%;
