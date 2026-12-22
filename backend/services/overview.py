@@ -120,11 +120,21 @@ def system(db: Session) -> list[dict[str, Any]]:
 def overview(db: Session) -> dict[str, Any]:
     s = stats(db)
     due, _ = followups.due(db)
+    waiting = (
+        db.query(func.count(models.Outreach.id))
+        .filter(
+            models.Outreach.step > 0,
+            models.Outreach.outreach_status == models.OutreachStatus.PENDING,
+        )
+        .scalar()
+        or 0
+    )
     return {
         "stats": s,
         "actions": {
             "drafts_to_review": s["draft"],
-            "followups_due": len(due),
+            # Follow-ups to draft now plus drafts waiting for approval.
+            "followups_due": len(due) + waiting,
             "unread_replies": replies.unread_count(db),
             "filtered": s["filtered"],
         },

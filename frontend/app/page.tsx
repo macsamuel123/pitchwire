@@ -27,7 +27,7 @@ export default function DashboardPage() {
   const stats = data?.stats;
   const actions = [
     { href: "/leads", icon: ListFilter, label: "Drafts to review", count: data?.actions.drafts_to_review, color: "text-apple-orange", iconBg: "bg-apple-orange/10", cardHover: "hover:bg-apple-orange/5" },
-    { href: "/outreach", icon: Send, label: "Follow-ups due", count: data?.actions.followups_due, color: "text-apple-blue", iconBg: "bg-apple-blue/10", cardHover: "hover:bg-apple-blue/5" },
+    { href: "/outreach", icon: Send, label: "Follow-ups to approve", count: data?.actions.followups_due, color: "text-apple-blue", iconBg: "bg-apple-blue/10", cardHover: "hover:bg-apple-blue/5" },
     { href: "/outreach", icon: MessageSquareReply, label: "Replies to read", count: data?.actions.unread_replies, color: "text-apple-green", iconBg: "bg-apple-green/10", cardHover: "hover:bg-apple-green/5" },
     { href: "/noise-gate", icon: ShieldAlert, label: "Postings filtered", count: data?.actions.filtered, color: "text-apple-red", iconBg: "bg-apple-red/10", cardHover: "hover:bg-apple-red/5" },
   ];
