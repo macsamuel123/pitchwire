@@ -534,3 +534,102 @@ test("M30-C6: the Noise Gate adds and removes blacklist entries and shows what w
   await expect(page.getByTestId("noise-log-row")).toHaveCount(7);
   await expect(page.getByTestId("config-rules")).toContainText("on behalf of our client");
 });
+
+test("M32-C1: Settings tabs edit the brand with a live preview and save it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings");
+  await page.getByTestId("tab-brand").click();
+  await expect(page).toHaveURL(/#brand$/);
+  await page.getByTestId("brand-app-name").fill("Harbor Growth");
+  await expect(page.getByTestId("brand-preview")).toContainText("Harbor Growth");
+  await expect(page.getByTestId("brand-preview").getByTestId("brand-initial")).toHaveText("H");
+  await page.getByRole("radio", { name: "teal" }).click();
+  await page.getByTestId("save").click();
+  await expect(page.getByTestId("saved")).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/settings-brand-desktop.png`, fullPage: true });
+
+  // An empty name is caught before saving.
+  await page.getByTestId("brand-app-name").fill("");
+  await page.getByTestId("save").click();
+  await expect(page.getByTestId("save-bar")).toContainText("Give the app a name");
+});
+
+test("M32-C2: Targeting adds a category and a job title; Scoring shows weight shares", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings#targeting");
+  const cards = page.getByTestId("category-card");
+  await expect(cards.first()).toBeVisible();
+  const before = await cards.count();
+  await page.getByTestId("new-category").fill("Returns analytics");
+  await page.getByTestId("new-category").press("Enter");
+  await expect(cards).toHaveCount(before + 1);
+  await page.getByTestId("job-titles").getByRole("textbox").fill("Returns manager");
+  await page.getByTestId("job-titles").getByRole("textbox").press("Enter");
+  await expect(page.getByTestId("job-titles").getByTestId("list-chip").last()).toContainText("Returns manager");
+  await page.getByTestId("save").click();
+  await expect(page.getByTestId("saved")).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/settings-targeting-desktop.png`, fullPage: true });
+
+  await page.getByTestId("tab-scoring").click();
+  await expect(page.getByTestId("dimension-card").first()).toBeVisible();
+  await expect(page.getByTestId("weight-share").first()).toHaveText(/\d+%/);
+});
+
+test("M32-C3: Compliance is shown but has no inputs", async ({ page }) => {
+  await page.goto("/settings#compliance");
+  const view = page.getByTestId("compliance-view");
+  await expect(view.getByTestId("compliance-region").first()).toBeVisible();
+  await expect(view).toContainText("Your region");
+  await expect(view.locator("input, textarea, select")).toHaveCount(0);
+});
+
+test("M32-C5: the setup wizard checks each step, saves it and finishes on the dashboard", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings");
+  await page.getByTestId("run-setup").click();
+  await expect(page).toHaveURL(/\/setup$/);
+  await expect(page.getByTestId("setup-title")).toHaveText("Your company");
+  await page.screenshot({ path: `${SHOTS}/setup-desktop.png`, fullPage: true });
+
+  await page.getByTestId("company-region").fill("Canada");
+  await expect(page.getByTestId("company-region")).toHaveValue("CA");
+  await page.getByTestId("company-name-input").fill("");
+  await page.getByTestId("setup-next").click();
+  await expect(page.getByTestId("setup-error")).toContainText("company name");
+  await page.getByTestId("company-name-input").fill("Harborline Analytics");
+  await page.getByTestId("setup-next").click();
+
+  await expect(page.getByTestId("setup-title")).toHaveText("Your brand");
+  await page.getByTestId("brand-app-name").fill("Harbor Growth");
+  await page.getByTestId("setup-next").click();
+
+  await expect(page.getByTestId("setup-title")).toHaveText("Who sends the emails");
+  await page.getByTestId("sender-email").fill("not-an-email");
+  await page.getByTestId("setup-next").click();
+  await expect(page.getByTestId("setup-error")).toContainText("email");
+  await page.getByTestId("sender-email").fill("maya@harborline.example");
+  await page.getByTestId("setup-next").click();
+
+  await expect(page.getByTestId("setup-title")).toHaveText("Your first case study");
+  await expect(page.getByTestId("setup-case-study").first()).toBeVisible();
+  await page.getByTestId("setup-next").click();
+
+  await expect(page.getByTestId("setup-title")).toHaveText("Who to look for");
+  await page.getByTestId("setup-next").click();
+
+  await expect(page.getByTestId("setup-summary")).toContainText("maya@harborline.example");
+  await page.getByTestId("setup-finish").click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // What the wizard saved is what Settings shows (client-side navigation keeps the mock state).
+  await page.getByTestId("sidebar").getByRole("link", { name: "Settings" }).click();
+  await page.getByTestId("tab-brand").click();
+  await expect(page.getByTestId("brand-app-name")).toHaveValue("Harbor Growth");
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/setup");
+  await expect(phonePage.getByTestId("setup-title")).toHaveText("Your company");
+  await phonePage.screenshot({ path: `${SHOTS}/setup-phone.png`, fullPage: true });
+  await phone.close();
+});

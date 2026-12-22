@@ -34,6 +34,9 @@ import type {
   SocialPost,
   ContentMedia,
   ResearchApproval,
+  WorkspaceSettings,
+  EditableSettings,
+  SettingsSectionKey,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
 import { mockApi } from "./mocks/api";
@@ -196,6 +199,19 @@ export const liveApi = {
 
   overview: {
     get: (): Promise<OverviewData> => request("/overview/"),
+  },
+
+  // ── Workspace settings (M32 screens; the backend arrives in M33) ─────────────
+
+  settings: {
+    get: (): Promise<WorkspaceSettings> => request("/settings/"),
+    update: <K extends SettingsSectionKey>(
+      section: K,
+      value: EditableSettings[K],
+    ): Promise<WorkspaceSettings> =>
+      request(`/settings/${section}`, { method: "PUT", body: JSON.stringify(value) }),
+    completeSetup: (): Promise<WorkspaceSettings> =>
+      request("/settings/setup-complete", { method: "POST" }),
   },
 
   // ── Outreach ──────────────────────────────────────────────────────────────

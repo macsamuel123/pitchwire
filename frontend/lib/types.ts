@@ -567,3 +567,104 @@ export interface ContentEdit {
   summary: string;
   body_markdown: string;
 }
+
+// ── Workspace settings (M32): what a company sets up in the wizard and edits in Settings ──────
+// Each section mirrors a config file, so the backend can validate it with the same schema.
+
+/** How the dashboard looks: the product name, a logo and an accent colour token. */
+export interface BrandSettings {
+  app_name: string;
+  /** A logo image as a data URL or https URL; empty for the initial-letter badge. */
+  logo_url: string;
+  /** A colour token from shared/color-tokens.json. */
+  accent: string;
+}
+
+export interface SenderSettings {
+  name: string;
+  email: string;
+  postal_address: string;
+}
+
+/** company.yaml: who is sending, what they sell and how they write. */
+export interface CompanySettings {
+  name: string;
+  tagline: string;
+  website: string;
+  /** ISO 3166-1 alpha-2 country the sender is based in. */
+  region: string;
+  sender: SenderSettings;
+  services: string[];
+  tone: string;
+  call_to_action: string;
+}
+
+export interface TargetingCategory {
+  key: string;
+  label: string;
+  color: string;
+  keywords: string[];
+}
+
+export interface SearchRegionSetting {
+  country: string;
+  location: string;
+}
+
+/** signals.yaml: which postings to look for and which to keep out. */
+export interface TargetingSettings {
+  categories: TargetingCategory[];
+  fallback_category: string;
+  job_titles: string[];
+  keywords: string[];
+  technologies: string[];
+  regions: SearchRegionSetting[];
+  excluded_companies: string[];
+  competitors: string[];
+}
+
+export interface ScoringDimensionSetting {
+  key: string;
+  label: string;
+  weight: number;
+  rubric: string;
+}
+
+export interface ScoringTierSetting {
+  min_total: number;
+  label: string;
+}
+
+export interface ScoringPackSetting {
+  id: string;
+  name: string;
+  label: string;
+  scale: { min: number; max: number };
+  dimensions: ScoringDimensionSetting[];
+  tiers: ScoringTierSetting[];
+}
+
+/** scoring.yaml: how each lead is scored. */
+export interface ScoringSettings {
+  active_pack: string;
+  packs: ScoringPackSetting[];
+}
+
+/** compliance.yaml, read-only: rules change only in the file, so the send gate can't be switched off by a click. */
+export interface ComplianceView {
+  sender_region: string;
+  regions: { key: string; law: string; rules: { id: string; type: string; summary: string }[] }[];
+  footer_template: string;
+}
+
+export interface WorkspaceSettings {
+  setup_complete: boolean;
+  brand: BrandSettings;
+  company: CompanySettings;
+  targeting: TargetingSettings;
+  scoring: ScoringSettings;
+  compliance: ComplianceView;
+}
+
+export type EditableSettings = Pick<WorkspaceSettings, "brand" | "company" | "targeting" | "scoring">;
+export type SettingsSectionKey = keyof EditableSettings;

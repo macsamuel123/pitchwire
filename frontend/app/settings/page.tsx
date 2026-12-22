@@ -1,37 +1,28 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Zap, Mail, Bot, Search, Plus, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Check, Zap, Search, Plus, X, Palette, Building2, Target, Gauge, ShieldCheck, Settings2, Wand2, BookOpen, Mail } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { AppleButton } from "@/components/ui/apple-button";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { LastRunSection, SettingsSection, SourcesSection } from "@/components/settings/sections";
-
-function Toggle({ label, description, value, onChange }: {
-  label: string; description: string; value: boolean; onChange: (v: boolean) => void;
-}) {
-  return (
-    <div className="flex items-start justify-between gap-4">
-      <div>
-        <p className="text-sm font-medium text-apple-ink">{label}</p>
-        <p className="text-xs text-apple-subtext mt-0.5">{description}</p>
-      </div>
-      <button
-        onClick={() => onChange(!value)}
-        className={cn(
-          "relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-apple focus:outline-none",
-          value ? "bg-apple-blue" : "bg-apple-divider"
-        )}
-      >
-        <span className={cn(
-          "pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transform transition-transform duration-200 ease-apple",
-          value ? "translate-x-5" : "translate-x-0"
-        )} />
-      </button>
-    </div>
-  );
-}
+import { SaveBar } from "@/components/settings/fields";
+import {
+  BrandForm,
+  CompanyForm,
+  ComplianceSummary,
+  ScoringForm,
+  SenderForm,
+  TargetingForm,
+} from "@/components/settings/forms";
+import { useSectionDraft, useSettings } from "@/lib/use-settings";
+import {
+  validateBrand,
+  validateCompany,
+  validateScoring,
+  validateTargeting,
+} from "@/lib/settings-validation";
 
 function SearchQueriesSection() {
   const qc = useQueryClient();
@@ -125,83 +116,164 @@ function SearchQueriesSection() {
   );
 }
 
-export default function SettingsPage() {
-  const [saved, setSaved] = useState(false);
-  const [ctaType, setCtaType] = useState<"demo" | "sync">("demo");
-  const [autoFilter, setAutoFilter] = useState(true);
+const TABS = [
+  { key: "general", label: "General", icon: Settings2 },
+  { key: "brand", label: "Brand", icon: Palette },
+  { key: "company", label: "Company", icon: Building2 },
+  { key: "targeting", label: "Targeting", icon: Target },
+  { key: "scoring", label: "Scoring", icon: Gauge },
+  { key: "compliance", label: "Compliance", icon: ShieldCheck },
+] as const;
 
-  const handleSave = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
+type TabKey = (typeof TABS)[number]["key"];
+
+function BrandTab() {
+  const s = useSectionDraft("brand", validateBrand);
+  const { data } = useSettings();
+  if (!s.draft) return null;
+  return (
+    <SettingsSection icon={Palette} title="Brand" color="text-apple-blue">
+      <BrandForm value={s.draft} onChange={s.setDraft} companyName={data?.company.name ?? ""} />
+      <SaveBar dirty={s.dirty} saving={s.saving} saved={s.saved} error={s.error} onSave={s.save} onDiscard={s.discard} />
+    </SettingsSection>
+  );
+}
+
+function CompanyTab() {
+  const s = useSectionDraft("company", validateCompany);
+  if (!s.draft) return null;
+  return (
+    <div className="space-y-5">
+      <SettingsSection icon={Building2} title="Company profile" color="text-apple-blue">
+        <CompanyForm value={s.draft} onChange={s.setDraft} />
+      </SettingsSection>
+      <SettingsSection icon={Mail} title="Sender" color="text-apple-green">
+        <SenderForm value={s.draft} onChange={s.setDraft} />
+        <SaveBar dirty={s.dirty} saving={s.saving} saved={s.saved} error={s.error} onSave={s.save} onDiscard={s.discard} />
+      </SettingsSection>
+      <SettingsSection icon={BookOpen} title="Case studies" color="text-violet-500">
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-xs text-apple-subtext">
+            Pitches cite the case study closest to each lead. Add, edit and remove them on the Capabilities page.
+          </p>
+          <Link href="/capabilities" className="shrink-0 text-sm font-medium text-apple-blue" data-testid="manage-case-studies">
+            Manage →
+          </Link>
+        </div>
+      </SettingsSection>
+    </div>
+  );
+}
+
+function TargetingTab() {
+  const s = useSectionDraft("targeting", validateTargeting);
+  if (!s.draft) return null;
+  return (
+    <SettingsSection icon={Target} title="Targeting" color="text-apple-orange">
+      <TargetingForm value={s.draft} onChange={s.setDraft} />
+      <SaveBar dirty={s.dirty} saving={s.saving} saved={s.saved} error={s.error} onSave={s.save} onDiscard={s.discard} />
+    </SettingsSection>
+  );
+}
+
+function ScoringTab() {
+  const s = useSectionDraft("scoring", validateScoring);
+  if (!s.draft) return null;
+  return (
+    <SettingsSection icon={Gauge} title="Scoring" color="text-violet-500">
+      <ScoringForm value={s.draft} onChange={s.setDraft} />
+      <SaveBar dirty={s.dirty} saving={s.saving} saved={s.saved} error={s.error} onSave={s.save} onDiscard={s.discard} />
+    </SettingsSection>
+  );
+}
+
+function ComplianceTab() {
+  const { data } = useSettings();
+  if (!data) return null;
+  return (
+    <SettingsSection icon={ShieldCheck} title="Compliance (view only)" color="text-apple-green">
+      <ComplianceSummary value={data.compliance} />
+    </SettingsSection>
+  );
+}
+
+function GeneralTab() {
+  return (
+    <div className="space-y-5">
+      <SettingsSection icon={Zap} title="API Keys" color="text-apple-blue">
+        <p className="text-xs text-apple-subtext -mt-1">
+          API keys are set as environment variables on the backend (see <code>.env.example</code>) and are never
+          sent to the browser. Restart the backend after changing them.
+        </p>
+      </SettingsSection>
+      <SourcesSection />
+      <LastRunSection />
+      <SearchQueriesSection />
+    </div>
+  );
+}
+
+export default function SettingsPage() {
+  const [tab, setTab] = useState<TabKey>("general");
+  const { isError } = useSettings();
+
+  useEffect(() => {
+    const fromHash = window.location.hash.slice(1);
+    if (TABS.some((t) => t.key === fromHash)) setTab(fromHash as TabKey);
+  }, []);
+
+  function choose(key: TabKey) {
+    setTab(key);
+    window.history.replaceState(null, "", `#${key}`);
+  }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-end justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold text-apple-subtext uppercase tracking-widest mb-1">System</p>
           <h1 className="text-[28px] font-semibold text-apple-ink tracking-tight">Settings</h1>
-          <p className="mt-1 text-sm text-apple-subtext">Job sources, search queries and pitch preferences.</p>
+          <p className="mt-1 text-sm text-apple-subtext">Your brand, company, targeting and scoring, and the job sources.</p>
         </div>
-        <AppleButton variant="primary" onClick={handleSave}>
-          {saved ? <><Check className="h-4 w-4" /> Saved!</> : "Save Settings"}
-        </AppleButton>
+        <Link
+          href="/setup"
+          className="inline-flex items-center gap-1.5 rounded-apple-pill border border-apple-divider bg-white px-4 py-1.5 text-sm text-apple-ink hover:bg-apple-bg"
+          data-testid="run-setup"
+        >
+          <Wand2 className="h-4 w-4" /> Run setup again
+        </Link>
       </div>
 
-      <div className="space-y-5">
-        {/* API keys live on the server only */}
-        <SettingsSection icon={Zap} title="API Keys" color="text-apple-blue">
-          <p className="text-xs text-apple-subtext -mt-1">
-            API keys are set as environment variables on the backend (see <code>.env.example</code>) and are never
-            sent to the browser. Restart the backend after changing them.
-          </p>
-        </SettingsSection>
-
-        {/* Job sources (from config and the server's keys) */}
-        <SourcesSection />
-        <LastRunSection />
-
-        {/* Noise gate */}
-        <SettingsSection icon={Mail} title="Noise Gate" color="text-apple-red">
-          <Toggle
-            label="Auto-run Noise Gate"
-            description="Automatically apply the recruiter and agency filter to all new leads."
-            value={autoFilter}
-            onChange={setAutoFilter}
-          />
-        </SettingsSection>
-
-        {/* Pitch Engine */}
-        <SettingsSection icon={Bot} title="Pitch Engine" color="text-violet-500">
-          <div>
-            <label className="text-xs font-medium text-apple-subtext mb-2 block">Default CTA Type</label>
-            <div className="flex gap-2">
-              {[
-                { value: "demo", label: "Dashboard Demo", desc: "Offer a live demo of a relevant dashboard" },
-                { value: "sync", label: "15-min Strategy Sync", desc: "Offer a short strategy call" },
-              ].map(({ value, label, desc }) => (
-                <button
-                  key={value}
-                  onClick={() => setCtaType(value as "demo" | "sync")}
-                  className={cn(
-                    "flex-1 p-3 rounded-xl border text-left transition-apple",
-                    ctaType === value
-                      ? "border-apple-blue bg-apple-blue/5 ring-1 ring-apple-blue"
-                      : "border-apple-divider bg-apple-bg hover:border-apple-subtext/30"
-                  )}
-                >
-                  <p className="text-sm font-medium text-apple-ink">{label}</p>
-                  <p className="text-xs text-apple-subtext mt-0.5">{desc}</p>
-                </button>
-              ))}
-            </div>
-          </div>
-        </SettingsSection>
-
-        {/* Search Queries */}
-        <SearchQueriesSection />
+      <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <div className="flex gap-1 border-b border-apple-divider" role="tablist">
+          {TABS.map(({ key, label, icon: Icon }) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => choose(key)}
+              data-testid={`tab-${key}`}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-apple",
+                tab === key ? "border-apple-blue text-apple-ink font-medium" : "border-transparent text-apple-subtext hover:text-apple-ink",
+              )}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {isError && tab !== "general" && (
+        <p className="text-sm text-apple-red">Couldn&apos;t load settings. Is the backend running?</p>
+      )}
+      {tab === "general" && <GeneralTab />}
+      {tab === "brand" && <BrandTab />}
+      {tab === "company" && <CompanyTab />}
+      {tab === "targeting" && <TargetingTab />}
+      {tab === "scoring" && <ScoringTab />}
+      {tab === "compliance" && <ComplianceTab />}
     </div>
   );
 }

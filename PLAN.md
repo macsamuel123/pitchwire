@@ -607,6 +607,35 @@ Anyone who forks the repo can run the real app on their own machine with fiction
 - [x] M31-C4: A config without `demo_seed.json` is refused with a message naming the file (test).
 - [x] M31-C5: `python scripts/demo.py` (or `make demo`) creates a fresh SQLite database, migrates, seeds, starts the backend and the dashboard with a random token, and stops both on Ctrl+C, on Windows, macOS and Linux. `docs/LOCAL_DEMO.md` gives fork-to-running steps. The Overview counts follow-up drafts waiting for approval.
 
+## M32: Settings and setup wizard screens (white-label, UI first)
+ui: true
+Owner decisions: each company forks and deploys its own copy (Vercel for the dashboard, Neon for the database, the backend on Fly or Render); login is Better Auth inside Next.js with users in Neon (M35); brand, company, case studies, targeting and scoring are editable; compliance is shown read-only. This milestone is the screens on mock data; the backend arrives in M33.
+- [x] M32-C1: Settings has tabs (General, Brand, Company, Targeting, Scoring, Compliance) that deep-link by hash. Brand edits the app name, logo (image under 200 KB) and accent token with a live preview. Each tab saves through `api.settings.update(section, value)` with Save and Discard.
+- [x] M32-C2: Targeting edits job titles, keywords, technologies, search places, signal categories (key generated from the name, colour token, keywords, fallback), excluded companies and competitors. Scoring edits the active pack's dimensions (name, weight with its share, rubric) and tiers. Case studies link to the Capabilities page.
+- [x] M32-C3: Compliance shows each region's law and rules and marks the sender's region; it has no inputs.
+- [x] M32-C4: Client checks run before saving (name, two-letter country, sender email, postal address, a job title, a place, a valid fallback, weights above zero); new keys match the config formats and never collide (vitest).
+- [x] M32-C5: `/setup` walks company → brand → sender → case study → targeting → done, saving each step and finishing on the dashboard; Settings links to it. The dead Noise Gate toggle, CTA picker and Save button are gone. Playwright tests and desktop and phone screenshots.
+
+## M33: Settings stored in the database
+ui: false
+- [ ] M33-C1: A migration adds `workspace_settings` (one row per section, JSON value, updated_at) with a working downgrade. `get_config()` overlays saved sections on the YAML and validates the result with `consultancy/schema.py`; YAML stays the starting point.
+- [ ] M33-C2: `GET /settings/`, `PUT /settings/{brand|company|targeting|scoring}` (422 with the schema's message on invalid input, cache reset on success) and `POST /settings/setup-complete`. Compliance is returned read-only; there is no route to change it.
+- [ ] M33-C3: `brand` is added to the company schema (app name, logo as a data URL under 200 KB or https URL, accent token). `make export-config` writes the saved settings back to YAML.
+
+## M34: Apply the brand
+ui: true
+- [ ] M34-C1: The sidebar, bottom nav, browser title and favicon use the brand; the accent token drives primary buttons and active states through a fixed class map; pitch decks use the logo and accent.
+
+## M35: Login with Better Auth
+ui: true
+- [ ] M35-C1: Better Auth in Next.js with its tables in Neon (email and password, optional Google). The first sign-up becomes the owner and sign-up then closes; the owner can invite by email.
+- [ ] M35-C2: Every page except `/login` needs a session, and the proxy forwards to the backend only with a session (it still adds `API_TOKEN`). Tests cover signed-out redirects and the proxy refusing without a session.
+
+## M36: First run and the deploy guide
+ui: true
+- [ ] M36-C1: A workspace with `setup_complete=false` sends the owner to `/setup` after login.
+- [ ] M36-C2: `docs/DEPLOY_YOUR_OWN.md`: fork, Neon, backend on Fly or Render, dashboard on Vercel, env vars, first login, setup wizard.
+
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
 This is BRD M7 (R18). It adds a small labelled lead set and a config-driven script that compares models and prompts on scoring and pitch quality, with results sent to Langfuse.

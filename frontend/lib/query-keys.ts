@@ -31,6 +31,7 @@ export const queryKeys = {
   blacklist: ["blacklist"] as const,
   noiseGateRules: ["noise-gate", "rules"] as const,
   config: ["config", "public"] as const,
+  settings: ["settings"] as const,
   media: {
     decks: (leadId: number) => ["media", "decks", leadId] as const,
   },
