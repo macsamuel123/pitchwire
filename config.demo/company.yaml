@@ -75,3 +75,9 @@ content:
     enabled: true
     table: blog_posts
     url_template: https://harborline.example/blog/{slug}
+
+# How the dashboard and pitch decks look (M33). Also editable in Settings → Brand.
+brand:
+  app_name: Pitchwire
+  logo_url: ""
+  accent: blue

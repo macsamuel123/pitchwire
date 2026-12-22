@@ -20,3 +20,7 @@ call_to_action: Offer a 20-minute review of their contract intake process.
 # The content calendar (M24) is off for this fixture.
 content:
   enabled: false
+
+brand:
+  app_name: Acme Intake
+  accent: indigo

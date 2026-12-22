@@ -146,6 +146,23 @@ class ContentSettings(Strict):
         return self
 
 
+# A logo is a small image as a data URL (stored with the settings) or an https URL.
+LOGO_PATTERN = r"^(data:image/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|https://\S+)?$"
+MAX_LOGO_CHARS = 280_000  # about 200 KB once base64-encoded
+
+
+class Brand(Strict):
+    """How the dashboard and pitch decks look (M33): product name, logo and accent token."""
+
+    app_name: Annotated[
+        str, StringConstraints(min_length=1, max_length=40, strip_whitespace=True)
+    ] = "Pitchwire"
+    logo_url: Annotated[str, StringConstraints(max_length=MAX_LOGO_CHARS, pattern=LOGO_PATTERN)] = (
+        ""
+    )
+    accent: NonEmpty = "blue"
+
+
 class Company(Strict):
     name: NonEmpty
     tagline: str = ""
@@ -161,6 +178,7 @@ class Company(Strict):
     matching: Matching = Matching()
     outreach: OutreachSettings = OutreachSettings()
     content: ContentSettings = Field(default_factory=lambda: ContentSettings())
+    brand: Brand = Field(default_factory=lambda: Brand())
 
 
 # ── case_studies.json ─────────────────────────────────────────────────────────

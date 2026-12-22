@@ -81,6 +81,9 @@ def seed() -> None:
         def post(path: str, what: str, **kwargs: Any) -> Any:
             return _check(client.post(path, headers=headers, **kwargs), what)
 
+        # The demo is already set up, so the dashboard opens on its data, not the wizard.
+        post("/settings/setup-complete", "setup")
+
         # Blacklist first, so the import respects it.
         for entry in data.get("blacklist", []):
             post("/blacklist/", "blacklist", json={"name": entry["name"], "type": entry["type"]})

@@ -238,3 +238,13 @@ def mark_verified(db: Session, email: str, status: str = "valid") -> None:
     row.provider = "test"
     row.verified_at = datetime.now(timezone.utc)
     db.commit()
+
+
+@pytest.fixture(autouse=True)
+def _no_saved_settings() -> Iterator[None]:
+    """Each test starts and ends with no dashboard settings laid over the config (M33)."""
+    from consultancy import loader
+
+    loader.set_overrides({})
+    yield
+    loader.set_overrides({})

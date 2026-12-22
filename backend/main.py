@@ -36,6 +36,9 @@ from routers import (
 from routers import (
     overview as overview_router,
 )
+from routers import (
+    settings as settings_router,
+)
 from services import (
     budget,
     compliance,
@@ -46,6 +49,7 @@ from services import (
     llm,
     providers,
     replies,
+    workspace,
 )
 from services.errors import IllegalTransition, ProviderError
 
@@ -136,11 +140,22 @@ def _mark_interrupted_runs() -> None:
         logger.error("Could not check for interrupted runs: %s", exc)
 
 
+def _apply_saved_settings() -> None:
+    import db as app_db
+
+    session = app_db.SessionLocal()
+    try:
+        workspace.apply_saved(session)
+    finally:
+        session.close()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Nothing that costs money or calls the network runs at import or startup unless asked to.
     runtime.check_startup()
     auth.check_token_config()
+    _apply_saved_settings()  # settings saved in the dashboard (M33), laid over the config files
     config = get_config()  # fail fast on a missing or invalid consultancy config
     logger.info("Consultancy config loaded: %s (%s)", config.company.name, config.path)
     _mark_interrupted_runs()
@@ -279,6 +294,7 @@ app.include_router(suppressions.unsubscribe_router)
 app.include_router(spend.router)
 app.include_router(content_router.router)
 app.include_router(overview_router.router)
+app.include_router(settings_router.router)
 app.include_router(config_public.router)
 app.include_router(static_files.router)
 

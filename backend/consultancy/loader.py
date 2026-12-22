@@ -57,6 +57,8 @@ class ConsultancyConfig:
 M = TypeVar("M", bound=BaseModel)
 
 _cached: ConsultancyConfig | None = None
+# Settings saved in the dashboard (M33), keyed by config file, laid over the YAML on load.
+_overrides: dict[str, dict[str, Any]] = {}
 
 
 # ── public API ────────────────────────────────────────────────────────────────
@@ -66,13 +68,25 @@ def get_config() -> ConsultancyConfig:
     """The loaded config, read from CONSULTANCY_CONFIG on first use and cached."""
     global _cached
     if _cached is None:
-        _cached = load_config(config_path())
+        _cached = load_config(config_path(), _overrides)
     return _cached
 
 
 def reset_cache() -> None:
     global _cached
     _cached = None
+
+
+def set_overrides(overrides: dict[str, dict[str, Any]]) -> None:
+    """Replace the saved-settings layer (M33) and reload on next use. Validate first with
+    ``load_config(config_path(), overrides)`` so a bad layer never reaches the cache."""
+    global _overrides
+    _overrides = {name: dict(value) for name, value in overrides.items()}
+    reset_cache()
+
+
+def current_overrides() -> dict[str, dict[str, Any]]:
+    return {name: dict(value) for name, value in _overrides.items()}
 
 
 def config_path() -> Path:
@@ -90,18 +104,29 @@ def resolve(raw: str | Path) -> Path:
     return path if path.is_absolute() else (REPO_ROOT / path)
 
 
-def load_config(folder: Path) -> ConsultancyConfig:
-    """Read and validate all five files in ``folder``. Raises ConfigError."""
+def load_config(
+    folder: Path, overrides: dict[str, dict[str, Any]] | None = None
+) -> ConsultancyConfig:
+    """Read and validate all five files in ``folder``. Raises ConfigError.
+
+    ``overrides`` maps a file name to top-level keys that replace the file's own (settings
+    saved in the dashboard, M33). The merged result is validated exactly like the file.
+    The compliance file never takes overrides.
+    """
     if not folder.is_dir():
         raise ConfigError(f"{ENV_VAR}: {folder} is not a folder")
+    overrides = overrides or {}
+    if COMPLIANCE_FILE in overrides:
+        raise ConfigError(f"{COMPLIANCE_FILE}: can only be changed in the file")
 
-    company = _parse(folder, COMPANY_FILE, Company)
+    company = _parse(folder, COMPANY_FILE, Company, overrides.get(COMPANY_FILE))
     case_studies = _parse(folder, CASE_STUDIES_FILE, CaseStudies).items
-    signals = _parse(folder, SIGNALS_FILE, Signals)
-    scoring = _normalise_weights(_parse(folder, SCORING_FILE, Scoring))
+    signals = _parse(folder, SIGNALS_FILE, Signals, overrides.get(SIGNALS_FILE))
+    scoring = _normalise_weights(_parse(folder, SCORING_FILE, Scoring, overrides.get(SCORING_FILE)))
     compliance = _parse(folder, COMPLIANCE_FILE, Compliance)
 
     _check_colors(signals)
+    _check_brand(company)
     _check_signal_matches(case_studies, signals)
     _check_templates(scoring, compliance)
     _check_company_region(company, compliance)
@@ -133,8 +158,12 @@ def _read(folder: Path, name: str) -> Any:
     return data
 
 
-def _parse(folder: Path, name: str, model: type[M]) -> M:
+def _parse(folder: Path, name: str, model: type[M], override: dict[str, Any] | None = None) -> M:
     data = _read(folder, name)
+    if override:
+        if not isinstance(data, dict):
+            raise ConfigError(f"{name}: (root): must be a mapping")
+        data = {**data, **override}
     if model is CaseStudies:
         if not isinstance(data, list):
             raise ConfigError(f"{name}: (root): must be a list of case studies")
@@ -206,6 +235,14 @@ def _check_colors(signals: Signals) -> None:
                 f"{SIGNALS_FILE}: categories[{i}].color: {category.color!r} is not a colour token "
                 f"(allowed: {', '.join(sorted(allowed))})"
             )
+
+
+def _check_brand(company: Company) -> None:
+    if company.brand.accent not in color_tokens():
+        raise ConfigError(
+            f"{COMPANY_FILE}: brand.accent: {company.brand.accent!r} is not a colour token "
+            f"(allowed: {', '.join(sorted(color_tokens()))})"
+        )
 
 
 def _check_signal_matches(case_studies: list[CaseStudy], signals: Signals) -> None:
