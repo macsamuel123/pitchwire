@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Zap, Search, Plus, X, Palette, Building2, Target, Gauge, ShieldCheck, Settings2, Wand2, BookOpen, Mail } from "lucide-react";
+import { Check, Zap, Search, Plus, X, Palette, Building2, Target, Gauge, ShieldCheck, Settings2, Wand2, BookOpen, Mail, Users } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { LastRunSection, SettingsSection, SourcesSection } from "@/components/settings/sections";
 import { SaveBar } from "@/components/settings/fields";
+import { TeamSection } from "@/components/settings/team-section";
 import {
   BrandForm,
   CompanyForm,
@@ -123,6 +124,7 @@ const TABS = [
   { key: "targeting", label: "Targeting", icon: Target },
   { key: "scoring", label: "Scoring", icon: Gauge },
   { key: "compliance", label: "Compliance", icon: ShieldCheck },
+  { key: "team", label: "Team", icon: Users },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -265,7 +267,7 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {isError && tab !== "general" && (
+      {isError && tab !== "general" && tab !== "team" && (
         <p className="text-sm text-apple-red">Couldn&apos;t load settings. Is the backend running?</p>
       )}
       {tab === "general" && <GeneralTab />}
@@ -274,6 +276,7 @@ export default function SettingsPage() {
       {tab === "targeting" && <TargetingTab />}
       {tab === "scoring" && <ScoringTab />}
       {tab === "compliance" && <ComplianceTab />}
+      {tab === "team" && <TeamSection />}
     </div>
   );
 }

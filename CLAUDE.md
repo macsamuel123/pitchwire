@@ -80,7 +80,9 @@ backend/
   alembic/versions/           every schema change
   tests/                      pytest; conftest.py (db, client, postgres, config, config_override); fixtures/configs/ (acme_legal_ops, broken_*); vendor_terms.txt
 frontend/
-  app/                        routes: /, /leads, /leads/[id], /capabilities, /noise-gate, /outreach, /content, /settings, /spend
+  app/                        routes: /, /leads, /leads/[id], /capabilities, /noise-gate, /outreach, /content, /settings, /spend, /setup (M32), /login (M35)
+  app/api/auth/, api/account/ Better Auth endpoints and the team routes (M35)
+  lib/auth/                   core.ts (Better Auth setup, owner and team rules), server.ts (instance from env), client.ts
   app/api/backend/[...path]/  server-side proxy to BACKEND_URL; adds the API_TOKEN header
   components/                 layout/, dashboard/, leads/, capabilities/, ui/
   lib/api.ts                  ONLY place the client calls the backend (via the proxy; serves lib/mocks/ when NEXT_PUBLIC_USE_MOCKS=1)
@@ -149,13 +151,14 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
   - `test_migrations.py` must pass the upgrade/downgrade/upgrade roundtrip on SQLite and PostgreSQL.
   - A migration that drops or converts data states its data policy in its docstring and has a seeded-row test for both directions.
   - App code never calls `create_all`, which an AST test enforces.
-- INV-15 [M1]: The existing UI layout is preserved: the same routes plus `/spend`, `/content` (M24) and the `/setup` wizard (M32), the sidebar and bottom nav, and the same components and styling classes. Only the wording changes.
+- INV-15 [M1]: The existing UI layout is preserved: the same routes plus `/spend`, `/content` (M24), the `/setup` wizard (M32) and `/login` (M35), the sidebar and bottom nav, and the same components and styling classes. Only the wording changes.
   - Client code reaches the backend only through `frontend/lib/api.ts`, which calls the `/api/backend` proxy from M4 onwards.
   - Config colours map through `lib/signal-colors.ts`, never through dynamically built class names.
   - Any UI change ships with refreshed desktop and phone Playwright screenshots (from M3).
 - INV-16 [M1]: Nothing that costs money or makes a network call runs at import or startup. The scheduler starts only when `SCHEDULER_ENABLED=true`, and the startup search runs only when `SEARCH_ON_STARTUP=true`. Search runs execute as background tasks.
 - INV-17 [M9]: Prompt templates are rendered with Jinja2 `StrictUndefined`. Lead, job and contact text is passed in as variables and never concatenated into template source.
 - INV-18 [M4]: Every backend route except `GET /health` and `GET /unsubscribe` requires `Authorization: Bearer <API_TOKEN>`, compared with `hmac.compare_digest`. `API_TOKEN` is read only on the server, never through a `NEXT_PUBLIC_*` variable, and never appears in the client bundle. Startup refuses a missing or short token outside dev with fakes. New routes inherit the guard; a test walks `app.routes`.
+- INV-19 [M35]: People sign in with Better Auth (`frontend/lib/auth/`), with accounts in the deployment's own database. The `/api/backend` proxy and `/api/account/*` forward or answer only with a valid session (401 otherwise); the middleware sends pages without a session cookie to `/login`. Only the first account is created from the browser (it becomes the owner); after that, sign-up through `/api/auth` is refused and only the owner adds or removes teammates. `BETTER_AUTH_SECRET` never uses a `NEXT_PUBLIC_*` name. Mock mode skips the page redirect but never the proxy check.
 
 ## Conventions
 - **Python:** ruff (format and lint, line length 100) and mypy on `backend/`. All public functions have type hints. Use `snake_case` for modules and functions and `PascalCase` for Pydantic and SQLAlchemy models. Routers stay thin, and logic lives in `services/`. Services raise domain exceptions, and routers map them to status codes:
@@ -189,6 +192,10 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
 - BACKEND_URL — backend base URL that the Next.js server-side proxy forwards to (server-only, never `NEXT_PUBLIC_`)
 - ALLOWED_ORIGINS — comma-separated extra CORS origins (for local dev against the backend directly)
 - NEXT_PUBLIC_USE_MOCKS — `1` to run the frontend on `lib/mocks/` (dev and e2e only)
+- BETTER_AUTH_SECRET — login session secret for the Next.js app (at least 32 random characters; frontend server only, M35)
+- BETTER_AUTH_URL — the dashboard's public URL, for example the Vercel URL (frontend server only, M35)
+- AUTH_DATABASE_URL — where accounts live: the Neon `postgres://` URL in prod; a `file:` SQLite path or empty (`frontend/.auth.db`) for local runs (M35)
+- AUTH_RATE_LIMIT — `off` disables the sign-in attempt limit (e2e only; default on)
 - PUBLIC_BASE_URL — public backend URL used to build unsubscribe links
 - UNSUBSCRIBE_SECRET — HMAC secret for signing unsubscribe tokens
 - ANTHROPIC_API_KEY — Claude calls for pitch, deck, scoring and the noise gate

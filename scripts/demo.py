@@ -34,6 +34,13 @@ ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
 FRONTEND = ROOT / "frontend"
 DEMO_DB = BACKEND / "demo.db"
+DEMO_AUTH_DB = BACKEND / "demo-auth.db"
+# A fictional demo account, created on each fresh start so the login page can be tried at once.
+DEMO_LOGIN = {
+    "name": "Maya Okafor",
+    "email": "maya@harborline.example",
+    "password": "harborline-demo",
+}
 
 
 def fail(message: str) -> NoReturn:
@@ -53,7 +60,9 @@ def preflight() -> str:
         )
     npm = shutil.which("npm")
     if npm is None:
-        fail("Node.js (with npm) isn't installed. Get Node 20 or newer from https://nodejs.org")
+        fail(
+            "Node.js (with npm) isn't installed. Get Node 22 or newer from https://nodejs.org"
+        )
     if not (FRONTEND / "node_modules").exists():
         fail("The frontend isn't installed. Run:\n    npm ci --prefix frontend")
     return npm
@@ -80,6 +89,36 @@ def demo_env(backend_port: int) -> dict[str, str]:
         PYTHONUNBUFFERED="1",
     )
     return env
+
+
+def frontend_env(
+    env: dict[str, str], backend_port: int, frontend_port: int
+) -> dict[str, str]:
+    return env | {
+        "BACKEND_URL": f"http://localhost:{backend_port}",
+        "BETTER_AUTH_SECRET": secrets.token_urlsafe(32),
+        "BETTER_AUTH_URL": f"http://localhost:{frontend_port}",
+        "AUTH_DATABASE_URL": f"file:{DEMO_AUTH_DB.as_posix()}",
+    }
+
+
+def create_demo_login(frontend_port: int) -> bool:
+    """Create the demo owner account. On a fresh auth database this is the first account,
+    so the app allows it; afterwards sign-up is closed."""
+    import json
+
+    base = f"http://localhost:{frontend_port}"
+    request = urllib.request.Request(
+        f"{base}/api/auth/sign-up/email",
+        data=json.dumps(DEMO_LOGIN).encode(),
+        headers={"Content-Type": "application/json", "Origin": base},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60):
+            return True
+    except (urllib.error.URLError, OSError):
+        return False
 
 
 def run(args: list[str], env: dict[str, str], what: str) -> None:
@@ -128,17 +167,23 @@ def wait_for(url: str, seconds: int) -> bool:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run Pitchwire locally with demo data.")
+    parser = argparse.ArgumentParser(
+        description="Run Pitchwire locally with demo data."
+    )
     parser.add_argument("--backend-port", type=int, default=8000)
     parser.add_argument("--frontend-port", type=int, default=3000)
-    parser.add_argument("--keep", action="store_true", help="reuse the last demo database")
+    parser.add_argument(
+        "--keep", action="store_true", help="reuse the last demo database"
+    )
     options = parser.parse_args()
 
     npm = preflight()
     env = demo_env(options.backend_port)
     fresh = not (options.keep and DEMO_DB.exists())
-    if fresh and DEMO_DB.exists():
-        DEMO_DB.unlink()
+    if fresh:
+        for path in (DEMO_DB, DEMO_AUTH_DB):
+            if path.exists():
+                path.unlink()
 
     print("Setting up the demo database…")
     run(
@@ -170,11 +215,10 @@ def main() -> None:
         BACKEND,
         env,
     )
-    frontend_env = env | {"BACKEND_URL": f"http://localhost:{options.backend_port}"}
     frontend = start(
         [npm, "run", "dev", "--", "-p", str(options.frontend_port)],
         FRONTEND,
-        frontend_env,
+        frontend_env(env, options.backend_port, options.frontend_port),
     )
     try:
         if not wait_for(f"http://localhost:{options.backend_port}/health", 60):
@@ -182,10 +226,15 @@ def main() -> None:
                 f"The backend didn't start on port {options.backend_port}. If something else "
                 "uses that port, try --backend-port 8010."
             )
-        wait_for(f"http://localhost:{options.frontend_port}", 120)
+        wait_for(f"http://localhost:{options.frontend_port}/login", 180)
+        if fresh and not create_demo_login(options.frontend_port):
+            print(
+                "Couldn't create the demo login; the login page will ask you to create one."
+            )
         print(
             "\nPitchwire demo is running:\n"
             f"    http://localhost:{options.frontend_port}\n\n"
+            f"Sign in with {DEMO_LOGIN['email']} / {DEMO_LOGIN['password']}\n"
             "Everything is fictional and FAKE_PROVIDERS is on: nothing is sent or charged.\n"
             "Press Ctrl+C to stop.\n"
         )
