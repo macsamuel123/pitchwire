@@ -253,7 +253,7 @@ export function TargetingForm({ value, onChange, compact = false }: {
         <h4 className="text-sm font-semibold text-apple-ink">Who to look for</h4>
         <ListEditor label="Job titles" hint="Postings with these titles are searched on the job boards." values={value.job_titles} onChange={(job_titles) => set({ job_titles })} placeholder="Operations manager" testId="job-titles" />
         <ListEditor label="Keywords" hint="Words in a posting that show it fits." values={value.keywords} onChange={(keywords) => set({ keywords })} />
-        {!compact && <ListEditor label="Technologies" values={value.technologies} onChange={(technologies) => set({ technologies })} placeholder="Power BI" />}
+        {!compact && <ListEditor label="Technologies" values={value.technologies} onChange={(technologies) => set({ technologies })} placeholder="Add a tool and press Enter" />}
         <div className="space-y-1.5" data-testid="search-regions">
           <span className="text-xs font-medium text-apple-ink">Where to search</span>
           {value.regions.map((region, i) => (
