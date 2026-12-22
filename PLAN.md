@@ -598,6 +598,15 @@ ui: true
 - [x] M30-C5: The Overview reads `/overview/` and the latest leads; the funnel counts found, filtered, leads, approved and sent, and never shows NaN (0% when empty).
 - [x] M30-C6: The Noise Gate page reads and edits the real blacklist, shows the config rules and the AI-check setting, and lists recently filtered postings. Sample rules and toggles that changed nothing are gone. Mock data is fictional; Playwright tests and refreshed screenshots.
 
+## M31: One-command local demo
+ui: false
+Anyone who forks the repo can run the real app on their own machine with fictional data, no keys and no accounts.
+- [x] M31-C1: `python -m cli.demo seed` fills an empty database through the real app with FAKE_PROVIDERS on: imported leads run through the pipeline, approvals, sends through the compliance gate, follow-up drafts, inbox replies, a planned and written content calendar with social and narration drafts, topic proposals, blacklist entries and filtered postings. Every page has data (test).
+- [x] M31-C2: The demo copy lives in the config folder (`demo_seed.json`), not in code; seeded leads use `*.example` addresses and no fake-model placeholder text reaches the screens (test).
+- [x] M31-C3: The seed refuses without FAKE_PROVIDERS=true and refuses a database that already has leads (tests).
+- [x] M31-C4: A config without `demo_seed.json` is refused with a message naming the file (test).
+- [x] M31-C5: `python scripts/demo.py` (or `make demo`) creates a fresh SQLite database, migrates, seeds, starts the backend and the dashboard with a random token, and stops both on Ctrl+C, on Windows, macOS and Linux. `docs/LOCAL_DEMO.md` gives fork-to-running steps. The Overview counts follow-up drafts waiting for approval.
+
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
 This is BRD M7 (R18). It adds a small labelled lead set and a config-driven script that compares models and prompts on scoring and pitch quality, with results sent to Langfuse.

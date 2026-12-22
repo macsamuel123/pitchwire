@@ -218,6 +218,14 @@ Each rule has an `id`, a `type` and, for some types, `params`. The `id` is yours
 
 ---
 
+## demo_seed.json (optional)
+
+Fictional data for the local demo (`python scripts/demo.py`, see [LOCAL_DEMO.md](LOCAL_DEMO.md)).
+Only the demo config needs one; a real deployment leaves it out. It holds the leads to import
+(at least 7), a pitch and follow-up template (`{first}`, `{company}`, `{job}`, `{pain}`,
+`{sender}`), replies, blacklist entries, filtered postings, and the content calendar copy.
+Copy `config.demo/demo_seed.json` to start one for your own demo.
+
 ## Checking a new config end to end
 
 `make config-check` validates the files. To see the whole pipeline with your config and no paid calls, run the app with `FAKE_PROVIDERS=true` and import a short CSV of companies on the Lead Pipeline page: each lead shows your signal categories, your scoring pack and your case studies, and the compliance panel shows your rules.

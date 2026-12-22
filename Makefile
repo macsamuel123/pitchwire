@@ -1,7 +1,7 @@
 # Pitchwire developer commands. CI runs: make install lint typecheck test build e2e
 PYTHON ?= python
 
-.PHONY: install lint typecheck test build e2e migrate dev cost config-check seed
+.PHONY: install lint typecheck test build e2e migrate dev cost config-check seed demo
 
 install:
 	$(PYTHON) -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
@@ -43,3 +43,7 @@ config-check:
 
 seed:
 	cd backend && $(PYTHON) -m consultancy.seed
+
+# The real app with fictional demo data and fake providers, in one command (M31).
+demo:
+	$(PYTHON) scripts/demo.py
