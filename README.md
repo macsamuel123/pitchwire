@@ -1,12 +1,36 @@
 # Pitchwire
 
-Config-driven lead intelligence and outbound for consultancies and B2B teams. Pitchwire finds companies that need what you sell (from job postings or a CSV list), filters out recruiters and noise, scores each lead, researches the company, drafts a pitch, and runs a follow-up sequence. **Nothing is sent until a person approves it**, and every email passes a compliance gate for the sender's and the recipient's regions.
+**An AI growth engine for B2B teams, where nothing goes out until a person approves it.**
 
-Everything specific to one firm (name, niche, signals, case studies, scoring, compliance rules, research goal, follow-up timing) lives in a config folder named by `CONSULTANCY_CONFIG`. The repo ships a fictional demo, **Harborline Analytics**, in `config.demo/`. To adapt it to your firm, see [docs/CONFIGURING.md](docs/CONFIGURING.md).
+Pitchwire finds companies that need what you sell, researches them, drafts the pitch and runs the follow-ups. It also plans and drafts blog posts, social posts and narrated video. The AI does the drafting. A person makes every decision to send or publish, and code checks each email against the compliance rules for both the sender's and the recipient's regions before it leaves.
 
-![The lead pipeline](frontend/e2e/__screenshots__/leads-desktop.png)
+It's config-driven: one firm's name, niche, buying signals, case studies, scoring and compliance rules live in a folder of YAML and JSON, so the same code serves a different business without a code change. The repo ships with a fictional demo firm, **Harborline Analytics**. To adapt it to yours, see [docs/CONFIGURING.md](docs/CONFIGURING.md).
 
-## How it works
+![The lead pipeline, with AI-drafted pitches waiting for review](frontend/e2e/__screenshots__/readme/leads.png)
+
+*The lead pipeline. All companies and people shown are fictional demo data.*
+
+---
+
+## What it does
+
+- **Finds buying signals.** It searches four job-board sources for postings that suggest a company needs what you sell, or imports a CSV list.
+- **Filters the noise.** Recruiters, competitors, excluded companies and off-niche postings are dropped by rules first, then by a model. A model reply that can't be read keeps the posting out.
+- **Scores against your own rubric.** Dimensions, weights and tiers come from a scoring pack in config.
+- **Researches with sources.** An agent with four read-only tools writes a short brief. Any claim that doesn't cite a page it fetched in that run is dropped.
+- **Drafts the pitch.** Claude writes the email and an HTML deck, using your most relevant case studies.
+- **Blocks non-compliant email.** The final message, footer included, is checked on the server at send time. One failing rule stops the send.
+- **Follows up, and knows when to stop.** Follow-ups are drafted when due and wait for approval. A reply, bounce or unsubscribe ends the sequence.
+- **Sorts replies.** Bounces, unsubscribes and auto-replies are caught by rules. A model sorts the rest, and interested replies and referrals come first.
+- **Runs the content side too.** Calendar and headlines, blog drafts, social posts and narrated video each have their own approval step.
+- **Caps its own spending.** Every model call is priced at its worst case before it's made. If it would pass the run or daily cap, it doesn't happen.
+
+| | |
+|---|---|
+| ![Research brief with a source under every claim](frontend/e2e/__screenshots__/readme/research.png) | ![Outreach page with sorted replies](frontend/e2e/__screenshots__/readme/replies.png) |
+| **Research brief.** Every claim links to its source, and a person can remove any of them before the pitch is written. | **Replies.** Interested and referral replies first, with the category open to correction. |
+
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -29,12 +53,125 @@ flowchart LR
   IN -->|reply or opt-out| STOP[Sequence stops]
 ```
 
-- **Backend:** FastAPI, SQLAlchemy 2, Alembic, PostgreSQL + pgvector (SQLite for local runs and unit tests).
-- **Frontend:** Next.js 15 (App Router), React 19, TanStack Query, Tailwind.
-- **AI:** Anthropic Claude for scoring, research, pitches and reply sorting; OpenAI embeddings for case-study matching (optional). Every call goes through one wrapper with spend caps and Langfuse tracing ([docs/OBSERVABILITY.md](docs/OBSERVABILITY.md)).
-- **Safety:** a provider allow-list for contact data, a human approval step before any send, a per-region compliance gate, suppression of unsubscribes and bounces, and a research agent that can only read.
+The content side follows the same pattern: plan → **approve the headline** → draft → **approve the post** → publish. Social posts and narration scripts are then drafted from the approved post, each with its own approval.
 
-## Quick start (demo, no API keys)
+### Where a person decides
+
+| Step | What waits for approval | What the code enforces |
+|---|---|---|
+| Research | The brief, claim by claim | With research on, the pitch isn't written until the brief is approved or rejected |
+| First email | The pitch | Only an approved lead can be sent, and editing it afterwards puts it back to draft |
+| Follow-ups | Each email | Required by default (`require_approval`); the compliance gate runs either way |
+| Blog | The date and headline, then the post | By default, the schedule writes only approved headlines |
+| Social | Each post | It's claimed in the database before the network call, so it can't go out twice |
+| Audio and video | The script, then the finished video | No voice generation is paid for until the script is approved |
+
+## Safety and governance
+
+| Control | How it works | Where |
+|---|---|---|
+| Compliance gate | Applies the sender's and the recipient's regional rules together. An unknown country gets every region's rules | `backend/services/compliance.py` |
+| Suppression | Unsubscribed and bounced addresses are never emailed, whatever the config says | `backend/services/compliance.py` |
+| Status machine | Leads move only draft → approved or rejected, and approved → sent. Only the sender can mark a lead sent | `backend/services/lead_status.py` |
+| Read-only agent | The research agent has no tool that sends, approves or changes a lead | `backend/services/research_agent.py` |
+| Safe fetching | Private, local and link-local addresses are refused, and redirects aren't followed | `backend/services/research_agent.py` |
+| Provider allow-list | Contact and company data goes only to providers named in config | `backend/services/providers.py` |
+| Budget guard | Caps on model spend and paid API calls, per run and per day | `backend/services/budget.py` |
+| Audit trail | Every send attempt, passed or blocked, records the result of each rule | `backend/services/compliance.py` |
+
+![A send blocked by the compliance gate](frontend/e2e/__screenshots__/readme/compliance.png)
+
+*A Canadian sender writing to a US recipient, so both sets of rules apply. The "FWD:" subject breaks the US rule and Send is disabled.*
+
+The demo config includes rules modelled on CASL, CAN-SPAM and GDPR. They're a starting point, not legal advice.
+
+## Observability and cost
+
+Every model call goes through one wrapper, which records its tokens and cost, enforces the caps and traces it to Langfuse. Emails and phone numbers are masked before a trace leaves the process. Money is stored as whole micro-dollars, never as floats.
+
+| Cap | Default |
+|---|---|
+| Model spend per run | $2.00 |
+| Model spend per day | $10.00 |
+| Job-board calls per run | 50 |
+| Enrichment calls per run | 50 |
+| Paid API calls per day | 500 |
+
+The Spend page and `make cost` show where the money went, by feature. Details are in [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md).
+
+## Testing
+
+The backend suite has 597 tests. CI runs it on every push along with linting, type checks, frontend unit tests, a production build and Playwright tests in the browser. Tests can't reach the internet: sockets are blocked, and every paid service has a deterministic fake.
+
+Some of what they prove:
+
+- **Hostile web pages.** A page that tells the research agent to approve the lead and email the CEO changes nothing and sends nothing.
+- **Portability.** A second firm, in a different niche and under US-only rules, runs through the whole pipeline with no code change.
+- **Migrations.** Every schema change is applied, reversed and applied again, on both SQLite and PostgreSQL.
+- **Architecture rules.** Tests read the source and fail if a module calls a model provider directly or creates tables outside a migration.
+
+These tests check the system around the model. They don't measure how good the drafts are (see [Limitations](#limitations)).
+
+## Design decisions
+
+**The model drafts, code decides.** The model never decides whether an email may go out. Approval, compliance, suppression and spending limits are all enforced in code.
+
+**Check the final message, not the draft.** The gate sees exactly what will be sent, footer and unsubscribe link included. A check on the draft alone would miss whatever is added later.
+
+**The stricter combination wins.** Applying both regions' rules is more restrictive than some sends need, but it means a missing country never becomes a loophole.
+
+**Rules before models.** Bounces, unsubscribes and known recruiters don't need a model. Rules are cheaper and give the same answer every time.
+
+**Estimate before spending.** A cap checked after the call has already been broken, so the guard prices the worst case first.
+
+**One deployment per firm.** Each firm gets its own config and database, which keeps client data apart without multi-tenant code.
+
+## What broke and how I fixed it
+
+**Killed searches looked like they were still running.** If the server died mid-search, the run stayed "running" forever. Startup now marks those runs as interrupted and keeps the leads they had already saved.
+
+**Imported leads got pitches about a job that didn't exist.** The pitch prompt assumed every lead came from a job posting, so CSV leads carried a placeholder job title. A dry run with the first live config caught it. The placeholder is gone, and the notes in the CSV now reach the pitch.
+
+**A one-character secret turned CI red.** The scan for banned terms had a single character in its list, which matched ordinary text across the repo. Terms under three characters are now ignored with a warning.
+
+**The frontend framework had stopped getting security fixes.** Next.js 14 had critical advisories fixed only in version 15, so the app moved to Next.js 15 and React 19 before its first public deploy.
+
+## Project structure
+
+```
+config.demo/       The demo firm: company, case studies, signals, scoring, compliance
+backend/
+  consultancy/     Config schemas, loader and validation
+  prompts/         Jinja2 prompt templates
+  routers/         HTTP endpoints
+  services/        Pipeline, research agent, compliance, budget, outreach and content
+  fakes/           Deterministic stand-ins for every paid service
+  alembic/         Database migrations
+  tests/           The backend test suite
+frontend/
+  app/             Next.js pages and the server-side API proxy
+  components/      UI components
+  e2e/             Playwright tests and screenshots
+docs/              Configuration and observability guides
+.github/workflows/ CI
+```
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| AI | Anthropic Claude (scoring, research, drafting, reply sorting), OpenAI `text-embedding-3-small` (optional case-study matching) |
+| Backend | Python 3.11, FastAPI, SQLAlchemy 2, Alembic, Pydantic, APScheduler |
+| Data | PostgreSQL with pgvector |
+| Frontend | Next.js 15, React 19, TypeScript, TanStack Query, Tailwind CSS |
+| Integrations | Adzuna, TheirStack, SerpApi, JSearch, Apollo, Hunter, SMTP and IMAP, Ayrshare, ElevenLabs |
+| Observability | Langfuse, with usage and cost tables in Postgres |
+| Testing | pytest, respx, Vitest, Testing Library, Playwright |
+| Deployment | Docker, Fly.io, Vercel, Neon, GitHub Actions |
+
+## Running it locally
+
+The demo needs no API keys.
 
 Requires Python 3.11+, Node 20+ and Docker (for Postgres).
 
@@ -53,11 +190,11 @@ The dashboard runs on http://localhost:3000 and the API on http://localhost:8000
 - **UI only?** `NEXT_PUBLIC_USE_MOCKS=1 npm --prefix frontend run dev` runs the dashboard on mock data with no backend.
 - **Windows PowerShell:** set variables with `$env:NAME="value"`, and run the backend with `backend\.venv\Scripts\python -m uvicorn main:app --port 8000` from `backend\`.
 
-## The backend token and the proxy
+### The backend token and the proxy
 
 The browser never talks to the backend directly. The Next.js server proxies `/api/backend/*` to `BACKEND_URL` and adds `Authorization: Bearer <API_TOKEN>`. Set the same `API_TOKEN` (at least 32 characters) on the backend and on the frontend server; it is never exposed to the browser (no `NEXT_PUBLIC_` variable). Every backend route requires it except `GET /health` and the public `GET /unsubscribe` link.
 
-## Commands
+### Commands
 
 | Command | What it does |
 |---|---|
@@ -74,7 +211,7 @@ The browser never talks to the backend directly. The Next.js server proxies `/ap
 
 `make lint typecheck test build e2e` runs everything CI runs.
 
-## Environment variables
+### Environment variables
 
 Every variable is listed, with empty values, in [`.env.example`](.env.example); `CLAUDE.md` describes each one. The ones you need:
 
@@ -96,15 +233,30 @@ Real keys go in your own `.env` or your host's secret store, never in the repo.
 - **Database:** Neon (PostgreSQL with pgvector). Run `make migrate` against it once per release.
 - **Frontend:** Vercel, with `BACKEND_URL` and `API_TOKEN` set as server-side environment variables and password protection on.
 
-## Screenshots
+## Limitations
 
-| | |
-|---|---|
-| ![Lead with research brief](frontend/e2e/__screenshots__/research-desktop.png) | ![Compliance gate blocking a send](frontend/e2e/__screenshots__/compliance-fail-desktop.png) |
-| Research brief: every claim cites a page the agent read | Compliance gate: a failing rule blocks Send |
-| ![Replies and follow-ups](frontend/e2e/__screenshots__/replies-desktop.png) | ![Spend](frontend/e2e/__screenshots__/spend-desktop.png) |
-| Replies sorted, interested first; follow-ups wait for approval | LLM spend by day and feature |
+- The Overview and Noise Gate pages still show sample data. The noise gate itself runs in the backend, but edits made on its page aren't saved.
+- There's no eval harness yet, so there are no measured numbers for scoring accuracy or draft quality.
+- Access is one shared token behind the frontend proxy. There are no user accounts or roles.
+- One deployment serves one firm.
+- Config is edited as files, not in the UI.
+- Video is a title card with narration, not generated footage.
+- Contact records aren't deleted automatically after a retention period.
 
-## Development
+## Roadmap
 
-See [`CLAUDE.md`](CLAUDE.md) for the architecture, invariants and conventions, and [`PLAN.md`](PLAN.md) for milestones and owner decisions.
+- An eval harness that compares models and prompts on labelled leads
+- A company classifier with cached verdicts and operator overrides
+- Live data on the Overview and Noise Gate pages
+- Per-user logins
+
+See [PLAN.md](PLAN.md) for the milestones and [CLAUDE.md](CLAUDE.md) for the architecture rules and conventions.
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+---
+
+Built by **Fortune Macsamuel** ·
+[LinkedIn](https://www.linkedin.com/in/fortune-macsamuel-b598b6334/) · [GitHub](https://github.com/macsamuel123)
