@@ -634,8 +634,8 @@ ui: true
 
 ## M36: First run and the deploy guide
 ui: true
-- [ ] M36-C1: A workspace with `setup_complete=false` sends the owner to `/setup` after login.
-- [ ] M36-C2: `docs/DEPLOY_YOUR_OWN.md`: fork, Neon, backend on Fly or Render, dashboard on Vercel, env vars, first login, setup wizard.
+- [x] M36-C1: A workspace with `setup_complete=false` sends the owner to `/setup` after login.
+- [x] M36-C2: `docs/DEPLOY_YOUR_OWN.md`: fork, Neon, backend on Fly or Render, dashboard on Vercel, env vars, first login, setup wizard.
 
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
