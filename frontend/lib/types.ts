@@ -300,20 +300,32 @@ export interface BlacklistEntry {
   added_at: string;
 }
 
-export interface RedFlagRule {
-  id: number;
-  pattern: string;
-  description: string;
-  enabled: boolean;
-  category: "agency_proxy" | "staffing_model" | "vague_identity" | "compensation";
-}
-
 export interface PipelineStats {
   draft: number;
   approved: number;
   rejected: number;
   sent: number;
   total: number;
+  /** Postings the noise gate kept out (M30). */
+  filtered: number;
+}
+
+/** What the Overview page shows (M30). */
+export interface OverviewData {
+  stats: PipelineStats;
+  actions: { drafts_to_review: number; followups_due: number; unread_replies: number; filtered: number };
+  signals: { key: string; label: string; color: string; count: number }[];
+  system: { key: string; label: string; state: "ok" | "warn" | "off"; detail: string }[];
+}
+
+/** The noise-gate rules from the config, read-only (M30). */
+export interface NoiseGateRules {
+  excluded_companies: string[];
+  competitors: string[];
+  staffing_agencies: string[];
+  recruiter_terms: string[];
+  domain_patterns: string[];
+  llm_layer: { enabled: boolean; min_confidence: number };
 }
 
 // ── Pipeline stages and paging (M14) ──────────────────────────────────────────

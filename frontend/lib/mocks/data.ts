@@ -1,4 +1,4 @@
-import type { Capability, OutreachWithLead, BlacklistEntry, RedFlagRule, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply, ResearchBrief, ContentPost, ContentTopic, ContentSlot } from "../types";
+import type { Capability, OutreachWithLead, BlacklistEntry, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply, ResearchBrief, ContentPost, ContentTopic, ContentSlot, NoiseGateRules, NoiseGateLogEntry } from "../types";
 
 export { MOCK_LEADS, MOCK_SCORE, MOCK_STATS } from "./leads";
 
@@ -98,75 +98,30 @@ export const MOCK_OUTREACH: OutreachWithLead[] = [
 ];
 
 export const MOCK_BLACKLIST: BlacklistEntry[] = [
-  { id: 1,  name: "Robert Half",     type: "company", added_at: "2026-01-01T00:00:00" },
-  { id: 2,  name: "TekSystems",      type: "company", added_at: "2026-01-01T00:00:00" },
-  { id: 3,  name: "Randstad",        type: "company", added_at: "2026-01-01T00:00:00" },
-  { id: 4,  name: "Adecco",          type: "company", added_at: "2026-01-01T00:00:00" },
-  { id: 5,  name: "Manpower",        type: "company", added_at: "2026-01-01T00:00:00" },
-  { id: 6,  name: "Kforce",          type: "company", added_at: "2026-01-15T00:00:00" },
-  { id: 7,  name: "Insight Global",  type: "company", added_at: "2026-01-15T00:00:00" },
-  { id: 8,  name: "Apex Systems",    type: "company", added_at: "2026-02-01T00:00:00" },
-  { id: 9,  name: "staffing.com",    type: "domain",  added_at: "2026-02-01T00:00:00" },
-  { id: 10, name: "recruiting.com",  type: "domain",  added_at: "2026-02-10T00:00:00" },
+  { id: 1, name: "Example Staffing Group", type: "company", added_at: "2026-11-02T00:00:00" },
+  { id: 2, name: "Example Talent Partners", type: "company", added_at: "2026-11-02T00:00:00" },
+  { id: 3, name: "Brightpath Recruiting", type: "company", added_at: "2026-11-20T00:00:00" },
+  { id: 4, name: "Northgate Contract Labour", type: "company", added_at: "2026-12-04T00:00:00" },
+  { id: 5, name: "hireflow.example", type: "domain", added_at: "2026-12-09T00:00:00" },
 ];
 
-export const MOCK_RED_FLAG_RULES: RedFlagRule[] = [
-  {
-    id: 1,
-    pattern: "our client in the * sector",
-    description: "Classic agency proxy phrase — they're recruiting on behalf of someone else.",
-    enabled: true,
-    category: "agency_proxy",
-  },
-  {
-    id: 2,
-    pattern: "on behalf of our client",
-    description: "Direct indicator the posting company is a staffing agency.",
-    enabled: true,
-    category: "agency_proxy",
-  },
-  {
-    id: 3,
-    pattern: "contract-to-hire",
-    description: "High likelihood of a staffing model, not a direct engagement.",
-    enabled: true,
-    category: "staffing_model",
-  },
-  {
-    id: 4,
-    pattern: "immediate start",
-    description: "Combined with other signals, suggests temp/contract role.",
-    enabled: true,
-    category: "staffing_model",
-  },
-  {
-    id: 5,
-    pattern: "a leading global firm",
-    description: "Vague company description without a specific brand name.",
-    enabled: true,
-    category: "vague_identity",
-  },
-  {
-    id: 6,
-    pattern: "competitive hourly rate",
-    description: "Hourly/weekly compensation language instead of salary packages.",
-    enabled: true,
-    category: "compensation",
-  },
-  {
-    id: 7,
-    pattern: "weekly pay",
-    description: "Weekly pay structure is characteristic of staffing agencies.",
-    enabled: false,
-    category: "compensation",
-  },
-  {
-    id: 8,
-    pattern: "temp-to-hire",
-    description: "Explicit temp-to-hire language.",
-    enabled: true,
-    category: "staffing_model",
-  },
+export const MOCK_NOISE_RULES: NoiseGateRules = {
+  excluded_companies: ["Harborline Analytics"],
+  competitors: ["Example Data Partners"],
+  staffing_agencies: ["Example Staffing Group", "Example Talent Partners"],
+  recruiter_terms: ["our client", "on behalf of our client", "recruitment agency", "contract-to-hire"],
+  domain_patterns: ["*staffing*", "*recruit*", "*talent*"],
+  llm_layer: { enabled: true, min_confidence: 0.7 },
+};
+
+export const MOCK_NOISE_LOG: NoiseGateLogEntry[] = [
+  { id: 9, run_id: 14, source: "adzuna", company_name: "Brightpath Recruiting", job_title: "Supply Chain Analyst (contract)", job_url: null, reason_code: "blacklist", reason: "Company is on the blacklist", created_at: "2026-12-21T14:05:00Z" },
+  { id: 8, run_id: 14, source: "theirstack", company_name: "Confidential", job_title: "Demand Planner", job_url: null, reason_code: "recruiter_term", reason: "Posting says \"on behalf of our client\"", created_at: "2026-12-21T14:05:00Z" },
+  { id: 7, run_id: 14, source: "jsearch", company_name: "Example Data Partners", job_title: "Analytics Consultant", job_url: null, reason_code: "competitor", reason: "Competitor from the config", created_at: "2026-12-21T14:04:00Z" },
+  { id: 6, run_id: 13, source: "adzuna", company_name: "Example Talent Partners", job_title: "Inventory Analyst", job_url: null, reason_code: "staffing_agency", reason: "Staffing agency from the config", created_at: "2026-12-20T20:01:00Z" },
+  { id: 5, run_id: 13, source: "serpapi", company_name: "Northgate Contract Labour", job_title: "Warehouse Data Coordinator", job_url: null, reason_code: "blacklist", reason: "Company is on the blacklist", created_at: "2026-12-20T20:01:00Z" },
+  { id: 4, run_id: 13, source: "adzuna", company_name: "TalentBridge Staffing", job_title: "BI Analyst", job_url: null, reason_code: "domain_pattern", reason: "Domain matches *staffing*", created_at: "2026-12-20T20:00:00Z" },
+  { id: 3, run_id: 12, source: "theirstack", company_name: "Pinewood Holdings", job_title: "Operations Analyst", job_url: null, reason_code: "llm_low_confidence", reason: "LLM confidence 0.42 below 0.70 (reads like a recruiter post)", created_at: "2026-12-19T08:02:00Z" },
 ];
 
 // ─── Spend (integer micro-dollars) ───────────────────────────────────────────

@@ -33,6 +33,9 @@ from routers import (
 from routers import (
     content as content_router,
 )
+from routers import (
+    overview as overview_router,
+)
 from services import (
     budget,
     compliance,
@@ -275,6 +278,7 @@ app.include_router(suppressions.router)
 app.include_router(suppressions.unsubscribe_router)
 app.include_router(spend.router)
 app.include_router(content_router.router)
+app.include_router(overview_router.router)
 app.include_router(config_public.router)
 app.include_router(static_files.router)
 

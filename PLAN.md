@@ -589,6 +589,15 @@ ui: true
 - [x] M29-C10: The editor gains a Narration and video section (script editing with a length estimate, approve, make, preview, approve video, downloads); mock data first, a Playwright mock test and screenshots.
 - [x] M29-C11: Migration 020 adds `content_media` (roundtrip test).
 
+## M30: Live Overview and Noise Gate
+ui: true
+- [x] M30-C1: `GET /leads/stats` adds `filtered` (postings in `noise_gate_log`) and always returns every key.
+- [x] M30-C2: `GET /overview/` returns the stats, quick actions (drafts to review, follow-ups due, unread replies, postings filtered), lead counts per configured signal (unknown keys count as the fallback) and system status.
+- [x] M30-C3: System status reports only whether each part is configured or on (job search, noise gate, pitch writer, email, reply inbox); it never returns a key or address (test).
+- [x] M30-C4: `GET /noise-gate/rules` returns the config's noise-gate rules read-only.
+- [x] M30-C5: The Overview reads `/overview/` and the latest leads; the funnel counts found, filtered, leads, approved and sent, and never shows NaN (0% when empty).
+- [x] M30-C6: The Noise Gate page reads and edits the real blacklist, shows the config rules and the AI-check setting, and lists recently filtered postings. Sample rules and toggles that changed nothing are gone. Mock data is fictional; Playwright tests and refreshed screenshots.
+
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
 This is BRD M7 (R18). It adds a small labelled lead set and a config-driven script that compares models and prompts on scoring and pitch quality, with results sent to Langfuse.

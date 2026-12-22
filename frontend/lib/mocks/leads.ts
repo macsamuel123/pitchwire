@@ -135,6 +135,16 @@ export const MOCK_LEADS: Lead[] = [
   },
 ];
 
+const FILLER_SIGNALS = [
+  "DEMAND_FORECASTING",
+  "WAREHOUSE_ANALYTICS",
+  "INVENTORY_OPTIMIZATION",
+  "REPORTING_MODERNIZATION",
+  "TRANSPORT_VISIBILITY",
+  "DEMAND_FORECASTING",
+  "GENERAL_OPERATIONS",
+];
+
 // Filler leads so the list has a second page (M14-C7). Fictional `.example` companies only.
 const FILLER_LEADS: Lead[] = Array.from({ length: 20 }, (_, i) => ({
   ...structuredClone(MOCK_LEADS[1]),
@@ -145,6 +155,8 @@ const FILLER_LEADS: Lead[] = Array.from({ length: 20 }, (_, i) => ({
   score: null,
   draft_pitch_text: null,
   created_at: `2026-11-${String(28 - i).padStart(2, "0")}T09:00:00`,
+  // Spread across the demo's signal categories so the Overview looks like a real mix.
+  signal_category: FILLER_SIGNALS[i % FILLER_SIGNALS.length],
 }));
 // Two filler leads were sent a pitch, so the follow-up queue has something in it (M21).
 for (const lead of FILLER_LEADS.slice(0, 2)) {
@@ -166,6 +178,7 @@ export const MOCK_STATS: PipelineStats = {
   rejected: count("REJECTED"),
   sent: count("SENT"),
   total: MOCK_LEADS.length,
+  filtered: 7,
 };
 
 const STAGE_KEYS = ["search", "noise_gate", "scoring", "contact", "research", "pitch"] as const;
