@@ -50,8 +50,12 @@ from routers import (
 from routers import (
     settings as settings_router,
 )
+from routers import (
+    signals as signals_router,
+)
 from services import (
     budget,
+    buying_signals,
     compliance,
     content,
     credentials,
@@ -82,6 +86,17 @@ async def _scheduled_search_once(name: str = "cron:job_search") -> None:
             await job_searcher.run_search_cycle()
     except budget.BudgetExceeded as exc:
         logger.error("Scheduled search stopped: %s", exc)
+    finally:
+        llm.flush()
+
+
+async def _scheduled_signals_once(name: str = "cron:signals") -> None:
+    """One check of the buying-signal sources (M49), in its own capped run."""
+    try:
+        with budget.run_scope(name):
+            await buying_signals.run_cycle()
+    except budget.BudgetExceeded as exc:
+        logger.error("Scheduled signal check stopped: %s", exc)
     finally:
         llm.flush()
 
@@ -177,6 +192,10 @@ async def scheduled_search(name: str = "cron:job_search") -> None:
     await _for_each_workspace(_scheduled_search_once, name)
 
 
+async def scheduled_signals(name: str = "cron:signals") -> None:
+    await _for_each_workspace(_scheduled_signals_once, name)
+
+
 async def scheduled_followups(name: str = "cron:followups") -> None:
     await _for_each_workspace(_scheduled_followups_once, name)
 
@@ -259,6 +278,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             replace_existing=True,
         )
         scheduler.add_job(
+            scheduled_signals,
+            "interval",
+            hours=12,
+            id="signals",
+            replace_existing=True,
+        )
+        scheduler.add_job(
             scheduled_followups,
             "interval",
             hours=1,
@@ -281,8 +307,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         scheduler.start()
         logger.info(
-            "APScheduler started: job search every 6 hours, follow-ups hourly, inbox every"
-            " 15 min, content check every 6 hours"
+            "APScheduler started: job search every 6 hours, signals every 12, follow-ups"
+            " hourly, inbox every 15 min, content check every 6 hours"
         )
     if _flag("SEARCH_ON_STARTUP"):
         asyncio.create_task(scheduled_search("cron:startup_search"))
@@ -382,6 +408,7 @@ app.include_router(noise_gate.log_router)
 app.include_router(suppressions.router)
 app.include_router(suppressions.unsubscribe_router)
 app.include_router(spend.router)
+app.include_router(signals_router.router)
 app.include_router(content_chat_router.router)
 app.include_router(content_router.router)
 app.include_router(overview_router.router)

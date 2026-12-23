@@ -76,6 +76,8 @@ class FakeLLM:
             text = _research_reply(prompt)
         elif feature == "content_plan":
             text = _plan_reply(prompt)
+        elif feature == "signal_extract":
+            text = _signal_reply(prompt)
         elif feature == "content_agent":
             text = _agent_reply(prompt)
         elif feature == "content_rewrite":
@@ -85,6 +87,36 @@ class FakeLLM:
         input_tokens = math.ceil((len(system or "") + len(prompt)) / 4)
         output_tokens = min(max_tokens, math.ceil(len(text) / 4))
         return text, input_tokens, output_tokens
+
+
+def _signal_reply(prompt: str) -> str:
+    """Buying signals (M49): each numbered headline becomes an event; "names" or "appoints"
+    means a leadership hire, "raises" funding, anything else company news. The company is the
+    words before the verb."""
+    events = []
+    for n, title in re.findall(r"^\[(\d+)\] (.+)$", prompt, re.M):
+        lowered = title.lower()
+        verb = next(
+            (v for v in (" names ", " appoints ", " raises ", " opens ") if v in lowered), ""
+        )
+        company = title[: lowered.index(verb)].strip() if verb else title.split(" ")[0]
+        kind = (
+            "leadership_hire"
+            if verb in (" names ", " appoints ")
+            else "funding"
+            if verb == " raises "
+            else "company_news"
+        )
+        events.append(
+            {
+                "n": int(n),
+                "company": company,
+                "kind": kind,
+                "headline": title,
+                "summary": "Fake summary.",
+            }
+        )
+    return json.dumps({"events": events})
 
 
 def _agent_reply(prompt: str) -> str:

@@ -771,11 +771,11 @@ Context engineering: decide what each agent call sees, within a budget, and keep
 ## M49: Buying signals beyond job postings
 ui: true
 Owner decisions (Dec 23, 2026): job postings are one signal among many; add funding rounds, tech-stack changes, and company news with leadership hires, using only free sources or ones Pitchwire already connects to (SEC EDGAR, SerpApi, TheirStack), favouring what matters to consultancies. Website visitors and paid data are out for now. Open-weight models are the owner's direction from now on, so signal extraction goes through `llm.py` with the fast tier and works on any provider.
-- [ ] M49-C1: A `company_signals` table (per workspace): company, domain, kind (`job_posting | funding | tech_adoption | leadership_hire | company_news`), headline, summary, source, url, occurred_at, strength and a dedupe key, so the same event from two sources or two runs is stored once. Downgrade drops it.
-- [ ] M49-C2: Sources, each behind `paid_api` (counted and capped) and the allow-list: SEC EDGAR Form D filings for US funding (free, no key, a descriptive User-Agent from config), SerpApi Google News for funding, leadership hires and company news (queries from `signals.yaml`, extracted to structured events by the fast model), and TheirStack company search for recent adopters of the technologies in `signals.yaml`. A source without its key is skipped, never an error.
-- [ ] M49-C3: Warmth: each company's signals add up with a half-life (default 30 days, set in `signals.yaml`), weighted by kind; a lead shows its warmth and the signals behind it, newest first. Stacked signals on one company rank above a single one.
-- [ ] M49-C4: A Signal Feed page (`/signals`, in the sidebar and bottom nav) lists new signals newest first, filtered by kind and status (new, in pipeline, dismissed), with "Check for new signals". "Add to pipeline" turns a signal's company into a lead (source = the signal kind, the evidence in place of a job description, or links the lead it already has) that goes through the same noise gate, scoring, contact finding and drafting as a job-posting lead; "Dismiss" hides it. Nothing is sent without approval, as before.
-- [ ] M49-C5: UI: a "Buying signals" panel on the lead page, a warmth chip on lead cards, and a "Fresh signals" card on the Overview that opens the feed. Mock data first, then live. Desktop and phone screenshots.
+- [x] M49-C1: A `company_signals` table (per workspace): company, domain, kind (`job_posting | funding | tech_adoption | leadership_hire | company_news`), headline, summary, source, url, occurred_at, strength and a dedupe key, so the same event from two sources or two runs is stored once. Downgrade drops it.
+- [x] M49-C2: Sources, each behind `paid_api` (counted and capped) and the allow-list: SEC EDGAR Form D filings for US funding (free, no key, a descriptive User-Agent from config), SerpApi Google News for funding, leadership hires and company news (queries from `signals.yaml`, extracted to structured events by the fast model), and TheirStack company search for recent adopters of the technologies in `signals.yaml`. A source without its key is skipped, never an error.
+- [x] M49-C3: Warmth: each company's signals add up with a half-life (default 30 days, set in `signals.yaml`), weighted by kind; a lead shows its warmth and the signals behind it, newest first. Stacked signals on one company rank above a single one.
+- [x] M49-C4: A Signal Feed page (`/signals`, in the sidebar and bottom nav) lists new signals newest first, filtered by kind and status (new, in pipeline, dismissed), with "Check for new signals". "Add to pipeline" turns a signal's company into a lead (source = the signal kind, the evidence in place of a job description, or links the lead it already has) that goes through the same noise gate, scoring, contact finding and drafting as a job-posting lead; "Dismiss" hides it. Nothing is sent without approval, as before.
+- [x] M49-C5: UI: a "Buying signals" panel on the lead page, a warmth chip on lead cards, and a "Fresh signals" card on the Overview that opens the feed. Mock data first, then live. Desktop and phone screenshots.
 
 ## M50: Public tenders
 ui: true
@@ -785,7 +785,7 @@ Public procurement notices are the clearest buying signal a consultancy can get:
 
 ## M51: Founder LinkedIn posting, engagers become leads
 ui: true
-- [ ] M51-C1: Approved social posts can go to a named person's LinkedIn profile as well as the company page (through the posting service the workspace already connects).
+- [ ] M51-C1: Approved social posts can go to a named person's LinkedIn profile as well as the company page. Posting goes through Upload-Post (owner decision, Dec 23, 2026: free tier, then about $24 a month) as a second posting provider next to Ayrshare, which stays for agencies posting for many client profiles. The workspace picks one in Settings → Connections.
 - [ ] M51-C2: People who comment on, like or reshare the owner's posts become `post_engagement` signals in the feed within 48 hours. LinkedIn's API barely exposes engagers on personal posts, so they come from an engagement-monitoring service the workspace connects (Trigify or similar, owner-approved on Dec 23, 2026), with a pasted or uploaded list as the fallback.
 - [ ] M51-C3: An engager can be added to the pipeline like any signal; the draft is an email or a LinkedIn DM. DMs can't be sent through LinkedIn's API, so a DM draft is copied and sent by hand, and marked sent by a person.
 
@@ -798,3 +798,10 @@ The owner wants to build this one hands-on to learn it, so it is paired: each st
 ## M53: Attribution
 ui: true
 - [ ] M53-C1: Every reply, meeting and deal is traced back to the signals and posts that came before it; a report shows which signal kinds and sources produce replies, not just leads.
+
+## M54: Content campaigns
+ui: true
+Owner decision (Dec 23, 2026): the Content page becomes several campaigns instead of one calendar. The owner's first two: "AI security in plain English" (terms like prompt injection and jailbreaks taught as short stories) and weekly build logs from his GitHub, both posted weekly to LinkedIn.
+- [ ] M54-C1: A campaign has a name, a goal, an audience, a tone, topics or a source, a cadence (for example weekly on Tuesday) and its channels (blog, LinkedIn, newsletter). Posts, slots, social posts and the content assistant's chats belong to one campaign; the Content page switches between campaigns.
+- [ ] M54-C2: A campaign can draw its topics from a source instead of research: a GitHub source reads the week's merged pull requests and releases of chosen repositories (public API, a token for private ones through Connections) and proposes a build-log post from them.
+- [ ] M54-C3: Each campaign plans its own calendar at its cadence, and nothing posts without approval, as before.

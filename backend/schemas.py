@@ -56,6 +56,10 @@ class LeadRead(LeadBase):
     id: int
     status: LeadStatus
     rejection_reason: Optional[str] = None
+    # Buying signals on the company (M49): warmth 0-100, filled in by the leads router.
+    warmth: Optional[int] = None
+    signal_kinds: List[str] = []
+    signal_count: int = 0
     created_at: datetime
     updated_at: Optional[datetime] = None
     model_config = {"from_attributes": True}

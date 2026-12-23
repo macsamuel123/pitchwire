@@ -42,3 +42,11 @@ research:
   goal: Why would this company need what we sell right now?
   tools: [fetch_company_page, search_web, company_postings, case_studies]
   max_steps: 6
+
+# Buying signals beyond job postings (M49): funding rounds, new leaders, new technology and
+# company news, shown in the Signal Feed. Turn on and fill in the queries to use it.
+buying_signals:
+  enabled: false
+  news_queries: []
+  form_d_keywords: []
+  sec_user_agent: ""

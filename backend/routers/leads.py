@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel
@@ -10,6 +10,7 @@ import schemas
 from db import get_db
 from services import (
     budget,
+    buying_signals,  # noqa: E402
     dedupe,
     email_verifier,
     embedding_service,
@@ -23,6 +24,7 @@ from services import (
     scorer,
     signal_detector,
 )
+from services.dedupe import normalise_company  # noqa: E402
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
@@ -58,15 +60,26 @@ def list_leads(
         .all()
     )
     return schemas.LeadPage(
-        items=[schemas.LeadRead.model_validate(lead) for lead in items],
+        items=_with_warmth(db, [schemas.LeadRead.model_validate(lead) for lead in items]),
         total=total,
         limit=limit,
         offset=offset,
     )
 
 
+def _with_warmth(db: Session, reads: list[Any]) -> list[Any]:
+    """Add each lead's company warmth from its buying signals (M49)."""
+    keys = {normalise_company(r.company_name) for r in reads}
+    warmths = buying_signals.warmth_for(db, keys)
+    for r in reads:
+        w = warmths.get(normalise_company(r.company_name))
+        if w is not None:
+            r.warmth, r.signal_kinds, r.signal_count = w.warmth, w.kinds, w.count
+    return reads
+
+
 def _detail(db: Session, lead: models.Lead) -> schemas.LeadDetail:
-    detail = schemas.LeadDetail.model_validate(lead)
+    detail = _with_warmth(db, [schemas.LeadDetail.model_validate(lead)])[0]
     detail.case_study_matches = [
         schemas.CaseStudyMatchRead(
             capability_id=m.capability_id,

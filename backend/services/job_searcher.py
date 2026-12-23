@@ -29,6 +29,7 @@ from consultancy.loader import get_config
 from consultancy.schema import SearchRegion, Signals
 from services import (
     budget,
+    buying_signals,
     credentials,
     embedding_service,
     noise_gate,
@@ -382,6 +383,7 @@ def process_job(db: Session, job: dict[str, Any], ctx: SearchContext) -> str:
     db.add(lead)
     db.commit()
     pipeline.init_stages(db, lead, done=("search", "noise_gate"))
+    buying_signals.record_job_posting(db, lead)
     ctx.new_lead_ids.append(lead.id)
     logger.info("[%s] Created lead %s: %s", job["source"], lead.id, company)
     return "created"

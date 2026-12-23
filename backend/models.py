@@ -656,6 +656,34 @@ class ContentMedia(Tenant, Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class CompanySignal(Tenant, Base):
+    """One buying event at a company (M49): a job posting, funding round, new technology, new
+    leader or news. Signals on one company add up to its warmth, each fading with a half-life."""
+
+    __tablename__ = "company_signals"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "dedupe_key", name="uq_company_signals_dedupe_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    company_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    company_key: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    company_domain: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    headline: Mapped[str] = mapped_column(String(300), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    strength: Mapped[int] = mapped_column(Integer, nullable=False)
+    dedupe_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="new")
+    lead_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("leads.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class ContentChat(Tenant, Base):
     """One conversation with the content assistant (M44)."""
 

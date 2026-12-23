@@ -12,3 +12,9 @@ research:
   goal: Is this firm struggling to track legal operations work right now?
   tools: [fetch_company_page, company_postings]
   max_steps: 4
+
+buying_signals:
+  enabled: true
+  news_queries: ['"general counsel" appointed when:7d']
+  form_d_keywords: [legal]
+  sec_user_agent: "Acme test legal-ops@acme.example"

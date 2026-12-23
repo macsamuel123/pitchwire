@@ -58,6 +58,55 @@ class FakeHttpClient:
         if self.provider == "serpapi" and (kwargs.get("params") or {}).get("engine") == "google":
             results = [{"title": "Fake article", "link": "https://news.example/fake-article"}]
             return httpx.Response(200, json={"organic_results": results}, request=request)
+        if self.provider == "sec_edgar":  # buying signals: SEC Form D (M49)
+            today = datetime.now(timezone.utc).date().isoformat()
+            if url.endswith("primary_doc.xml"):
+                doc = (
+                    "<edgarSubmission><offeringData><industryGroup>"
+                    "<industryGroupType>Other Technology</industryGroupType></industryGroup>"
+                    "<offeringSalesAmounts><totalOfferingAmount>6000000</totalOfferingAmount>"
+                    "</offeringSalesAmounts></offeringData></edgarSubmission>"
+                )
+                return httpx.Response(200, text=doc, request=request)
+            hit = {
+                "_source": {
+                    "display_names": ["Northwind Cold Chain Example Inc  (CIK 0001234567)"],
+                    "ciks": ["0001234567"],
+                    "adsh": "0001234567-26-000001",
+                    "file_date": today,
+                    "form": "D",
+                }
+            }
+            return httpx.Response(200, json={"hits": {"hits": [hit]}}, request=request)
+        if (
+            self.provider == "serpapi"
+            and (kwargs.get("params") or {}).get("engine") == "google_news"
+        ):
+            today = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            news = [
+                {
+                    "title": "Lakeshore Beverage Example names its first Chief Data Officer",
+                    "link": "https://news.example/lakeshore-cdo",
+                    "snippet": "The new CDO will build out forecasting.",
+                    "source": {"name": "Example Wire"},
+                    "iso_date": today,
+                }
+            ]
+            return httpx.Response(200, json={"news_results": news}, request=request)
+        if self.provider == "theirstack" and url.endswith("/companies/search"):
+            today = datetime.now(timezone.utc).date().isoformat()
+            slugs = (kwargs.get("json") or {}).get("company_technology_slug_or") or ["fake-tech"]
+            company = {
+                "name": "Cascade Parts Example",
+                "domain": "cascadeparts.example",
+                "technologies_found": [
+                    {
+                        "technology": {"slug": slugs[0], "name": slugs[0].title()},
+                        "first_date_found": today,
+                    }
+                ],
+            }
+            return httpx.Response(200, json={"data": [company]}, request=request)
         if self.provider == "elevenlabs":  # narration audio (M29); tests may swap in real audio
             return httpx.Response(
                 200, content=fake_audio[0], headers={"content-type": "audio/mpeg"}, request=request
