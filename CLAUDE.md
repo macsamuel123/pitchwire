@@ -45,6 +45,7 @@ The stack is kept from the existing repo and is deliberately boring:
 ## Architecture
 ```
 config.demo/                  Harborline Analytics demo config; the ONLY place niche/brand content lives
+config.starter/               neutral template a new hosted workspace starts from (M40)
   company.yaml                name, tagline, website, sender{name,email,postal_address}, services, tone, region, banned_strings, matching
   case_studies.json           fictional case studies (id, title, client, industry, challenge, solution, outcome, tags, signal_match, url)
   signals.yaml                categories, fallback, technologies, job titles, keywords, regions, excluded companies, competitors, noise gate
@@ -102,7 +103,7 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
   - Never write those terms in tracked files. That includes PLAN.md, CLAUDE.md, tests and commit messages. The only exception is the `banned_strings:` list of the active `company.yaml`.
   - Old migrations are scrubbed, not excluded.
 - INV-2 [M13]: Code is vendor- and niche-neutral. Names, URLs, keywords, blocklists, case studies, dimensions, rubrics, recommendations, region mappings and compliance rules live only in config. Prompt text lives only in `backend/prompts/`. `test_vendor_neutral.py` passes.
-- INV-3 [M6]: Config is read only through `consultancy.loader.get_config()` and validated by `consultancy/schema.py` at startup.
+- INV-3 [M6]: Config is read only through `consultancy.loader.get_config()` and validated by `consultancy/schema.py` at startup. From M40 it returns the current workspace's config (the shared folder plus that workspace's saved settings).
   - A missing or invalid config, or an unset `CONSULTANCY_CONFIG`, raises `ConfigError` naming the file and the field.
   - A relative `CONSULTANCY_CONFIG` resolves against the repo root.
   - There are no defaults for company name, sender identity or region.
@@ -161,7 +162,7 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
 - INV-17 [M9]: Prompt templates are rendered with Jinja2 `StrictUndefined`. Lead, job and contact text is passed in as variables and never concatenated into template source.
 - INV-18 [M4]: Every backend route except `GET /health` and `GET /unsubscribe` requires `Authorization: Bearer <API_TOKEN>`, compared with `hmac.compare_digest`. `API_TOKEN` is read only on the server, never through a `NEXT_PUBLIC_*` variable, and never appears in the client bundle. Startup refuses a missing or short token outside dev with fakes. New routes inherit the guard; a test walks `app.routes`.
 - INV-19 [M35]: People sign in with Better Auth (`frontend/lib/auth/`), with accounts in the deployment's own database. The `/api/backend` proxy and `/api/account/*` forward or answer only with a valid session (401 otherwise); the middleware sends pages without a session cookie to `/login`. The first account created from the browser becomes the owner; after that, sign-up through `/api/auth` works only with the workspace's current invite link (one link, made, replaced or revoked by the owner, expiring after 7 days), and only the owner adds or removes teammates or manages the link (M37). `BETTER_AUTH_SECRET` never uses a `NEXT_PUBLIC_*` name. Mock mode skips the page redirect but never the proxy check.
-- INV-20 [M38]: Provider keys and mailbox settings are read only through `credentials.get(name)` (a value saved in Settings → Connections, else the env var). Saved values are encrypted with `SECRETS_KEY`, never returned to the browser (only whether they're set and the last four characters of secrets), and a saved server (SMTP, IMAP, publish database, Langfuse host) must resolve to a public address.
+- INV-20 [M38]: Provider keys and mailbox settings are read only through `credentials.get(name)` (the current workspace's value saved in Settings → Connections; only workspace 1 falls back to the env var, M40). Saved values are encrypted with `SECRETS_KEY`, never returned to the browser (only whether they're set and the last four characters of secrets), and a saved server (SMTP, IMAP, publish database, Langfuse host) must resolve to a public address.
 - INV-21 [M39]: Every table holding a workspace's data uses the `Tenant` mixin (`workspace_id`), and ORM queries are filtered to the current workspace by `tenancy` automatically. Never bypass it with raw SQL on tenant tables; only code that must see every workspace (the scheduler, migrations) passes `execution_options(all_workspaces=True)`. The backend trusts `X-Workspace-Id` only behind the API token; the proxy derives it from the signed-in session.
 
 ## Conventions

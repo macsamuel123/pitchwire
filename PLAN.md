@@ -659,6 +659,12 @@ ui: false
 - [x] M39-C2: Every ORM read, update and delete on a tenant model is filtered to the current workspace automatically, and new rows take it by default; the same company can be a lead in two workspaces.
 - [x] M39-C3: The current workspace comes from `X-Workspace-Id` (sent by the proxy from M42; workspace 1 when absent). A malformed header is 404; an unknown workspace is 404, checked only after the token. A test fills workspace 1 with the whole demo and reads every GET route as another workspace without seeing any of it.
 
+## M40: Per-workspace config and keys
+ui: false
+- [x] M40-C1: Each workspace's saved settings (brand, company, targeting, scoring, setup) and the config built from them are separate and cached per workspace; a fresh process reads each back on that workspace's first request. Migration 024 puts workspace_id in the primary key of `workspace_settings` and `credentials`.
+- [x] M40-C2: Keys and the mailbox are per workspace. Only workspace 1 (self-hosting) falls back to the server's env vars; every other workspace uses only what it saved, so the deployment's own keys are never used for someone else. AI and tracing clients are kept per key.
+- [x] M40-C3: `config.starter/` is a neutral template (placeholder company, broad categories, a simple fit score, the demo's compliance rules, no case studies, content off). Hosted deployments point CONSULTANCY_CONFIG at it, so a new workspace starts there and in the setup wizard.
+
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
 This is BRD M7 (R18). It adds a small labelled lead set and a config-driven script that compares models and prompts on scoring and pitch quality, with results sent to Langfuse.

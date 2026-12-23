@@ -278,7 +278,7 @@ def test_a_disallowed_provider_means_unknown_and_no_call_M20_C3(
     patched = replace(
         config, compliance=config.compliance.model_copy(update={"allowed_providers": allowed})
     )
-    monkeypatch.setattr(loader, "_cached", patched)
+    monkeypatch.setattr(loader, "_cached", {1: patched})
     route = respx.route(host="api.hunter.io")
     assert _verify(db, "a@acme.example").status == "unknown"
     assert route.call_count == 0

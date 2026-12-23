@@ -1,0 +1,44 @@
+# Starter targeting (M40): broad categories every workspace refines in the setup wizard.
+categories:
+  - key: GROWING_TEAM
+    label: Growing team
+    color: teal
+    keywords: [new team, first hire, building out, scale]
+  - key: NEW_INITIATIVE
+    label: New initiative
+    color: violet
+    keywords: [launch, transformation, new program, rollout]
+  - key: PROCESS_PAIN
+    label: Process pain
+    color: amber
+    keywords: [manual, spreadsheets, backlog, inefficient]
+  - key: GENERAL
+    label: General fit
+    color: slate
+    keywords: []
+fallback_category: GENERAL
+technologies: []
+job_titles:
+  - Operations Manager
+keywords: []
+relevance:
+  min_description_matches: 1
+search:
+  regions:
+    - {country: US, location: United States}
+  max_age_days: 14
+  results_per_query: 20
+excluded_companies: []
+competitors: []
+noise_gate:
+  staffing_agencies: []
+  recruiter_terms: [our client, on behalf of our client, recruitment agency, contract-to-hire]
+  domain_patterns: ["*staffing*", "*recruit*", "*talent*"]
+  llm_layer:
+    enabled: true
+    min_confidence: 0.7
+research:
+  enabled: false
+  goal: Why would this company need what we sell right now?
+  tools: [fetch_company_page, search_web, company_postings, case_studies]
+  max_steps: 6

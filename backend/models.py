@@ -23,6 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from db import Base
 from db_types import Embedding
 from tenancy import Tenant
+from tenancy import current as current_workspace
 
 # ── Enums ─────────────────────────────────────────────────────────────────────
 
@@ -655,23 +656,35 @@ class ContentMedia(Tenant, Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class WorkspaceSetting(Base):
+class WorkspaceSetting(Tenant, Base):
     """One section of the settings saved in the dashboard (M33): brand, company, targeting,
     scoring, or setup. The value is JSON laid over the config files when they load."""
 
     __tablename__ = "workspace_settings"
 
+    workspace_id: Mapped[int] = mapped_column(  # type: ignore[assignment]
+        Integer,
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        primary_key=True,
+        default=current_workspace,
+    )
     section: Mapped[str] = mapped_column(String(32), primary_key=True)
     value: Mapped[str] = mapped_column(Text, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class Credential(Base):
+class Credential(Tenant, Base):
     """An API key or mailbox setting saved in Settings → Connections (M38), encrypted with
     SECRETS_KEY. ``name`` is the environment variable it overrides."""
 
     __tablename__ = "credentials"
 
+    workspace_id: Mapped[int] = mapped_column(  # type: ignore[assignment]
+        Integer,
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        primary_key=True,
+        default=current_workspace,
+    )
     name: Mapped[str] = mapped_column(String(64), primary_key=True)
     value_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

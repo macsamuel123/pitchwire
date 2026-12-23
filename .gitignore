@@ -46,6 +46,7 @@ backend/static/decks/*.html
 # Real consultancy configs stay out of the repo: only the fictional demo is tracked.
 /config.*/
 !/config.demo/
+!/config.starter/
 
 # Local SQLite databases and scratch files from manual testing
 backend/pw.db

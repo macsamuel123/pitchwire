@@ -1,0 +1,32 @@
+# Starter scoring (M40): a simple fit score each workspace can edit in Settings → Scoring.
+active_pack: fit
+packs:
+  - id: fit
+    name: Buying fit
+    label: Fit
+    scale: {min: 1, max: 5}
+    dimensions:
+      - key: need
+        label: Need
+        weight: 0.4
+        rubric: >-
+          How clearly does the {{ job.title }} posting show that {{ company.name }} has the
+          problem we solve? 1 = no sign, 5 = described plainly.
+      - key: timing
+        label: Timing
+        weight: 0.3
+        rubric: >-
+          Score {{ dimension.label }}: 1 = nothing suggests it's urgent, 5 = a new team, deadline
+          or initiative right now.
+      - key: size
+        label: Company size fit
+        weight: 0.3
+        rubric: >-
+          Score {{ dimension.label }}: 1 = far too small or large for us, 5 = the size of
+          company we serve best.
+    tiers:
+      - {min_total: 0, label: Low}
+      - {min_total: 45, label: Medium}
+      - {min_total: 70, label: High}
+    gap_threshold: 2
+    gap_recommendations: {}

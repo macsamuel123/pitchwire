@@ -111,8 +111,8 @@ def test_m39_c3_every_read_route_hides_another_workspace(
         if not isinstance(route, APIRoute) or "GET" not in route.methods:
             continue
         path = route.path
-        if path in ("/health", "/unsubscribe", "/config/public", "/settings/", "/connections/"):
-            continue  # not tenant data (config and keys become per workspace in M40/M41)
+        if path in ("/health", "/unsubscribe"):
+            continue
         params = re.findall(r"{(\w+)}", path)
         if params:
             ids = post_ids if "content" in path else lead_ids

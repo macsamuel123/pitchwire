@@ -19,6 +19,7 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
 import models
+import tenancy
 from consultancy import loader
 from consultancy.loader import (
     COMPANY_FILE,
@@ -209,7 +210,7 @@ def setup_complete(db: Session) -> bool:
 
 def _upsert(db: Session, section: str, value: Any) -> None:
     now = datetime.now(timezone.utc)
-    row = db.get(models.WorkspaceSetting, section)
+    row = db.get(models.WorkspaceSetting, (tenancy.current(), section))
     if row is None:
         db.add(models.WorkspaceSetting(section=section, value=json.dumps(value), updated_at=now))
     else:
@@ -243,6 +244,18 @@ def apply_saved(db: Session) -> None:
     loader.set_overrides(overrides)
 
 
+def overrides_for(workspace_id: int) -> dict[str, dict[str, Any]]:
+    """The config loader's provider (M40): a workspace's saved settings, read on first use."""
+    import db as app_db
+
+    with tenancy.use(workspace_id), app_db.SessionLocal() as session:
+        try:
+            return saved_overrides(session)
+        except (OperationalError, ProgrammingError):
+            session.rollback()
+            return {}
+
+
 def save(db: Session, section: str, raw: dict[str, Any]) -> ConsultancyConfig:
     """Validate a section against the full config, store it and reload. Raises
     SettingsInvalid (nothing is stored) or UnknownSection."""
@@ -270,7 +283,7 @@ def save(db: Session, section: str, raw: dict[str, Any]) -> ConsultancyConfig:
 
 def reset(db: Session, section: str) -> None:
     """Forget a saved section; the config file's own values apply again."""
-    row = db.get(models.WorkspaceSetting, section)
+    row = db.get(models.WorkspaceSetting, (tenancy.current(), section))
     if row is not None:
         db.delete(row)
         db.commit()

@@ -32,7 +32,7 @@ def allow(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
         allowed = config.compliance.allowed_providers.model_copy(update=kinds)
         compliance = config.compliance.model_copy(update={"allowed_providers": allowed})
         patched = replace(config, compliance=compliance)
-        monkeypatch.setattr(loader, "_cached", patched)
+        monkeypatch.setattr(loader, "_cached", {1: patched})
 
     yield set_allowed
     loader.reset_cache()
