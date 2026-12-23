@@ -24,3 +24,6 @@ content:
 brand:
   app_name: Acme Intake
   accent: indigo
+routing:
+  features: {scoring: fast}
+  guard: {block_score: 4}

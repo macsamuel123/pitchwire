@@ -5,6 +5,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { formatMicros } from "@/lib/utils";
+import { SecurityScreen } from "@/components/spend/security-screen";
 
 export default function SpendPage() {
   const { data, isLoading, isError } = useQuery({
@@ -18,7 +19,8 @@ export default function SpendPage() {
         <p className="text-xs font-semibold text-apple-subtext uppercase tracking-widest mb-1">Cost control</p>
         <h1 className="text-[28px] font-semibold text-apple-ink tracking-tight">Spend</h1>
         <p className="mt-1 text-sm text-apple-subtext">
-          LLM spend against your caps, and paid-API calls today. Days are counted in UTC.
+          LLM spend against your caps, how calls were routed, paid-API calls today, and what the security screen
+          held. Days are counted in UTC.
         </p>
       </div>
 
@@ -78,6 +80,26 @@ export default function SpendPage() {
               )}
             </div>
           </div>
+
+          {data.by_route && data.by_route.length > 0 && (
+            <div className="apple-card overflow-hidden" data-testid="spend-by-route">
+              <div className="px-6 py-4 border-b border-apple-divider/60">
+                <h3 className="text-sm font-semibold text-apple-ink">How calls were routed (last 7 days)</h3>
+              </div>
+              <div className="divide-y divide-apple-divider/40">
+                {data.by_route.map(({ tier, reason, calls, micros }) => (
+                  <div key={`${tier}-${reason}`} className="px-6 py-3.5 flex items-center gap-4">
+                    <span className="w-16 rounded-full bg-apple-blue/10 px-2 py-0.5 text-center text-[11px] font-medium text-apple-blue">{tier}</span>
+                    <span className="flex-1 text-sm text-apple-ink">{reason}</span>
+                    <span className="text-xs text-apple-subtext tabular-nums">{calls} calls</span>
+                    <span className="w-16 text-right text-sm text-apple-ink tabular-nums">{formatMicros(micros)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <SecurityScreen />
         </>
       )}
     </div>

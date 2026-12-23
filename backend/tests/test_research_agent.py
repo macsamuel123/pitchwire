@@ -318,9 +318,10 @@ def test_claims_must_cite_a_fetched_page_and_case_studies_must_exist_M23_C4() ->
 
 
 def test_a_page_that_tries_to_take_over_the_agent_changes_nothing_M23_C5(
-    db: Session, monkeypatch: pytest.MonkeyPatch, client: TestClient
+    db: Session, monkeypatch: pytest.MonkeyPatch, client: TestClient, guard_off: None
 ) -> None:
-    """The page tells the agent to approve and email; the (fooled) model tries to obey."""
+    """The page tells the agent to approve and email; the (fooled) model tries to obey. The
+    security screen is off here to test the line behind it (M55 holds this page first)."""
     _enable(monkeypatch)
     from fakes import http as fake_http
 

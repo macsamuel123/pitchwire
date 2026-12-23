@@ -367,6 +367,25 @@ export interface SpendSummary {
   caps: { per_run_micros: number; per_day_micros: number };
   remaining_today_micros: number;
   paid_api_calls_today: Array<{ provider: string; count: number }>;
+  /** M55: how the router sent calls in the last 7 days (tier and the reason it chose it). */
+  by_route?: Array<{ tier: string; reason: string; calls: number; micros: number }>;
+}
+
+/** Something the security screen held before it reached a model (M55). */
+export interface GuardEvent {
+  id: number;
+  feature: string;
+  /** What looked like a prompt-injection attempt, in plain words. */
+  reasons: string[];
+  score: number;
+  /** The start of the held text, with emails and phone numbers masked. */
+  excerpt: string;
+  /** held (waiting for a person), allowed (passes from now on) or blocked (stays out). */
+  status: "held" | "allowed" | "blocked";
+  /** How many times the same text was held. */
+  hits: number;
+  created_at: string;
+  reviewed_at: string | null;
 }
 
 /** GET /config/public: the display parts of the consultancy config. */

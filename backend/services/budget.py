@@ -260,7 +260,15 @@ def check_llm_budget(estimate_micros: int) -> RunState:
 
 
 def record_llm_usage(
-    run: RunState, *, feature: str, model: str, input_tokens: int, output_tokens: int, cost: int
+    run: RunState,
+    *,
+    feature: str,
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    cost: int,
+    tier: str | None = None,
+    route_reason: str | None = None,
 ) -> None:
     with _session() as session:
         session.add(
@@ -272,6 +280,8 @@ def record_llm_usage(
                 output_tokens=output_tokens,
                 cost_micros=cost,
                 created_at=utcnow(),
+                tier=tier,
+                route_reason=route_reason,
             )
         )
         session.commit()

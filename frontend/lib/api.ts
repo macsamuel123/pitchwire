@@ -45,6 +45,7 @@ import type {
   SignalRefreshResult,
   EngagerImportResult,
   EngagerWebhook,
+  GuardEvent,
   LinkedInDm,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
@@ -316,6 +317,19 @@ export const liveApi = {
   },
 
   // ── Spend ─────────────────────────────────────────────────────────────────
+
+  // ── Security screen (M55) ──────────────────────────────────────────────────
+
+  guard: {
+    /** Items the security screen held, newest first; "held" ones wait for a person. */
+    list: (status?: string): Promise<GuardEvent[]> => request(`/guard/${status ? `?status=${status}` : ""}`),
+
+    /** Let this exact text through from now on. */
+    allow: (id: number): Promise<GuardEvent> => request(`/guard/${id}/allow`, { method: "POST" }),
+
+    /** Keep it out; calls with this text stay blocked. */
+    block: (id: number): Promise<GuardEvent> => request(`/guard/${id}/block`, { method: "POST" }),
+  },
 
   spend: {
     get: () => request<SpendSummary>("/spend"),

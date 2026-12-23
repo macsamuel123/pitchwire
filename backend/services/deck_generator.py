@@ -104,12 +104,14 @@ def generate(lead: Any, matches: Sequence[CaseStudyMatch]) -> tuple[str | None, 
         return None, "ANTHROPIC_API_KEY not configured"
     context = lead if isinstance(lead, LeadContext) else LeadContext.from_lead(lead)
     variables = template_variables(context, matches)
+    outside = (context.job_title, context.pain_point_summary or "")
 
     raw = llm.complete(
         "deck_research",
         prompts.render("deck_research.j2", **variables),
         max_tokens=RESEARCH_MAX_TOKENS,
         tier="fast",
+        untrusted=outside,
     )
     research = _parse_json(raw, "{", "}", {})
     research.setdefault("industry", "their industry")
@@ -120,6 +122,7 @@ def generate(lead: Any, matches: Sequence[CaseStudyMatch]) -> tuple[str | None, 
         prompts.render("deck_use_cases.j2", research=research, **variables),
         max_tokens=USE_CASES_MAX_TOKENS,
         tier="fast",
+        untrusted=outside,
     )
     use_cases = _parse_json(raw, "[", "]", [])
 
@@ -128,6 +131,7 @@ def generate(lead: Any, matches: Sequence[CaseStudyMatch]) -> tuple[str | None, 
             "deck_html",
             build_html_prompt(context, matches, research, use_cases),
             max_tokens=HTML_MAX_TOKENS,
+            untrusted=outside,
         )
     )
 

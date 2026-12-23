@@ -91,4 +91,10 @@ def generate(
     if a human approved one, the research brief."""
     context = lead if isinstance(lead, LeadContext) else LeadContext.from_lead(lead)
     system, user = build_prompts(context, matches, cta_type, research)
-    return llm.complete("pitch", user, max_tokens=PITCH_MAX_TOKENS, system=system)
+    return llm.complete(
+        "pitch",
+        user,
+        max_tokens=PITCH_MAX_TOKENS,
+        system=system,
+        untrusted=(context.job_title, context.pain_point_summary or ""),
+    )

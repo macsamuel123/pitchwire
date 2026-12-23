@@ -9,7 +9,11 @@ Langfuse client. Every call:
 3. is recorded as an ``llm_usage`` row with its real token counts and integer micro-dollar cost;
 4. is traced to Langfuse with ``project``, ``feature`` and ``environment`` tags and the run's
    ``session_id``. Emails and phone numbers are masked and long strings truncated first.
-   Tracing never raises; without keys it is a silent no-op.
+   Tracing never raises; without keys it is a silent no-op;
+5. (M55) gets its model tier from ``model_router.choose``, recorded with the reason;
+6. (M55) has its untrusted text screened by ``guard.check`` first: the strings the call site
+   passes as ``untrusted`` and every ``<<<DATA`` block in the prompt. Held text never reaches
+   a model.
 
 With FAKE_PROVIDERS=true, calls go to ``backend/fakes/llm.py`` and nothing leaves the process.
 """
@@ -19,12 +23,12 @@ from __future__ import annotations
 import logging
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, Literal
 
 import runtime
 from fakes.llm import fake_embeddings, fake_llm
-from services import budget, credentials, pricing, providers
+from services import budget, credentials, guard, model_router, pricing, providers
 from services.errors import ProviderError
 
 logger = logging.getLogger(__name__)
@@ -292,12 +296,18 @@ def complete(
     max_tokens: int,
     tier: ModelTier = "default",
     system: str | None = None,
+    untrusted: Sequence[str] = (),
 ) -> str:
-    """One capped, recorded and traced completion. Returns the response text."""
+    """One routed, screened, capped, recorded and traced completion. Returns the text.
+
+    ``untrusted`` is text from outside (a posting, a reply, a web page) that the prompt
+    contains; it is screened along with every ``<<<DATA`` block before anything is sent."""
     providers.ensure_allowed(COMPLETION_PROVIDER, "llm")
-    model = model_for(tier)
     prompt_chars = len(prompt) + len(system or "")
+    route = model_router.choose(feature, tier, prompt_chars)
+    model = model_for(route.tier)
     run = budget.check_llm_budget(pricing.estimate_complete_micros(model, prompt_chars, max_tokens))
+    guard.check(feature, prompt, untrusted, session_id=run.session_id)
     if runtime.fake_providers():
         text, input_tokens, output_tokens = fake_llm.complete(
             model=model, system=system, prompt=prompt, max_tokens=max_tokens, feature=feature
@@ -314,6 +324,8 @@ def complete(
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         cost=cost,
+        tier=route.tier,
+        route_reason=route.reason,
     )
     _trace(
         run,

@@ -362,6 +362,29 @@ class LlmUsage(Tenant, Base):
     output_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
     cost_micros: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # M55: the tier the router chose and why (null for embeddings and older rows).
+    tier: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    route_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class GuardEvent(Tenant, Base):
+    """Untrusted text the security screen held before it reached a model (M55). One row per
+    distinct text (by SHA-256); a person allows or blocks it."""
+
+    __tablename__ = "guard_events"
+    __table_args__ = (UniqueConstraint("workspace_id", "text_hash", name="uq_guard_events_text"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    feature: Mapped[str] = mapped_column(String(64), nullable=False)
+    text_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    reasons: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    excerpt: Mapped[str] = mapped_column(Text, nullable=False)  # masked, at most 300 chars
+    status: Mapped[str] = mapped_column(String(16), nullable=False)  # held | allowed | blocked
+    hits: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    session_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ApiUsage(Tenant, Base):

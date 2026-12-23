@@ -111,7 +111,13 @@ def score(db: Session, lead: models.Lead, pack: Pack | None = None) -> models.Le
     pack = pack or get_config().scoring.active()
     prompt = build_prompt(lead, pack)
     try:
-        raw = llm.complete("scoring", prompt, max_tokens=SCORING_MAX_TOKENS, tier="fast")
+        raw = llm.complete(
+            "scoring",
+            prompt,
+            max_tokens=SCORING_MAX_TOKENS,
+            tier="fast",
+            untrusted=(lead.job_title or "", lead.raw_jd or ""),
+        )
         scores = parse_reply(raw, pack)
     except budget.BudgetExceeded as exc:
         set_stage(db, lead.id, STAGE, "failed", f"budget cap reached: {exc.cap}")

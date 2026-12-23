@@ -45,6 +45,9 @@ from routers import (
     content_chat as content_chat_router,
 )
 from routers import (
+    guard as guard_router,
+)
+from routers import (
     hooks as hooks_router,
 )
 from routers import (
@@ -73,7 +76,7 @@ from services import (
     replies,
     workspace,
 )
-from services.errors import IllegalTransition, ProviderError
+from services.errors import IllegalTransition, ProviderError, UnsafeInput
 from tenancy import WorkspaceMiddleware
 
 logging.basicConfig(level=logging.INFO)
@@ -357,6 +360,15 @@ async def _budget_exceeded(request: Request, exc: budget.BudgetExceeded) -> JSON
     )
 
 
+@app.exception_handler(UnsafeInput)
+async def _unsafe_input(request: Request, exc: UnsafeInput) -> JSONResponse:
+    """The security screen held untrusted text (M55): a person reviews it on the Spend page."""
+    return JSONResponse(
+        status_code=409,
+        content={"detail": str(exc), "guard_event_id": exc.event_id, "reasons": exc.reasons},
+    )
+
+
 @app.exception_handler(ProviderError)
 async def _provider_error(request: Request, exc: ProviderError) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": str(exc)})
@@ -418,6 +430,7 @@ app.include_router(spend.router)
 app.include_router(signals_router.router)
 app.include_router(linkedin_dm_router.router)
 app.include_router(hooks_router.router)
+app.include_router(guard_router.router)
 app.include_router(content_chat_router.router)
 app.include_router(content_router.router)
 app.include_router(overview_router.router)

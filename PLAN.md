@@ -788,9 +788,9 @@ ui: true
 
 ## M55: Model router: difficulty and security (next after M51)
 Owner decision, Dec 23, 2026: built straight after M51, ahead of M52. Both live in `services/llm.py`, which every model call already passes through.
-- [ ] M55-C1: Difficulty routing. Each call is routed to a model by its feature and input (size, task, whether it writes something a person will send), instead of a tier fixed in code. Routes are set in config, open-weight models (M45) can be one route, and every call's route and reason are recorded with its usage row.
-- [ ] M55-C2: Security screening. Untrusted text (postings, news, replies, web pages, engager lists) is screened for prompt-injection attempts before it reaches a model. A risky item is blocked or held for a person, never silently dropped, and every decision is logged and visible.
-- [ ] M55-C3: Tests use a labelled set of clean and malicious inputs, and the screen's catch rate and false alarms are reported by `make eval`.
+- [x] M55-C1: Difficulty routing. Each call is routed to a model by its feature and input (size, task, whether it writes something a person will send), instead of a tier fixed in code. Routes are set in config, open-weight models (M45) can be one route, and every call's route and reason are recorded with its usage row. (Built with the two existing tiers; an open-weight tier arrives with M45.)
+- [x] M55-C2: Security screening. Untrusted text (postings, news, replies, web pages, engager lists) is screened for prompt-injection attempts before it reaches a model. A risky item is blocked or held for a person, never silently dropped, and every decision is logged and visible.
+- [x] M55-C3: Tests use a labelled set of clean and malicious inputs, and the screen's catch rate and false alarms are reported by `make eval`. (The set was written alongside the patterns, so its 100% is a floor test, not proof; real attacks should be added to it as they are seen.)
 
 ## M52: CRM sync and booking (built with the owner, step by step)
 ui: true
