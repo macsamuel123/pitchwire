@@ -4,7 +4,11 @@
 
 Pitchwire finds companies that need what you sell, researches them, drafts the pitch and runs the follow-ups. It also plans and drafts blog posts, social posts and narrated video. The AI does the drafting. A person makes every decision to send or publish, and code checks each email against the compliance rules for both the sender's and the recipient's regions before it leaves.
 
-It's config-driven: one firm's name, niche, buying signals, case studies, scoring and compliance rules live in a folder of YAML and JSON, so the same code serves a different business without a code change. The repo ships with a fictional demo firm, **Harborline Analytics**. To adapt it to yours, see [docs/CONFIGURING.md](docs/CONFIGURING.md).
+It's white-label: fork it, deploy your own copy, sign in, and a setup wizard sets your company, brand (name, logo, colour), sender and targeting. Everything can be changed later in Settings. Under the hood it's config-driven: one firm's niche, buying signals, case studies, scoring and compliance rules live in a folder of YAML and JSON, so the same code serves a different business without a code change. The repo ships with a fictional demo firm, **Harborline Analytics**.
+
+- **Try it on your laptop in one command:** [docs/LOCAL_DEMO.md](docs/LOCAL_DEMO.md)
+- **Put your own copy online:** [docs/DEPLOY_YOUR_OWN.md](docs/DEPLOY_YOUR_OWN.md)
+- **Config reference:** [docs/CONFIGURING.md](docs/CONFIGURING.md)
 
 ![The lead pipeline, with AI-drafted pitches waiting for review](frontend/e2e/__screenshots__/readme/leads.png)
 
@@ -24,6 +28,7 @@ It's config-driven: one firm's name, niche, buying signals, case studies, scorin
 - **Sorts replies.** Bounces, unsubscribes and auto-replies are caught by rules. A model sorts the rest, and interested replies and referrals come first.
 - **Runs the content side too.** Calendar and headlines, blog drafts, social posts and narrated video each have their own approval step.
 - **Caps its own spending.** Every model call is priced at its worst case before it's made. If it would pass the run or daily cap, it doesn't happen.
+- **Yours, under your brand.** Logins for your team (the first account is the owner; sign-up then closes), a setup wizard on first run, and your name, logo and colour across the dashboard and pitch decks.
 
 | | |
 |---|---|
@@ -77,6 +82,8 @@ The content side follows the same pattern: plan → **approve the headline** →
 | Safe fetching | Private, local and link-local addresses are refused, and redirects aren't followed | `backend/services/research_agent.py` |
 | Provider allow-list | Contact and company data goes only to providers named in config | `backend/services/providers.py` |
 | Budget guard | Caps on model spend and paid API calls, per run and per day | `backend/services/budget.py` |
+| Logins | Every page and every proxied API call needs a signed-in session; only the owner adds or removes teammates | `frontend/lib/auth/`, `frontend/middleware.ts` |
+| Safe settings | A setting saved in the dashboard is checked against the whole config before it's stored; compliance rules can't be changed from the browser | `backend/services/workspace.py` |
 | Audit trail | Every send attempt, passed or blocked, records the result of each rule | `backend/services/compliance.py` |
 
 ![A send blocked by the compliance gate](frontend/e2e/__screenshots__/readme/compliance.png)
@@ -101,7 +108,7 @@ The Spend page and `make cost` show where the money went, by feature. Details ar
 
 ## Testing
 
-The backend suite has 597 tests. CI runs it on every push along with linting, type checks, frontend unit tests, a production build and Playwright tests in the browser. Tests can't reach the internet: sockets are blocked, and every paid service has a deterministic fake.
+The backend suite has over 600 tests. CI runs it on every push along with linting, type checks, frontend unit tests, a production build and Playwright tests in the browser. Tests can't reach the internet: sockets are blocked, and every paid service has a deterministic fake.
 
 Some of what they prove:
 
@@ -171,9 +178,19 @@ docs/              Configuration and observability guides
 
 ## Running it locally
 
-The demo needs no API keys.
+The quickest way is the one-command demo: real app, fictional data, no API keys.
 
-Requires Python 3.11+, Node 20+ and Docker (for Postgres).
+```bash
+pip install -r backend/requirements.txt
+npm ci --prefix frontend
+python scripts/demo.py          # or: make demo
+```
+
+Open http://localhost:3000 and sign in with `maya@harborline.example` / `harborline-demo` (a fictional account the script creates). Details in [docs/LOCAL_DEMO.md](docs/LOCAL_DEMO.md).
+
+### Full development setup
+
+Requires Python 3.11+, Node 22+ and Docker (for Postgres).
 
 ```bash
 docker compose up -d db
@@ -181,10 +198,11 @@ make install
 export CONSULTANCY_CONFIG=config.demo FAKE_PROVIDERS=true ENVIRONMENT=dev
 export DATABASE_URL=postgresql://pitchwire:pitchwire_dev@localhost:5432/pitchwire
 export API_TOKEN=$(python -c "print('a'*40)") BACKEND_URL=http://localhost:8000
+export BETTER_AUTH_SECRET=$(python -c "import secrets; print(secrets.token_urlsafe(32))") BETTER_AUTH_URL=http://localhost:3000
 make migrate seed dev
 ```
 
-The dashboard runs on http://localhost:3000 and the API on http://localhost:8000. `FAKE_PROVIDERS=true` answers every paid service with deterministic fakes, so nothing costs money and nothing is sent.
+The dashboard runs on http://localhost:3000 (the first visit creates the owner account) and the API on http://localhost:8000. `FAKE_PROVIDERS=true` answers every paid service with deterministic fakes, so nothing costs money and nothing is sent.
 
 - **No Docker?** Use SQLite instead: `export DATABASE_URL=sqlite:///pw.db` (fine for trying it; production uses Postgres).
 - **UI only?** `NEXT_PUBLIC_USE_MOCKS=1 npm --prefix frontend run dev` runs the dashboard on mock data with no backend.
@@ -192,7 +210,7 @@ The dashboard runs on http://localhost:3000 and the API on http://localhost:8000
 
 ### The backend token and the proxy
 
-The browser never talks to the backend directly. The Next.js server proxies `/api/backend/*` to `BACKEND_URL` and adds `Authorization: Bearer <API_TOKEN>`. Set the same `API_TOKEN` (at least 32 characters) on the backend and on the frontend server; it is never exposed to the browser (no `NEXT_PUBLIC_` variable). Every backend route requires it except `GET /health` and the public `GET /unsubscribe` link.
+The browser never talks to the backend directly. The Next.js server proxies `/api/backend/*` to `BACKEND_URL`, only for a signed-in user, and adds `Authorization: Bearer <API_TOKEN>`. Set the same `API_TOKEN` (at least 32 characters) on the backend and on the frontend server; it is never exposed to the browser (no `NEXT_PUBLIC_` variable). Every backend route requires it except `GET /health` and the public `GET /unsubscribe` link.
 
 ### Commands
 
@@ -208,6 +226,8 @@ The browser never talks to the backend directly. The Next.js server proxies `/ap
 | `make e2e` | Playwright (`mock` and `live` projects) and screenshots |
 | `make build` | Production build of the frontend |
 | `make cost` | LLM spend today, over 7 days and by feature |
+| `make demo` | The one-command local demo with fictional data |
+| `make export-config` | Write the config files with the dashboard's saved settings applied |
 
 `make lint typecheck test build e2e` runs everything CI runs.
 
@@ -218,6 +238,7 @@ Every variable is listed, with empty values, in [`.env.example`](.env.example); 
 | Purpose | Variables |
 |---|---|
 | Always | `CONSULTANCY_CONFIG`, `DATABASE_URL`, `ENVIRONMENT`, `API_TOKEN`, `BACKEND_URL` (frontend) |
+| Logins (frontend) | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_DATABASE_URL` (Neon in production; a local SQLite file otherwise) |
 | AI | `ANTHROPIC_API_KEY`; optional `OPENAI_API_KEY`, `LANGFUSE_*` |
 | Lead sources | any of `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`, `THEIRSTACK_KEY`, `SERPAPI_KEY`, `RAPIDAPI_KEY` |
 | Contacts | `APOLLO_API_KEY` and/or `HUNTER_API_KEY` (Hunter also verifies emails) |
@@ -229,17 +250,19 @@ Real keys go in your own `.env` or your host's secret store, never in the repo.
 
 ## Deploying
 
-- **Backend:** Fly.io from the root `Dockerfile` (`fly.toml`). The image serves `config.demo` by default. Keep your real config in a git-ignored folder next to it (for example `config.acme/`; every `config.*` folder except the demo is ignored) and build with `fly deploy --build-arg CONFIG_DIR=config.acme`. Set secrets with `fly secrets set`.
-- **Database:** Neon (PostgreSQL with pgvector). Run `make migrate` against it once per release.
-- **Frontend:** Vercel, with `BACKEND_URL` and `API_TOKEN` set as server-side environment variables and password protection on.
+Step by step in [docs/DEPLOY_YOUR_OWN.md](docs/DEPLOY_YOUR_OWN.md). In short:
+
+- **Database:** Neon (PostgreSQL with pgvector), one database for the app and the logins.
+- **Backend:** Fly.io (or Render) from the root `Dockerfile`. Run the migrations once per release.
+- **Frontend:** Vercel with the root directory set to `frontend`, and `BACKEND_URL`, `API_TOKEN`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `AUTH_DATABASE_URL` set as server-side variables.
+- **First visit:** create the owner account, finish the setup wizard, then add teammates in Settings → Team.
 
 ## Limitations
 
-- The Overview and Noise Gate pages still show sample data. The noise gate itself runs in the backend, but edits made on its page aren't saved.
 - There's no eval harness yet, so there are no measured numbers for scoring accuracy or draft quality.
-- Access is one shared token behind the frontend proxy. There are no user accounts or roles.
+- Two roles only: the owner, who manages the team, and teammates. Everyone signed in can approve and send.
 - One deployment serves one firm.
-- Config is edited as files, not in the UI.
+- Compliance rules are changed in `compliance.yaml`, not in the UI (on purpose).
 - Video is a title card with narration, not generated footage.
 - Contact records aren't deleted automatically after a retention period.
 
@@ -247,8 +270,7 @@ Real keys go in your own `.env` or your host's secret store, never in the repo.
 
 - An eval harness that compares models and prompts on labelled leads
 - A company classifier with cached verdicts and operator overrides
-- Live data on the Overview and Noise Gate pages
-- Per-user logins
+- Finer roles (for example, people who can draft but not send)
 
 See [PLAN.md](PLAN.md) for the milestones and [CLAUDE.md](CLAUDE.md) for the architecture rules and conventions.
 
