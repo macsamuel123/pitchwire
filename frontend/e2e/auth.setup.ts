@@ -32,6 +32,19 @@ setup("M35-C1 / M36-C1: the first visitor creates the owner account and finishes
   await page.getByTestId("setup-next").click();
   await expect(page.getByTestId("setup-title")).toHaveText("Who sends the emails");
   await page.getByTestId("setup-next").click();
+  // M38: connect the mailbox on the real backend, skip the Claude key.
+  await expect(page.getByTestId("setup-title")).toHaveText("Connect your mailbox");
+  const mailbox = page.getByTestId("connection-mailbox");
+  await mailbox.getByTestId("field-SMTP_HOST").fill("smtp.mail.example");
+  await mailbox.getByTestId("field-SMTP_PORT").fill("465");
+  await mailbox.getByTestId("field-SMTP_USER").fill("maya@harborline.example");
+  await mailbox.getByTestId("field-SMTP_PASSWORD").fill("app-password-1234");
+  await mailbox.getByTestId("connection-save").click();
+  await expect(mailbox.getByTestId("connection-status")).toHaveText("Connected");
+  await expect(page.getByTestId("setup-next")).toHaveText(/^Next/);
+  await page.getByTestId("setup-next").click();
+  await expect(page.getByTestId("setup-title")).toHaveText("Add your Claude key");
+  await page.getByTestId("setup-next").click();
   await expect(page.getByTestId("setup-title")).toHaveText("Your first case study");
   await page.getByTestId("setup-next").click();
   await expect(page.getByTestId("setup-title")).toHaveText("Who to look for");

@@ -219,3 +219,27 @@ test("M37-C2: a new teammate creates their own account with the owner's invite l
   expect(direct.status()).toBe(403);
   await late.close();
 });
+
+
+test("M38-C2: a key saved in Settings survives a reload and is never sent back", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings#connections");
+  const serp = page.getByTestId("connection-serpapi");
+  await serp.getByRole("button", { name: /SerpApi/ }).click();
+  await serp.getByTestId("field-SERPAPI_KEY").fill("live-serp-key-4321");
+  await serp.getByTestId("connection-save").click();
+  await expect(serp.getByTestId("connection-status")).toHaveText("Connected");
+  await page.reload();
+  const again = page.getByTestId("connection-serpapi");
+  await again.getByRole("button", { name: /SerpApi/ }).click();
+  await expect(again.getByTestId("field-SERPAPI_KEY")).toHaveAttribute("placeholder", "••••4321 (saved)");
+  const raw = await page.request.get("/api/backend/connections/");
+  expect(await raw.text()).not.toContain("live-serp-key-4321");
+
+  // A bad port is refused by the server, with its reason shown.
+  const mailbox = page.getByTestId("connection-mailbox");
+  await mailbox.getByRole("button", { name: /Your mailbox/ }).click();
+  await mailbox.getByTestId("field-SMTP_PORT").fill("99999");
+  await mailbox.getByTestId("connection-save").click();
+  await expect(mailbox.getByTestId("connection-error")).toContainText("port");
+});

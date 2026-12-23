@@ -20,7 +20,7 @@ from typing import Any
 import runtime
 from consultancy.loader import accent_hex, get_config
 from consultancy.schema import Brand
-from services import llm, prompts
+from services import credentials, llm, prompts
 from services.pitch_generator import CaseStudyMatch, LeadContext, template_variables
 
 STATIC_DIR = Path(__file__).parent.parent / "static" / "decks"
@@ -100,7 +100,7 @@ def build_html_prompt(
 
 def generate(lead: Any, matches: Sequence[CaseStudyMatch]) -> tuple[str | None, str | None]:
     """Write an HTML deck for ``lead``. Returns (relative_url, error_message)."""
-    if not runtime.fake_providers() and not os.environ.get("ANTHROPIC_API_KEY", ""):
+    if not runtime.fake_providers() and not credentials.get("ANTHROPIC_API_KEY"):
         return None, "ANTHROPIC_API_KEY not configured"
     context = lead if isinstance(lead, LeadContext) else LeadContext.from_lead(lead)
     variables = template_variables(context, matches)

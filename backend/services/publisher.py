@@ -12,7 +12,6 @@ Only post fields leave the process: title, slug, summary, body and timestamps.
 from __future__ import annotations
 
 import logging
-import os
 from datetime import datetime
 from functools import lru_cache
 
@@ -21,7 +20,7 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
-from services import providers
+from services import credentials, providers
 from services.errors import ProviderError
 
 logger = logging.getLogger(__name__)
@@ -38,7 +37,7 @@ def _failed(exc: Exception) -> str:
 
 
 def database_url() -> str:
-    return os.environ.get("PUBLISH_DATABASE_URL", "").strip()
+    return credentials.get("PUBLISH_DATABASE_URL").strip()
 
 
 @lru_cache(maxsize=4)

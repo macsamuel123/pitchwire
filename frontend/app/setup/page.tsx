@@ -22,12 +22,15 @@ import {
 } from "@/lib/settings-validation";
 import { BrandForm, BrandMark, CompanyForm, SenderForm, TargetingForm } from "@/components/settings/forms";
 import { AddCapabilityModal } from "@/components/capabilities/add-capability-modal";
+import { ConnectionCard, useConnections } from "@/components/settings/connections";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
   { key: "company", title: "Your company", blurb: "Who you are and what you sell. Pitches and posts are written from this." },
   { key: "brand", title: "Your brand", blurb: "Make the dashboard yours: name, logo and colour." },
   { key: "sender", title: "Who sends the emails", blurb: "The name, address and postal address on every email." },
+  { key: "mailbox", title: "Connect your mailbox", blurb: "Emails go out from your own address, and replies come back to it. You can do this later in Settings → Connections." },
+  { key: "ai", title: "Add your Claude key", blurb: "Claude scores leads and drafts every pitch. Lead sources and other keys can be added later in Settings → Connections." },
   { key: "case_study", title: "Your first case study", blurb: "Pitches cite real results. Add one now, or skip and add them later." },
   { key: "targeting", title: "Who to look for", blurb: "Job titles, places and the categories leads are sorted into." },
   { key: "done", title: "You're set up", blurb: "Everything can be changed later in Settings." },
@@ -38,6 +41,7 @@ export default function SetupPage() {
   const qc = useQueryClient();
   const { data: settings, isError } = useSettings();
   const { data: caseStudies = [] } = useQuery({ queryKey: queryKeys.capabilities.all, queryFn: api.capabilities.list });
+  const { data: connections } = useConnections();
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<EditableSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +88,10 @@ export default function SetupPage() {
   if (!draft) return <Shell><p className="text-sm text-apple-subtext">Loading…</p></Shell>;
 
   const current = STEPS[step];
+  const stepConnection = connections?.find((c) => c.key === (current.key === "ai" ? "anthropic" : current.key));
+  const skippable =
+    (current.key === "case_study" && caseStudies.length === 0) ||
+    ((current.key === "mailbox" || current.key === "ai") && !stepConnection?.configured);
 
   async function next() {
     if (!draft) return;
@@ -92,6 +100,8 @@ export default function SetupPage() {
       company: [validateCompanyProfile(draft.company), "company"],
       brand: [validateBrand(draft.brand), "brand"],
       sender: [validateSender(draft.company), "company"],
+      mailbox: [null, null],
+      ai: [null, null],
       case_study: [null, null],
       targeting: [validateTargeting(draft.targeting), "targeting"],
     };
@@ -147,6 +157,9 @@ export default function SetupPage() {
         )}
         {current.key === "sender" && (
           <SenderForm value={draft.company} onChange={(company) => setDraft({ ...draft, company })} />
+        )}
+        {(current.key === "mailbox" || current.key === "ai") && (
+          <WizardConnection connectionKey={current.key === "mailbox" ? "mailbox" : "anthropic"} />
         )}
         {current.key === "case_study" && (
           <div className="space-y-3">
@@ -221,12 +234,21 @@ export default function SetupPage() {
             data-testid="setup-next"
             className="inline-flex items-center gap-1.5 rounded-apple-pill bg-apple-blue px-6 py-2 text-sm font-medium text-white shadow-apple-button hover:bg-apple-blue-hover disabled:opacity-50"
           >
-            {current.key === "case_study" && caseStudies.length === 0 ? "Skip for now" : "Next"} <ArrowRight className="h-4 w-4" />
+            {skippable ? "Skip for now" : "Next"} <ArrowRight className="h-4 w-4" />
           </button>
         )}
       </div>
     </Shell>
   );
+}
+
+/** A connection card, open, for the mailbox and Claude steps (saved by its own Save button). */
+function WizardConnection({ connectionKey }: { connectionKey: string }) {
+  const { data, isError } = useConnections();
+  if (isError) return <p className="text-sm text-apple-subtext">Connections couldn&apos;t load; add them later in Settings.</p>;
+  const connection = data?.find((c) => c.key === connectionKey);
+  if (!connection) return <p className="text-sm text-apple-subtext">Loading…</p>;
+  return <ConnectionCard connection={connection} open />;
 }
 
 /** Full-screen overlay so the wizard hides the app's sidebar and bottom bar. */

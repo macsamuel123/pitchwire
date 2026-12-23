@@ -248,3 +248,13 @@ def _no_saved_settings() -> Iterator[None]:
     loader.set_overrides({})
     yield
     loader.set_overrides({})
+
+
+@pytest.fixture(autouse=True)
+def _no_saved_credentials() -> Iterator[None]:
+    """Each test starts with no keys saved in Settings, so env vars apply (M38)."""
+    from services import credentials
+
+    credentials.reset_memory()
+    yield
+    credentials.reset_memory()

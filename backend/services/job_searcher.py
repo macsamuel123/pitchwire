@@ -14,7 +14,6 @@ queries OR-ed together; TheirStack one in total.
 from __future__ import annotations
 
 import logging
-import os
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -28,7 +27,15 @@ import db as app_db
 import models
 from consultancy.loader import get_config
 from consultancy.schema import SearchRegion, Signals
-from services import budget, embedding_service, noise_gate, paid_api, pipeline, signal_detector
+from services import (
+    budget,
+    credentials,
+    embedding_service,
+    noise_gate,
+    paid_api,
+    pipeline,
+    signal_detector,
+)
 from services.dedupe import lead_key
 from services.job_scraper import _extract_domain, _extract_tech_stack
 from services.signal_detector import keyword_hits
@@ -99,8 +106,8 @@ def _job(**fields: Any) -> dict[str, Any]:
 async def _fetch_adzuna(query: str, region: SearchRegion) -> list[dict[str, Any]]:
     search = get_config().signals.search
     params: dict[str, Any] = {
-        "app_id": os.environ.get("ADZUNA_APP_ID", ""),
-        "app_key": os.environ.get("ADZUNA_APP_KEY", ""),
+        "app_id": credentials.get("ADZUNA_APP_ID"),
+        "app_key": credentials.get("ADZUNA_APP_KEY"),
         "what": query,
         "where": region.location,
         "results_per_page": search.results_per_query,
@@ -130,7 +137,7 @@ async def _fetch_serpapi(queries: list[str], region: SearchRegion) -> list[dict[
         "engine": "google_jobs",
         "q": f"{_or_query(queries)} {region.location}",
         "gl": region.country.lower(),
-        "api_key": os.environ.get("SERPAPI_KEY", ""),
+        "api_key": credentials.get("SERPAPI_KEY"),
     }
     async with paid_api.client("serpapi", paid_api.SEARCH, timeout=25) as client:
         resp = await client.get(SERPAPI_URL, params=params)
@@ -153,7 +160,7 @@ async def _fetch_serpapi(queries: list[str], region: SearchRegion) -> list[dict[
 async def _fetch_jsearch(queries: list[str], region: SearchRegion) -> list[dict[str, Any]]:
     search = get_config().signals.search
     headers = {
-        "X-RapidAPI-Key": os.environ.get("RAPIDAPI_KEY", ""),
+        "X-RapidAPI-Key": credentials.get("RAPIDAPI_KEY"),
         "X-RapidAPI-Host": "jsearch.p.rapidapi.com",
     }
     params: dict[str, Any] = {
@@ -196,7 +203,7 @@ async def _fetch_theirstack(queries: list[str], signals: Signals) -> list[dict[s
     if signals.keywords:
         payload["job_description_contains_or"] = list(signals.keywords)
     headers = {
-        "Authorization": f"Bearer {os.environ.get('THEIRSTACK_KEY', '')}",
+        "Authorization": f"Bearer {credentials.get('THEIRSTACK_KEY')}",
         "Content-Type": "application/json",
     }
     async with paid_api.client("theirstack", paid_api.SEARCH, timeout=30) as client:

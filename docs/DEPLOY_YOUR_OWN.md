@@ -60,11 +60,14 @@ fly secrets set \
   ENVIRONMENT=prod \
   API_TOKEN="<the token>" \
   UNSUBSCRIBE_SECRET="$(openssl rand -hex 32)" \
+  SECRETS_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" \
   PUBLIC_BASE_URL="https://<your-app>.fly.dev" \
   ANTHROPIC_API_KEY="<your key>"
 ```
 
-Add the other keys you use, all listed in
+You can add the rest of the keys and the mailbox later in the dashboard (**Settings →
+Connections**), where they're stored encrypted with `SECRETS_KEY`. Or set them here as secrets,
+all listed in
 `.env.example`: job boards (`ADZUNA_*`, `SERPAPI_KEY`, …), `HUNTER_API_KEY`, the mailbox
 (`SMTP_*`, `IMAP_*`), and optionally `OPENAI_API_KEY`, `LANGFUSE_*`, `AYRSHARE_*`,
 `ELEVENLABS_API_KEY`. Turn on scheduled searches with `SCHEDULER_ENABLED=true` when ready.

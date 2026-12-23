@@ -23,7 +23,6 @@ from __future__ import annotations
 import ipaddress
 import json
 import logging
-import os
 import re
 import socket
 from dataclasses import dataclass, field
@@ -38,7 +37,7 @@ from sqlalchemy.orm import Session
 import models
 import runtime
 from consultancy.loader import get_config
-from services import budget, llm, paid_api, prompts, providers
+from services import budget, credentials, llm, paid_api, prompts, providers
 
 logger = logging.getLogger(__name__)
 
@@ -202,7 +201,7 @@ class Run:
         query = str(args.get("query", "")).strip()[:200]
         if not query:
             raise Refused("search_web needs a query")
-        if not os.environ.get("SERPAPI_KEY") and not runtime.fake_providers():
+        if not credentials.get("SERPAPI_KEY") and not runtime.fake_providers():
             raise Refused("web search is not configured")
         try:
             response = await paid_api.request(
@@ -215,7 +214,7 @@ class Run:
                     "engine": "google",
                     "q": query,
                     "num": SEARCH_RESULTS,
-                    "api_key": os.environ.get("SERPAPI_KEY", ""),
+                    "api_key": credentials.get("SERPAPI_KEY"),
                 },
             )
         except providers.ProviderNotAllowed as exc:

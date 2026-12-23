@@ -31,6 +31,9 @@ from routers import (
     suppressions,
 )
 from routers import (
+    connections as connections_router,
+)
+from routers import (
     content as content_router,
 )
 from routers import (
@@ -43,6 +46,7 @@ from services import (
     budget,
     compliance,
     content,
+    credentials,
     followups,
     inbox,
     job_searcher,
@@ -150,12 +154,23 @@ def _apply_saved_settings() -> None:
         session.close()
 
 
+def _load_credentials() -> None:
+    import db as app_db
+
+    session = app_db.SessionLocal()
+    try:
+        credentials.load(session)
+    finally:
+        session.close()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Nothing that costs money or calls the network runs at import or startup unless asked to.
     runtime.check_startup()
     auth.check_token_config()
     _apply_saved_settings()  # settings saved in the dashboard (M33), laid over the config files
+    _load_credentials()  # keys and mailbox saved in Settings → Connections (M38)
     config = get_config()  # fail fast on a missing or invalid consultancy config
     logger.info("Consultancy config loaded: %s (%s)", config.company.name, config.path)
     _mark_interrupted_runs()
@@ -295,6 +310,7 @@ app.include_router(spend.router)
 app.include_router(content_router.router)
 app.include_router(overview_router.router)
 app.include_router(settings_router.router)
+app.include_router(connections_router.router)
 app.include_router(config_public.router)
 app.include_router(static_files.router)
 

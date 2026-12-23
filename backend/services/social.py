@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 from typing import Any
 
 from sqlalchemy import update
@@ -23,7 +22,7 @@ from sqlalchemy.orm import Session
 import models
 import runtime
 from consultancy.loader import get_config
-from services import content, llm, paid_api, prompts
+from services import content, credentials, llm, paid_api, prompts
 from services.budget import utcnow
 from services.errors import IllegalTransition, ProviderError
 
@@ -172,7 +171,7 @@ def post(db: Session, row: models.SocialPost) -> None:
     """Post an approved social post. A failed one may be retried. Needs a run scope."""
     if not settings().enabled:
         raise SocialDisabled("Social posting is off in this deployment's config")
-    key = os.environ.get("AYRSHARE_API_KEY", "")
+    key = credentials.get("AYRSHARE_API_KEY")
     if not key and not runtime.fake_providers():
         raise SocialDisabled("Set AYRSHARE_API_KEY to post to social networks")
     if row.status not in (APPROVED, FAILED):
@@ -182,7 +181,7 @@ def post(db: Session, row: models.SocialPost) -> None:
     if not _claim(db, row):
         raise IllegalTransition("This post is already being posted")
     headers = {"Authorization": f"Bearer {key}"}
-    profile = os.environ.get("AYRSHARE_PROFILE_KEY", "")
+    profile = credentials.get("AYRSHARE_PROFILE_KEY")
     if profile:
         headers["Profile-Key"] = profile
     body = {"post": row.text, "platforms": list(row.platforms)}

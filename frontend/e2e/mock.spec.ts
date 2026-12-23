@@ -610,6 +610,14 @@ test("M32-C5: the setup wizard checks each step, saves it and finishes on the da
   await page.getByTestId("sender-email").fill("maya@harborline.example");
   await page.getByTestId("setup-next").click();
 
+  // M38: the mailbox and Claude steps show their connection cards and can be skipped.
+  await expect(page.getByTestId("setup-title")).toHaveText("Connect your mailbox");
+  await expect(page.getByTestId("connection-mailbox")).toBeVisible();
+  await page.getByTestId("setup-next").click();
+  await expect(page.getByTestId("setup-title")).toHaveText("Add your Claude key");
+  await expect(page.getByTestId("connection-anthropic")).toBeVisible();
+  await page.getByTestId("setup-next").click();
+
   await expect(page.getByTestId("setup-title")).toHaveText("Your first case study");
   await expect(page.getByTestId("setup-case-study").first()).toBeVisible();
   await page.getByTestId("setup-next").click();
@@ -718,4 +726,27 @@ test("M37-C2: the owner creates, replaces and turns off the invite link (mock)",
   await page.screenshot({ path: `${SHOTS}/settings-team-desktop.png`, fullPage: true });
   await panel.getByTestId("invite-revoke").click();
   await expect(panel.getByTestId("invite-create")).toBeVisible();
+});
+
+
+test("M38-C1: Settings → Connections saves a key without ever showing it, and tests the mailbox", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings#connections");
+  const hunter = page.getByTestId("connection-hunter");
+  await expect(hunter.getByTestId("connection-status")).toHaveText("Connected");
+  const apollo = page.getByTestId("connection-apollo");
+  await expect(apollo.getByTestId("connection-status")).toHaveText("Not set");
+  await apollo.getByRole("button", { name: /Apollo/ }).click();
+  await apollo.getByTestId("field-APOLLO_API_KEY").fill("apollo-demo-key-5678");
+  await apollo.getByTestId("connection-save").click();
+  await expect(apollo.getByTestId("connection-status")).toHaveText("Connected");
+  await expect(apollo.getByTestId("field-APOLLO_API_KEY")).toHaveValue("");
+  await expect(apollo.getByTestId("field-APOLLO_API_KEY")).toHaveAttribute("placeholder", "••••5678 (saved)");
+
+  const mailbox = page.getByTestId("connection-mailbox");
+  await mailbox.getByRole("button", { name: /Your mailbox/ }).click();
+  await expect(mailbox.getByTestId("field-SMTP_HOST")).toHaveAttribute("placeholder", "smtppro.mail.example (saved)");
+  await mailbox.getByTestId("connection-test").click();
+  await expect(mailbox.getByTestId("connection-result")).toContainText("Connected");
+  await page.screenshot({ path: `${SHOTS}/settings-connections-desktop.png`, fullPage: true });
 });

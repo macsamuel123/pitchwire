@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
+
+from services import credentials
 
 
 @dataclass(frozen=True)
@@ -13,7 +14,7 @@ class Source:
     env_keys: tuple[str, ...]
 
     def configured(self) -> bool:
-        return all(os.environ.get(name, "").strip() for name in self.env_keys)
+        return all(credentials.get(name) for name in self.env_keys)
 
 
 SOURCES: tuple[Source, ...] = (

@@ -66,6 +66,7 @@ backend/
     alerts.py                 owner-alert webhook (the only other httpx user; payload has no lead data)
     budget.py, pricing.py     run scopes, caps, cost estimate, integer micro-dollar prices
     providers.py              allow-list check (llm | enrichment | observability | publishing | media)
+    credentials.py            keys and mailbox saved in Settings → Connections (M38); get(name) = saved value, else the env var
     content.py, publisher.py  content calendar (M24) and publishing to the site's Postgres table (M25)
     content_research.py       topic proposals from web search and draft checks (M26)
     content_plan.py           calendar slots: dates and headlines approved before writing (M27)
@@ -159,6 +160,7 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
 - INV-17 [M9]: Prompt templates are rendered with Jinja2 `StrictUndefined`. Lead, job and contact text is passed in as variables and never concatenated into template source.
 - INV-18 [M4]: Every backend route except `GET /health` and `GET /unsubscribe` requires `Authorization: Bearer <API_TOKEN>`, compared with `hmac.compare_digest`. `API_TOKEN` is read only on the server, never through a `NEXT_PUBLIC_*` variable, and never appears in the client bundle. Startup refuses a missing or short token outside dev with fakes. New routes inherit the guard; a test walks `app.routes`.
 - INV-19 [M35]: People sign in with Better Auth (`frontend/lib/auth/`), with accounts in the deployment's own database. The `/api/backend` proxy and `/api/account/*` forward or answer only with a valid session (401 otherwise); the middleware sends pages without a session cookie to `/login`. The first account created from the browser becomes the owner; after that, sign-up through `/api/auth` works only with the workspace's current invite link (one link, made, replaced or revoked by the owner, expiring after 7 days), and only the owner adds or removes teammates or manages the link (M37). `BETTER_AUTH_SECRET` never uses a `NEXT_PUBLIC_*` name. Mock mode skips the page redirect but never the proxy check.
+- INV-20 [M38]: Provider keys and mailbox settings are read only through `credentials.get(name)` (a value saved in Settings → Connections, else the env var). Saved values are encrypted with `SECRETS_KEY`, never returned to the browser (only whether they're set and the last four characters of secrets), and a saved server (SMTP, IMAP, publish database, Langfuse host) must resolve to a public address.
 
 ## Conventions
 - **Python:** ruff (format and lint, line length 100) and mypy on `backend/`. All public functions have type hints. Use `snake_case` for modules and functions and `PascalCase` for Pydantic and SQLAlchemy models. Routers stay thin, and logic lives in `services/`. Services raise domain exceptions, and routers map them to status codes:
@@ -200,6 +202,7 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
 - NEXT_PUBLIC_REPO_URL — the GitHub repo the landing page links to (M37; default the upstream Pitchwire repo)
 - PUBLIC_BASE_URL — public backend URL used to build unsubscribe links
 - UNSUBSCRIBE_SECRET — HMAC secret for signing unsubscribe tokens
+- SECRETS_KEY — Fernet key that encrypts API keys and mailbox passwords saved in Settings → Connections; required in prod to save them (M38; dev derives one from API_TOKEN)
 - ANTHROPIC_API_KEY — Claude calls for pitch, deck, scoring and the noise gate
 - OPENAI_API_KEY — `text-embedding-3-small` embeddings for case-study matching (optional; matching falls back to tags)
 - LLM_MODEL_DEFAULT — model for pitch and deck HTML (default: the model the existing code uses, set in `pricing.py`)
