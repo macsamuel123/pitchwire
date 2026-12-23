@@ -732,6 +732,9 @@ ui: false
 - [ ] M46-C2: A new provider kind `search` in `allowed_providers`; a provider not listed is refused before any request (respx test). `config.demo/`, `acme_legal_ops`, the schema and `docs/CONFIGURING.md` are updated.
 - [ ] M46-C3: Topic research (M26) and the account research agent (M23) use `web_search` instead of calling SerpApi directly, and keep working with no search key (they say research is off, as now).
 - [ ] M46-C4: The same query in the same workspace within `WEB_SEARCH_CACHE_HOURS` (default 24) is answered from a cache table with no paid call (test with two calls, one request).
+- [ ] M46-C5: Search is steered by the user, not the model. Queries are built only from the workspace's own inputs (its target customer, keywords and signals in settings, or the topic the user typed); an agent may narrow a query with those terms but can't search for anything outside them (test: an agent-proposed query with no user term is refused and logged).
+- [ ] M46-C6: Results are re-ranked with BM25 (pure Python, no paid call) against the user's terms, scoring title, snippet and, when fetched, page text. Only the top `WEB_SEARCH_TOP_K` (default 5) above `WEB_SEARCH_MIN_SCORE` reach the model; the rest are dropped before any LLM call (test with a fixed result set asserts the order and the cut).
+- [ ] M46-C7: Each search writes an audit row (workspace, who or what triggered it, the user terms, the query, every result's BM25 score and whether it was kept), so you can see why the agent saw what it saw.
 
 ## M47: Per-workspace schedules and a Postgres job queue
 ui: true
