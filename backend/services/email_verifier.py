@@ -18,7 +18,6 @@ next send or click checks again.
 from __future__ import annotations
 
 import logging
-import os
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -26,7 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import models
-from services import paid_api, providers
+from services import credentials, paid_api, providers
 from services.errors import ProviderError
 
 logger = logging.getLogger(__name__)
@@ -64,7 +63,7 @@ def normalise(email: str) -> str:
 
 def configured() -> bool:
     """A key is set and the provider is on the enrichment allow-list."""
-    return bool(os.environ.get(KEY_ENV)) and providers.is_allowed(PROVIDER, "enrichment")
+    return bool(credentials.get(KEY_ENV)) and providers.is_allowed(PROVIDER, "enrichment")
 
 
 def latest(db: Session, email: str) -> models.EmailVerification | None:
@@ -100,7 +99,7 @@ async def _ask_provider(email: str) -> str:
     async with paid_api.client(PROVIDER, paid_api.ENRICH, timeout=20) as client:
         try:
             response = await client.get(
-                URL, params={"email": email, "api_key": os.environ.get(KEY_ENV, "")}
+                URL, params={"email": email, "api_key": credentials.get(KEY_ENV)}
             )
         except Exception as exc:  # network failure
             raise ProviderError(f"Email verification failed: {type(exc).__name__}") from exc

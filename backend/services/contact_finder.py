@@ -1,12 +1,11 @@
 import logging
-import os
 import re
 import urllib.parse
 from typing import Any, Dict, Optional
 
 import pycountry
 
-from services import budget, paid_api, providers
+from services import budget, credentials, paid_api, providers
 from services.errors import ProviderError
 
 logger = logging.getLogger(__name__)
@@ -82,7 +81,7 @@ async def enrich_from_apollo(
     strict: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Apollo people/search — filters by decision-maker titles, returns top result."""
-    key = api_key or os.environ.get("APOLLO_API_KEY", "")
+    key = api_key or credentials.get("APOLLO_API_KEY")
     if not key:
         return None
 
@@ -142,7 +141,7 @@ async def enrich_from_hunter(
     strict: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Hunter.io domain/company search — picks highest-seniority contact."""
-    key = api_key or os.environ.get("HUNTER_API_KEY", "")
+    key = api_key or credentials.get("HUNTER_API_KEY")
     if not key:
         return None
 
@@ -194,7 +193,7 @@ async def enrich_email_by_name(
     Hunter Email Finder — given a known name + domain, returns a verified email.
     Costs 1 Hunter credit. Returns email string or None.
     """
-    key = api_key or os.environ.get("HUNTER_API_KEY", "")
+    key = api_key or credentials.get("HUNTER_API_KEY")
     if not key or not first_name or not last_name:
         return None
 
@@ -250,7 +249,7 @@ async def enrich_from_serpapi(
     Final fallback — Google via SerpAPI for site:linkedin.com/in "company_name".
     Returns any relevant staff member (name + title + LinkedIn URL). No email.
     """
-    key = api_key or os.environ.get("SERPAPI_KEY", "")
+    key = api_key or credentials.get("SERPAPI_KEY")
     if not key or not company_name:
         return None
 
@@ -410,7 +409,7 @@ async def enrich_from_scraperapi(
     Handles bot detection so we get real results. No Apollo plan required.
     Returns name + title + LinkedIn URL (no email).
     """
-    key = api_key or os.environ.get("SCRAPERAPI_KEY", "")
+    key = api_key or credentials.get("SCRAPERAPI_KEY")
     if not key or not company_name:
         return None
 
@@ -500,7 +499,7 @@ _KEYED_PROVIDERS = (("apollo", "APOLLO_API_KEY"), ("hunter", "HUNTER_API_KEY"))
 
 
 def _usable(provider: str, env_key: str) -> bool:
-    return bool(os.environ.get(env_key)) and providers.is_allowed(provider, "enrichment")
+    return bool(credentials.get(env_key)) and providers.is_allowed(provider, "enrichment")
 
 
 def enrichment_configured() -> bool:
@@ -511,7 +510,7 @@ def enrichment_configured() -> bool:
 async def find_contact(company_domain: str, company_name: str = "") -> Optional[Dict[str, Any]]:
     """The pipeline's contact stage: Apollo, then Hunter. Raises ProviderError when a provider
     fails (HTTP 429, 5xx...), so the stage is marked failed and can be retried."""
-    hunter_key = os.environ.get("HUNTER_API_KEY", "") if _usable("hunter", "HUNTER_API_KEY") else ""
+    hunter_key = credentials.get("HUNTER_API_KEY") if _usable("hunter", "HUNTER_API_KEY") else ""
     resolved = await _resolve_domain(company_name, company_domain, hunter_key)
     if _usable("apollo", "APOLLO_API_KEY"):
         result = await enrich_from_apollo(resolved, company_name, strict=True)
@@ -527,7 +526,7 @@ async def enrich(company_domain: str, company_name: str = "") -> Optional[Dict[s
 
     A source that compliance.yaml doesn't allow for enrichment is skipped (and logged).
     """
-    hunter_key = os.environ.get("HUNTER_API_KEY", "") if _usable("hunter", "HUNTER_API_KEY") else ""
+    hunter_key = credentials.get("HUNTER_API_KEY") if _usable("hunter", "HUNTER_API_KEY") else ""
     resolved = await _resolve_domain(company_name, company_domain, hunter_key)
     attempts = (
         ("apollo", lambda: enrich_from_apollo(resolved, company_name)),

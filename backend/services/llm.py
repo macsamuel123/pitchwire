@@ -24,7 +24,7 @@ from typing import Any, Literal
 
 import runtime
 from fakes.llm import fake_embeddings, fake_llm
-from services import budget, pricing, providers
+from services import budget, credentials, pricing, providers
 from services.errors import ProviderError
 
 logger = logging.getLogger(__name__)
@@ -113,8 +113,8 @@ def _get_langfuse() -> Any:
     except providers.ProviderNotAllowed:
         _langfuse = None  # reported once at startup by tracing_status()
         return None
-    public_key = os.environ.get("LANGFUSE_PUBLIC_KEY", "").strip()
-    secret_key = os.environ.get("LANGFUSE_SECRET_KEY", "").strip()
+    public_key = credentials.get("LANGFUSE_PUBLIC_KEY")
+    secret_key = credentials.get("LANGFUSE_SECRET_KEY")
     if not public_key or not secret_key:
         _langfuse = None
         return None
@@ -122,7 +122,7 @@ def _get_langfuse() -> Any:
         _langfuse = langfuse_factory(
             public_key=public_key,
             secret_key=secret_key,
-            host=os.environ.get("LANGFUSE_HOST", "").strip() or "https://cloud.langfuse.com",
+            host=credentials.get("LANGFUSE_HOST") or "https://cloud.langfuse.com",
             environment=runtime.environment(),
             mask=_langfuse_mask,
         )
@@ -205,12 +205,40 @@ _anthropic_client: Any = None
 _openai_client: Any = None
 
 
+def reset_clients() -> None:
+    """Rebuild provider clients on next use, after a key is saved in Settings (M38)."""
+    global _anthropic_client, _openai_client, _langfuse
+    _anthropic_client = None
+    _openai_client = None
+    if _langfuse is None:
+        _langfuse = _UNSET  # a key may have just been added
+
+
+def check_key(provider: str) -> tuple[bool, str]:
+    """Settings → Connections → Test (M38): a free call that proves the key works
+    (listing models costs nothing). Fakes always pass."""
+    kind_provider = COMPLETION_PROVIDER if provider == "anthropic" else EMBEDDING_PROVIDER
+    providers.ensure_allowed(kind_provider, "llm")
+    if runtime.fake_providers():
+        return True, "Connected (fake providers)."
+    name = "ANTHROPIC_API_KEY" if provider == "anthropic" else "OPENAI_API_KEY"
+    if not credentials.get(name):
+        return False, "No key saved yet."
+    try:
+        client = _anthropic() if provider == "anthropic" else _openai()
+        client.models.list()
+    except Exception as exc:  # the SDKs raise many types; the message is enough here
+        logger.info("Key check for %s failed: %s", provider, type(exc).__name__)
+        return False, "The key was refused. Check it and try again."
+    return True, "Connected."
+
+
 def _anthropic() -> Any:
     global _anthropic_client
     if _anthropic_client is None:
         import anthropic
 
-        _anthropic_client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+        _anthropic_client = anthropic.Anthropic(api_key=credentials.get("ANTHROPIC_API_KEY"))
     return _anthropic_client
 
 
@@ -219,7 +247,7 @@ def _openai() -> Any:
     if _openai_client is None:
         import openai
 
-        _openai_client = openai.OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+        _openai_client = openai.OpenAI(api_key=credentials.get("OPENAI_API_KEY"))
     return _openai_client
 
 

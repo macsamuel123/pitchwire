@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 import models
 import runtime
 from consultancy.loader import get_config
-from services import followups, replies
+from services import credentials, followups, replies
 
 
 def _flag(name: str) -> bool:
@@ -22,7 +22,7 @@ def _flag(name: str) -> bool:
 
 
 def _set(*names: str) -> bool:
-    return all(os.environ.get(n, "").strip() for n in names)
+    return all(credentials.get(n) for n in names)
 
 
 def stats(db: Session) -> dict[str, int]:

@@ -640,3 +640,14 @@ class WorkspaceSetting(Base):
     section: Mapped[str] = mapped_column(String(32), primary_key=True)
     value: Mapped[str] = mapped_column(Text, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class Credential(Base):
+    """An API key or mailbox setting saved in Settings → Connections (M38), encrypted with
+    SECRETS_KEY. ``name`` is the environment variable it overrides."""
+
+    __tablename__ = "credentials"
+
+    name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

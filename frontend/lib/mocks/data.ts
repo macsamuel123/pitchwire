@@ -1,4 +1,4 @@
-import type { Capability, OutreachWithLead, BlacklistEntry, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply, ResearchBrief, ContentPost, ContentTopic, ContentSlot, NoiseGateRules, NoiseGateLogEntry, WorkspaceSettings } from "../types";
+import type { Capability, OutreachWithLead, BlacklistEntry, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply, ResearchBrief, ContentPost, ContentTopic, ContentSlot, NoiseGateRules, NoiseGateLogEntry, WorkspaceSettings, Connection } from "../types";
 
 export { MOCK_LEADS, MOCK_SCORE, MOCK_STATS } from "./leads";
 
@@ -786,3 +786,367 @@ export const MOCK_SETTINGS: WorkspaceSettings = {
     "footer_template": "{{ company.name }} · {{ company.sender.postal_address }}. You received this because your company posted a role related to our work. Unsubscribe: {{ unsubscribe_url }} (takes effect within 10 business days)"
   }
 };
+
+/** Settings → Connections for the demo (M38): what's set and where from, never the values. */
+export const MOCK_CONNECTIONS: Connection[] = [
+  {
+    "key": "anthropic",
+    "label": "Anthropic (Claude)",
+    "group": "ai",
+    "purpose": "Scores leads, researches companies and drafts every pitch, follow-up and post.",
+    "required": true,
+    "testable": true,
+    "configured": true,
+    "fields": [
+      {
+        "name": "ANTHROPIC_API_KEY",
+        "label": "API key",
+        "secret": true,
+        "kind": "text",
+        "optional": false,
+        "source": "saved",
+        "preview": "••••7Kq2"
+      }
+    ]
+  },
+  {
+    "key": "openai",
+    "label": "OpenAI embeddings",
+    "group": "ai",
+    "purpose": "Optional: matches each lead to your closest case study. Without it, matching uses tags.",
+    "required": false,
+    "testable": true,
+    "configured": false,
+    "fields": [
+      {
+        "name": "OPENAI_API_KEY",
+        "label": "API key",
+        "secret": true,
+        "kind": "text",
+        "optional": false,
+        "source": "none",
+        "preview": ""
+      }
+    ]
+  },
+  {
+    "key": "adzuna",
+    "label": "Adzuna",
+    "group": "leads",
+    "purpose": "Job-board search for buying signals.",
+    "required": false,
+    "testable": false,
+    "configured": false,
+    "fields": [
+      {
+        "name": "ADZUNA_APP_ID",
+        "label": "App ID",
+        "secret": false,
+        "kind": "text",
+        "optional": false,
+        "source": "none",
+        "preview": ""
+      },
+      {
+        "name": "ADZUNA_APP_KEY",
+        "label": "App key",
+        "secret": true,
+        "kind": "text",
+        "optional": false,
+        "source": "none",
+        "preview": ""
+      }
+    ]
+  },
+  {
+    "key": "theirstack",
+    "label": "TheirStack",
+    "group": "leads",
+    "purpose": "Job postings filtered by the tools companies use.",
+    "required": false,
+    "testable": false,
+    "configured": false,
+    "fields": [
+      {
+        "name": "THEIRSTACK_KEY",
+        "label": "API key",
+        "secret": true,
+        "kind": "text",
+        "optional": false,
+        "source": "none",
+        "preview": ""
+      }
+    ]
+  },
+  {
+    "key": "serpapi",
+    "label": "SerpApi",
+    "group": "leads",
+    "purpose": "Google Jobs search, and web search for research and content topics.",
+    "required": false,
+    "testable": false,
+    "configured": true,
+    "fields": [
+      {
+        "name": "SERPAPI_KEY",
+        "label": "API key",
+        "secret": true,
+        "kind": "text",
+        "optional": false,
+        "source": "server",
+        "preview": "••••a91f"
+      }
+    ]
+  },
+  {
+    "key": "jsearch",
+    "label": "JSearch (RapidAPI)",
+    "group": "leads",
+    "purpose": "Another job-board source.",
+    "required": false,
+    "testable": false,
+    "configured": false,
+    "fields": [
+      {
+        "name": "RAPIDAPI_KEY",
+        "label": "RapidAPI key",
+        "secret": true,
+        "kind": "text",
+        "optional": false,
+        "source": "none",
+        "preview": ""
+      }
+    ]
+  },
+  {
+    "key": "hunter",
+    "label": "Hunter",
+    "group": "contacts",
+    "purpose": "Finds and verifies the right person's email.",
+    "required": false,
+    "testable": false,
+    "configured": true,
+    "fields": [
+      {
+        "name": "HUNTER_API_KEY",
+        "label": "API key",
+        "secret": true,
+        "kind": "text",
+        "optional": false,
+        "source": "saved",
+        "preview": "••••3d0c"
+      }
+    ]
+  },
+  {
+    "key": "apollo",
+    "label": "Apollo",
+    "group": "contacts",
+    "purpose": "Finds contacts by role.",
+    "required": false,
+    "testable": false,
+    "configured": false,
+    "fields": [
+      {
+        "name": "APOLLO_API_KEY",
+        "label": "API key",
+        "secret": true,
+        "kind": "text",
+        "optional": false,
+        "source": "none",
+        "preview": ""
+      }
+    ]
+  },
+  {
+    "key": "mailbox",
+    "label": "Your mailbox",
+    "group": "mailbox",
+    "purpose": "Sends your emails from your own address (SMTP over SSL) and reads the replies (IMAP).",
+    "required": true,
+    "testable": true,
+    "configured": true,
+    "fields": [
+      {
+        "name": "SMTP_HOST",
+        "label": "SMTP server",
+        "secret": false,
+        "kind": "host",
+        "optional": false,
+        "source": "saved",
+        "preview": "smtppro.mail.example"
+      },
+      {
+        "name": "SMTP_PORT",
+        "label": "SMTP port",
+        "secret": false,
+        "kind": "port",
+        "optional": false,
+        "source": "saved",
+        "preview": "465"
+      },
+      {
+        "name": "SMTP_USER",
+        "label": "SMTP username",
+        "secret": false,
+        "kind": "text",
+        "optional": false,
+        "source": "saved",
+        "preview": "maya@harborline.example"
+      },
+      {
+        "name": "SMTP_PASSWORD",
+        "label": "SMTP password (app password)",
+        "secret": true,
+        "kind": "text",
+        "optional": false,
+        "source": "saved",
+        "preview": "••••x8Lm"
+      },
+      {
+        "name": "IMAP_HOST",
+        "label": "IMAP server",
+        "secret": false,
+        "kind": "host",
+        "optional": true,
+        "source": "none",
+        "preview": ""
+      },
+      {
+        "name": "IMAP_PORT",
+        "label": "IMAP port",
+        "secret": false,
+        "kind": "port",
+        "optional": true,
+        "source": "none",
+        "preview": ""
+      },
+      {
+        "name": "IMAP_USER",
+        "label": "IMAP username",
+        "secret": false,
+        "kind": "text",
+        "optional": true,
+        "source": "none",
+        "preview": ""
+      },
+      {
+        "name": "IMAP_PASSWORD",
+        "label": "IMAP password (app password)",
+        "secret": true,
+        "kind": "text",
+        "optional": true,
+        "source": "none",
+        "preview": ""
+      }
+    ]
+  },
+  {
+    "key": "ayrshare",
+    "label": "Ayrshare",
+    "group": "content",
+    "purpose": "Posts approved social posts to your accounts.",
+    "required": false,
+    "testable": false,
+    "configured": false,
+    "fields": [
+      {
+        "name": "AYRSHARE_API_KEY",
+        "label": "API key",
+        "secret": true,
+        "kind": "text",
+        "optional": false,
+        "source": "none",
+        "preview": ""
+      },
+      {
+        "name": "AYRSHARE_PROFILE_KEY",
+        "label": "Profile key",
+        "secret": true,
+        "kind": "text",
+        "optional": true,
+        "source": "none",
+        "preview": ""
+      }
+    ]
+  },
+  {
+    "key": "elevenlabs",
+    "label": "ElevenLabs",
+    "group": "content",
+    "purpose": "Narration audio for approved video scripts.",
+    "required": false,
+    "testable": false,
+    "configured": false,
+    "fields": [
+      {
+        "name": "ELEVENLABS_API_KEY",
+        "label": "API key",
+        "secret": true,
+        "kind": "text",
+        "optional": false,
+        "source": "none",
+        "preview": ""
+      }
+    ]
+  },
+  {
+    "key": "publish",
+    "label": "Your site's database",
+    "group": "content",
+    "purpose": "Publishes approved blog posts to your website's Postgres table.",
+    "required": false,
+    "testable": false,
+    "configured": false,
+    "fields": [
+      {
+        "name": "PUBLISH_DATABASE_URL",
+        "label": "Postgres URL",
+        "secret": true,
+        "kind": "url",
+        "optional": false,
+        "source": "none",
+        "preview": ""
+      }
+    ]
+  },
+  {
+    "key": "langfuse",
+    "label": "Langfuse",
+    "group": "observability",
+    "purpose": "Optional tracing of every AI call.",
+    "required": false,
+    "testable": false,
+    "configured": false,
+    "fields": [
+      {
+        "name": "LANGFUSE_PUBLIC_KEY",
+        "label": "Public key",
+        "secret": false,
+        "kind": "text",
+        "optional": false,
+        "source": "none",
+        "preview": ""
+      },
+      {
+        "name": "LANGFUSE_SECRET_KEY",
+        "label": "Secret key",
+        "secret": true,
+        "kind": "text",
+        "optional": false,
+        "source": "none",
+        "preview": ""
+      },
+      {
+        "name": "LANGFUSE_HOST",
+        "label": "Host",
+        "secret": false,
+        "kind": "url",
+        "optional": true,
+        "source": "none",
+        "preview": ""
+      }
+    ]
+  }
+]
+;

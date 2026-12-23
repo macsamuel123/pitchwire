@@ -7,7 +7,7 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus, WorkspaceSettings, EditableSettings, SettingsSectionKey } from "../types";
+import type { BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus, WorkspaceSettings, EditableSettings, SettingsSectionKey, Connection } from "../types";
 import {
   MOCK_BLACKLIST,
   MOCK_NOISE_LOG,
@@ -26,6 +26,7 @@ import {
   MOCK_SCORE,
   MOCK_SPEND,
   MOCK_SETTINGS,
+  MOCK_CONNECTIONS,
   mockSequence,
 } from "./data";
 import { mockStages } from "./leads";
@@ -45,6 +46,7 @@ let topics: ContentTopic[] = structuredClone(MOCK_TOPIC_PROPOSALS);
 let plan: ContentSlot[] = structuredClone(MOCK_PLAN);
 let blacklist: BlacklistEntry[] = structuredClone(MOCK_BLACKLIST);
 let settings: WorkspaceSettings = structuredClone(MOCK_SETTINGS);
+let connections: Connection[] = structuredClone(MOCK_CONNECTIONS);
 const noiseLog: NoiseGateLogEntry[] = structuredClone(MOCK_NOISE_LOG);
 const stopped = new Map<number, string>();
 
@@ -62,6 +64,7 @@ export function resetMocks(): void {
   plan = structuredClone(MOCK_PLAN);
   blacklist = structuredClone(MOCK_BLACKLIST);
   settings = structuredClone(MOCK_SETTINGS);
+  connections = structuredClone(MOCK_CONNECTIONS);
   stopped.clear();
 }
 
@@ -375,6 +378,41 @@ export const mockApi: Api = {
     completeSetup: async () => {
       settings = { ...settings, setup_complete: true };
       return resolve(structuredClone(settings));
+    },
+  },
+
+  connections: {
+    list: async () => resolve(structuredClone(connections)),
+    save: async (key: string, values: Record<string, string>) => {
+      connections = connections.map((c) => {
+        if (c.key !== key) return c;
+        const fields = c.fields.map((f) => {
+          if (!(f.name in values)) return f;
+          const value = values[f.name].trim();
+          if (!value) return { ...f, source: "none", preview: "" };
+          const preview = f.secret ? (value.length > 8 ? `••••${value.slice(-4)}` : "••••") : value;
+          return { ...f, source: "saved", preview };
+        });
+        const configured = fields.every((f) => f.optional || f.source !== "none");
+        return { ...c, fields, configured };
+      });
+      return resolve(structuredClone(connections));
+    },
+    remove: async (key: string) => {
+      connections = connections.map((c) =>
+        c.key === key
+          ? { ...c, configured: false, fields: c.fields.map((f) => ({ ...f, source: "none", preview: "" })) }
+          : c,
+      );
+      return resolve(structuredClone(connections));
+    },
+    test: async (key: string) => {
+      const c = connections.find((x) => x.key === key);
+      return resolve(
+        c?.configured
+          ? { ok: true, message: "Connected (demo)." }
+          : { ok: false, message: "Add the details first." },
+      );
     },
   },
 

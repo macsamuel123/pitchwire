@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 import models
 import runtime
 from consultancy.loader import get_config
-from services import content, llm, paid_api, prompts
+from services import content, credentials, llm, paid_api, prompts
 from services.budget import utcnow
 from services.errors import IllegalTransition, ProviderError
 
@@ -149,7 +149,7 @@ def _claim(db: Session, row: models.ContentMedia) -> bool:
 def produce(db: Session, row: models.ContentMedia, post: models.ContentPost) -> None:
     """Make the audio and the video from an approved script. Needs a run scope."""
     _enabled()
-    key = os.environ.get("ELEVENLABS_API_KEY", "")
+    key = credentials.get("ELEVENLABS_API_KEY")
     if not key and not runtime.fake_providers():
         raise MediaDisabled("Set ELEVENLABS_API_KEY to make audio")
     if row.status != APPROVED:

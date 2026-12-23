@@ -14,7 +14,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import os
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -22,7 +21,7 @@ from sqlalchemy.orm import Session
 import models
 import runtime
 from consultancy.loader import get_config
-from services import llm, paid_api, prompts
+from services import credentials, llm, paid_api, prompts
 from services.budget import BudgetExceeded, utcnow
 from services.errors import IllegalTransition, ProviderError
 
@@ -102,7 +101,7 @@ async def _search(query: str) -> list[dict[str, str]]:
             "engine": "google",
             "q": query[:200],
             "num": RESULTS_PER_QUERY,
-            "api_key": os.environ.get("SERPAPI_KEY", ""),
+            "api_key": credentials.get("SERPAPI_KEY"),
         },
     )
     if response.status_code >= 400:
@@ -132,7 +131,7 @@ def propose(db: Session) -> list[models.ContentTopic]:
     cfg = content.research
     if not content.enabled or not cfg.enabled:
         raise ResearchDisabled("Topic research is off in this deployment's config")
-    if not os.environ.get("SERPAPI_KEY") and not runtime.fake_providers():
+    if not credentials.get("SERPAPI_KEY") and not runtime.fake_providers():
         raise ResearchDisabled("Set SERPAPI_KEY to research topics")
 
     async def gather() -> list[dict[str, str]]:

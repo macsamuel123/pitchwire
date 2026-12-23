@@ -12,7 +12,6 @@ import email
 import hashlib
 import imaplib
 import logging
-import os
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -21,6 +20,7 @@ from email.utils import parseaddr, parsedate_to_datetime
 
 import runtime
 from fakes.inbox import fake_inbox
+from services import credentials
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ class RawMessage:
 def configured() -> bool:
     if runtime.fake_providers():
         return True
-    return all(os.environ.get(k) for k in ("IMAP_HOST", "IMAP_USER", "IMAP_PASSWORD"))
+    return all(credentials.get(k) for k in ("IMAP_HOST", "IMAP_USER", "IMAP_PASSWORD"))
 
 
 def _text(message: Message) -> str:
@@ -112,6 +112,27 @@ def recipients(raw: RawMessage) -> list[str]:
     return [raw.failed_recipient] if raw.failed_recipient else [raw.from_email]
 
 
+def check_login() -> tuple[bool, str]:
+    """Settings → Connections → Test (M38): log in to IMAP and log out, reading nothing."""
+    if runtime.fake_providers():
+        return True, "Signed in (fake providers)."
+    if not configured():
+        return True, "Replies aren't read until the IMAP server, username and password are added."
+    host = credentials.get("IMAP_HOST")
+    port = int(credentials.get("IMAP_PORT") or 993)
+    try:
+        with imaplib.IMAP4_SSL(host, port, timeout=20) as client:
+            client.login(credentials.get("IMAP_USER"), credentials.get("IMAP_PASSWORD"))
+    except imaplib.IMAP4.error:
+        return False, "The IMAP server refused the username or password."
+    except OSError:
+        return (
+            False,
+            f"Couldn't reach {host}:{port} over SSL. Check the server and port (usually 993).",
+        )
+    return True, "Signed in to the IMAP server."
+
+
 def fetch() -> list[RawMessage]:
     """Messages from the last LOOKBACK_DAYS. The caller skips ones it has already stored."""
     if runtime.fake_providers():
@@ -119,12 +140,12 @@ def fetch() -> list[RawMessage]:
     if not configured():
         logger.info("IMAP is not configured; no replies are read")
         return []
-    host = os.environ["IMAP_HOST"]
-    port = int(os.environ.get("IMAP_PORT") or 993)
+    host = credentials.get("IMAP_HOST")
+    port = int(credentials.get("IMAP_PORT") or 993)
     since = (datetime.now(timezone.utc) - timedelta(days=LOOKBACK_DAYS)).strftime("%d-%b-%Y")
     messages: list[RawMessage] = []
     with imaplib.IMAP4_SSL(host, port, timeout=30) as client:
-        client.login(os.environ["IMAP_USER"], os.environ["IMAP_PASSWORD"])
+        client.login(credentials.get("IMAP_USER"), credentials.get("IMAP_PASSWORD"))
         client.select("INBOX", readonly=True)
         status, data = client.search(None, "SINCE", since)
         if status != "OK":

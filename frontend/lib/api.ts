@@ -35,6 +35,8 @@ import type {
   ContentMedia,
   ResearchApproval,
   WorkspaceSettings,
+  Connection,
+  ConnectionTest,
   EditableSettings,
   SettingsSectionKey,
 } from "./types";
@@ -212,6 +214,16 @@ export const liveApi = {
       request(`/settings/${section}`, { method: "PUT", body: JSON.stringify(value) }),
     completeSetup: (): Promise<WorkspaceSettings> =>
       request("/settings/setup-complete", { method: "POST" }),
+  },
+
+  // ── Connections (M38): keys and mailbox; values are write-only ───────────────
+
+  connections: {
+    list: (): Promise<Connection[]> => request("/connections/"),
+    save: (key: string, values: Record<string, string>): Promise<Connection[]> =>
+      request(`/connections/${key}`, { method: "PUT", body: JSON.stringify(values) }),
+    remove: (key: string): Promise<Connection[]> => request(`/connections/${key}`, { method: "DELETE" }),
+    test: (key: string): Promise<ConnectionTest> => request(`/connections/${key}/test`, { method: "POST" }),
   },
 
   // ── Outreach ──────────────────────────────────────────────────────────────

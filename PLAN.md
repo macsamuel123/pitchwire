@@ -643,6 +643,16 @@ Owner decisions: a public landing page about how to use Pitchwire and its benefi
 - [x] M37-C1: Signed-out visitors at `/` see the landing page (`/welcome`, also linked from `/login`): open-source MIT badge, six benefits, five how-to-use steps with demo screenshots, who it's for, the open-source and white-label points, and get-started cards (local demo, deploy guide, sign in or create an account). `LANDING_PAGE=off` sends them to `/login` instead. Desktop and phone screenshots.
 - [x] M37-C2: "Create an account" on `/login` asks for an invite link (or opens straight to the form from the link). The owner makes, copies, replaces and turns off the link in Settings → Team; it expires after 7 days. Without a valid link, sign-up is refused by the server (403). Vitest on real Better Auth and a live e2e from link to dashboard, and a turned-off link failing.
 
+## Hosted Pitchwire (M38–M43)
+Owner decisions (Dec 22): a hosted SaaS where every sign-up gets its own private workspace and the owner of the site is not involved. Each workspace brings its own API keys and its own mailbox; sign-up verifies email and offers Google; the compliance gate stays mandatory; a new workspace starts in the setup wizard, then empty. Self-hosting keeps working with open sign-up off.
+
+## M38: Connections (keys and mailbox in Settings)
+ui: true
+- [x] M38-C1: Settings → Connections lists every provider by group (AI, mailbox, lead sources, contacts, content, tracing) with its purpose and status (connected, set on the server, needed, not set). Values are write-only: the API returns whether each field is set and, for secrets, the last four characters, never the value.
+- [x] M38-C2: A saved value replaces the env var of the same name everywhere the app reads it (`credentials.get`), immediately and after a restart; saving "" or Remove forgets it and the env var applies again. Saved values are encrypted with `SECRETS_KEY` (migration 022); in prod, saving without it is refused with a message.
+- [x] M38-C3: The mailbox (SMTP over SSL, IMAP optional) is used for sending and reading replies. Ports must be 1–65535; servers must be names, and saved SMTP, IMAP, publish-database and Langfuse hosts must resolve to public addresses.
+- [x] M38-C4: Test signs in to the mailbox (SMTP, then IMAP) and checks the Claude and OpenAI keys with a free call, sending and spending nothing. The setup wizard gains "Connect your mailbox" and "Add your Claude key" steps, both skippable.
+
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
 This is BRD M7 (R18). It adds a small labelled lead set and a config-driven script that compares models and prompts on scoring and pitch quality, with results sent to Langfuse.

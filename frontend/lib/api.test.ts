@@ -56,6 +56,10 @@ const ARGS: Record<string, unknown[]> = {
   "settings.get": [],
   "settings.update": ["brand", { app_name: "Acme Growth", logo_url: "", accent: "teal" }],
   "settings.completeSetup": [],
+  "connections.list": [],
+  "connections.save": ["hunter", { HUNTER_API_KEY: "demo-key-1234" }],
+  "connections.remove": ["hunter"],
+  "connections.test": ["anthropic"],
   "capabilities.list": [],
   "capabilities.create": [
     {

@@ -1,5 +1,4 @@
 import asyncio
-import os
 import smtplib
 import ssl
 from email import encoders
@@ -12,11 +11,43 @@ from typing import Optional
 
 import runtime
 from fakes.smtp import fake_smtp
+from services import credentials
 
-SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.titan.email")
-SMTP_PORT = int(os.environ.get("SMTP_PORT", "465"))
-SMTP_USER = os.environ.get("SMTP_USER", "")
-SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+DEFAULT_SMTP_HOST = "smtp.titan.email"
+DEFAULT_SMTP_PORT = 465
+
+
+def smtp_settings() -> tuple[str, int, str, str]:
+    """Host, port, user and password, read on every send so a mailbox saved in Settings applies
+    at once (M38)."""
+    port = credentials.get("SMTP_PORT")
+    return (
+        credentials.get("SMTP_HOST") or DEFAULT_SMTP_HOST,
+        int(port) if port.isdigit() else DEFAULT_SMTP_PORT,
+        credentials.get("SMTP_USER"),
+        credentials.get("SMTP_PASSWORD"),
+    )
+
+
+def check_login() -> tuple[bool, str]:
+    """Settings → Connections → Test (M38): log in over SSL and log out, sending nothing."""
+    if runtime.fake_providers():
+        return True, "Signed in (fake providers)."
+    host, port, user, password = smtp_settings()
+    if not user or not password:
+        return False, "Add the SMTP username and password first."
+    try:
+        context = ssl.create_default_context()
+        with smtplib.SMTP_SSL(host, port, context=context, timeout=20) as server:
+            server.login(user, password)
+    except smtplib.SMTPAuthenticationError:
+        return False, "The SMTP server refused the username or password. Use an app password."
+    except (OSError, smtplib.SMTPException):
+        return (
+            False,
+            f"Couldn't reach {host}:{port} over SSL. Check the server and port (usually 465).",
+        )
+    return True, "Signed in to the SMTP server."
 
 
 def new_message_id(sender: str) -> str:
@@ -62,8 +93,9 @@ def _send_sync(
         return True, None
 
     context = ssl.create_default_context()
-    with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=context, timeout=30) as server:
-        server.login(SMTP_USER, SMTP_PASSWORD)
+    host, port, user, password = smtp_settings()
+    with smtplib.SMTP_SSL(host, port, context=context, timeout=30) as server:
+        server.login(user, password)
         server.sendmail(sender, [to], msg.as_string())
 
     return True, None
@@ -79,10 +111,11 @@ async def send_email(
     in_reply_to: Optional[str] = None,
     references: Optional[list[str]] = None,
 ) -> tuple[bool, Optional[str]]:
-    sender = from_email or SMTP_USER or "sender@pitchwire.example"
+    _, _, smtp_user, smtp_password = smtp_settings()
+    sender = from_email or smtp_user or "sender@pitchwire.example"
 
-    if not runtime.fake_providers() and (not SMTP_USER or not SMTP_PASSWORD):
-        return False, "SMTP_USER or SMTP_PASSWORD not configured in .env"
+    if not runtime.fake_providers() and (not smtp_user or not smtp_password):
+        return False, "No mailbox connected: add it in Settings → Connections"
 
     try:
         await asyncio.to_thread(

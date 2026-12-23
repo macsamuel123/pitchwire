@@ -670,3 +670,34 @@ export interface WorkspaceSettings {
 
 export type EditableSettings = Pick<WorkspaceSettings, "brand" | "company" | "targeting" | "scoring">;
 export type SettingsSectionKey = keyof EditableSettings;
+
+// ── Connections (M38): API keys and the mailbox, saved in Settings ────────────
+// Values never come back from the server: only whether each field is set and a preview
+// (the last four characters of a secret, or the value of a non-secret field like a host).
+
+export interface ConnectionField {
+  name: string;
+  label: string;
+  secret: boolean;
+  kind: string;
+  optional: boolean;
+  /** "saved" in Settings, "server" from an env var, or "none". */
+  source: string;
+  preview: string;
+}
+
+export interface Connection {
+  key: string;
+  label: string;
+  group: string;
+  purpose: string;
+  required: boolean;
+  testable: boolean;
+  configured: boolean;
+  fields: ConnectionField[];
+}
+
+export interface ConnectionTest {
+  ok: boolean;
+  message: string;
+}
