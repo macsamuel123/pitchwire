@@ -777,17 +777,20 @@ Owner decisions (Dec 23, 2026): job postings are one signal among many; add fund
 - [x] M49-C4: A Signal Feed page (`/signals`, in the sidebar and bottom nav) lists new signals newest first, filtered by kind and status (new, in pipeline, dismissed), with "Check for new signals". "Add to pipeline" turns a signal's company into a lead (source = the signal kind, the evidence in place of a job description, or links the lead it already has) that goes through the same noise gate, scoring, contact finding and drafting as a job-posting lead; "Dismiss" hides it. Nothing is sent without approval, as before.
 - [x] M49-C5: UI: a "Buying signals" panel on the lead page, a warmth chip on lead cards, and a "Fresh signals" card on the Overview that opens the feed. Mock data first, then live. Desktop and phone screenshots.
 
-## M50: Public tenders
-ui: true
-Public procurement notices are the clearest buying signal a consultancy can get: a buyer saying in writing what it wants done. All free and keyless.
-- [ ] M50-C1: A `public_tender` signal kind from the EU TED search API (v3) and Canada's CanadaBuys open tender notices, filtered by the keywords and CPV or category codes in `signals.yaml`, with buyer, deadline, value and link.
-- [ ] M50-C2: Tenders show in their own Overview list with the deadline; a tender can become a lead for drafting a capability note. Screenshots.
+## M50: Public tenders (removed)
+Built in #64, then taken out (owner decision, Dec 23, 2026): Pitchwire is built for the owner's own outbound, and the companies he targets don't post public tenders. Migration 027 stays in the history and 028 drops its column.
 
 ## M51: Founder LinkedIn posting, engagers become leads
 ui: true
 - [ ] M51-C1: Approved social posts can go to a named person's LinkedIn profile as well as the company page. Posting goes through Upload-Post (owner decision, Dec 23, 2026: free tier, then about $24 a month) as a second posting provider next to Ayrshare, which stays for agencies posting for many client profiles. The workspace picks one in Settings → Connections.
 - [ ] M51-C2: People who comment on, like or reshare the owner's posts become `post_engagement` signals in the feed within 48 hours. LinkedIn's API barely exposes engagers on personal posts, so they come from an engagement-monitoring service the workspace connects (Trigify or similar, owner-approved on Dec 23, 2026), with a pasted or uploaded list as the fallback.
 - [ ] M51-C3: An engager can be added to the pipeline like any signal; the draft is an email or a LinkedIn DM. DMs can't be sent through LinkedIn's API, so a DM draft is copied and sent by hand, and marked sent by a person.
+
+## M55: Model router: difficulty and security (next after M51)
+Owner decision, Dec 23, 2026: built straight after M51, ahead of M52. Both live in `services/llm.py`, which every model call already passes through.
+- [ ] M55-C1: Difficulty routing. Each call is routed to a model by its feature and input (size, task, whether it writes something a person will send), instead of a tier fixed in code. Routes are set in config, open-weight models (M45) can be one route, and every call's route and reason are recorded with its usage row.
+- [ ] M55-C2: Security screening. Untrusted text (postings, news, replies, web pages, engager lists) is screened for prompt-injection attempts before it reaches a model. A risky item is blocked or held for a person, never silently dropped, and every decision is logged and visible.
+- [ ] M55-C3: Tests use a labelled set of clean and malicious inputs, and the screen's catch rate and false alarms are reported by `make eval`.
 
 ## M52: CRM sync and booking (built with the owner, step by step)
 ui: true

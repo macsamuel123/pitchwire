@@ -236,3 +236,45 @@ def test_schema_at_008_matches_the_snapshot_M13_C4(tmp_path: Path) -> None:
         (Path(__file__).parent / "fixtures" / "schema_at_008.json").read_text(encoding="utf-8")
     )
     assert reflect(url) == snapshot
+
+
+# ── 027/028: tender deadline added then removed; rows survive both ways ───────
+
+
+def _seeded_roundtrip_028(url: str) -> None:
+    from sqlalchemy import text
+
+    migrate(url, "027")
+    engine = create_engine(url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO company_signals (workspace_id, company_name, company_key, kind,"
+                    " headline, summary, source, occurred_at, deadline, strength, dedupe_key,"
+                    " status, created_at) VALUES (1, 'Example Buyer', 'example buyer',"
+                    " 'funding', 'Raised', '', 'test', '2026-12-01 00:00:00+00:00',"
+                    " '2027-01-15 12:00:00+00:00', 60, 'k1', 'new', '2026-12-01 00:00:00+00:00')"
+                )
+            )
+        migrate(url)
+        cols = {c["name"] for c in inspect(engine).get_columns("company_signals")}
+        assert "deadline" not in cols
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT count(*) FROM company_signals")).scalar() == 1
+        downgrade(url, "027")
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT deadline FROM company_signals")).scalar() is None
+    finally:
+        engine.dispose()
+
+
+def test_028_seeded_roundtrip_sqlite(tmp_path: Path) -> None:
+    _seeded_roundtrip_028(f"sqlite:///{tmp_path / 'seeded.db'}")
+
+
+@pytest.mark.postgres
+def test_028_seeded_roundtrip_postgres(postgres: Engine) -> None:
+    url = postgres.url.render_as_string(hide_password=False)
+    downgrade(url)
+    _seeded_roundtrip_028(url)
