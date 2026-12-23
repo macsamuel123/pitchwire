@@ -3,6 +3,7 @@ import logging
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from dotenv import load_dotenv
 
@@ -16,6 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 import auth
 import runtime
+import tenancy
 from consultancy.loader import get_config
 from routers import (
     capabilities,
@@ -67,7 +69,7 @@ def _flag(name: str) -> bool:
     return os.environ.get(name, "false").strip().lower() == "true"
 
 
-async def scheduled_search(name: str = "cron:job_search") -> None:
+async def _scheduled_search_once(name: str = "cron:job_search") -> None:
     """One scheduled search cycle in its own run scope, so its spend is capped and traced."""
     try:
         with budget.run_scope(name):
@@ -78,7 +80,7 @@ async def scheduled_search(name: str = "cron:job_search") -> None:
         llm.flush()
 
 
-async def scheduled_followups(name: str = "cron:followups") -> None:
+async def _scheduled_followups_once(name: str = "cron:followups") -> None:
     """Draft the follow-ups that came due (M21-C6), in their own capped run."""
     import db as app_db
 
@@ -94,7 +96,7 @@ async def scheduled_followups(name: str = "cron:followups") -> None:
         llm.flush()
 
 
-async def scheduled_inbox(name: str = "cron:inbox") -> None:
+async def _scheduled_inbox_once(name: str = "cron:inbox") -> None:
     """Read new replies (M22-C5), in their own capped run."""
     import db as app_db
 
@@ -114,7 +116,7 @@ async def scheduled_inbox(name: str = "cron:inbox") -> None:
         llm.flush()
 
 
-async def scheduled_content(name: str = "cron:content") -> None:
+async def _scheduled_content_once(name: str = "cron:content") -> None:
     """Draft the next blog post when one is due (M24-C6), in its own capped run."""
     import db as app_db
 
@@ -134,13 +136,72 @@ async def scheduled_content(name: str = "cron:content") -> None:
         llm.flush()
 
 
+def active_workspaces() -> list[int]:
+    """Workspaces the scheduler works for (M41): workspace 1 always (self-hosting), and every
+    other workspace once its setup wizard is finished."""
+    from sqlalchemy import select
+
+    import db as app_db
+    import models
+
+    with app_db.SessionLocal() as session:
+        finished = session.execute(
+            select(models.WorkspaceSetting.workspace_id)
+            .where(models.WorkspaceSetting.section == "setup")
+            .execution_options(all_workspaces=True)
+        ).scalars()
+        ids = {tenancy.DEFAULT_WORKSPACE} | {
+            ws for ws in finished if workspace.setup_row_complete(session, ws)
+        }
+    return sorted(ids)
+
+
+async def _for_each_workspace(job: Any, name: str) -> None:
+    """Run one scheduled job for every active workspace, each on its own keys, settings and
+    spending caps. One workspace's failure is logged and never stops the others."""
+    for workspace_id in active_workspaces():
+        with tenancy.use(workspace_id):
+            try:
+                await job(name)
+            except Exception:
+                logger.exception("Scheduled %s failed for workspace %s", name, workspace_id)
+
+
+async def scheduled_search(name: str = "cron:job_search") -> None:
+    await _for_each_workspace(_scheduled_search_once, name)
+
+
+async def scheduled_followups(name: str = "cron:followups") -> None:
+    await _for_each_workspace(_scheduled_followups_once, name)
+
+
+async def scheduled_inbox(name: str = "cron:inbox") -> None:
+    await _for_each_workspace(_scheduled_inbox_once, name)
+
+
+async def scheduled_content(name: str = "cron:content") -> None:
+    await _for_each_workspace(_scheduled_content_once, name)
+
+
 def _mark_interrupted_runs() -> None:
     """A search run still queued or running at startup died with the last server (M14-C9)."""
+    from sqlalchemy import select
+
     import db as app_db
+    import models
 
     try:
         with app_db.SessionLocal() as session:
-            job_searcher.mark_interrupted_runs(session)
+            workspace_ids = [tenancy.DEFAULT_WORKSPACE]
+            try:
+                workspace_ids = (
+                    list(session.execute(select(models.Workspace.id)).scalars()) or workspace_ids
+                )
+            except SQLAlchemyError:
+                session.rollback()
+        for workspace_id in workspace_ids:
+            with tenancy.use(workspace_id), app_db.SessionLocal() as session:
+                job_searcher.mark_interrupted_runs(session)
     except SQLAlchemyError as exc:  # e.g. a database that isn't migrated yet
         logger.error("Could not check for interrupted runs: %s", exc)
 

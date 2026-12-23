@@ -208,6 +208,12 @@ def setup_complete(db: Session) -> bool:
     return bool(_rows(db).get(SETUP, {}).get("complete"))
 
 
+def setup_row_complete(db: Session, workspace_id: int) -> bool:
+    """Whether ``workspace_id`` finished setup, from any workspace's context (the scheduler)."""
+    with tenancy.use(workspace_id):
+        return setup_complete(db)
+
+
 def _upsert(db: Session, section: str, value: Any) -> None:
     now = datetime.now(timezone.utc)
     row = db.get(models.WorkspaceSetting, (tenancy.current(), section))

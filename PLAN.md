@@ -665,6 +665,11 @@ ui: false
 - [x] M40-C2: Keys and the mailbox are per workspace. Only workspace 1 (self-hosting) falls back to the server's env vars; every other workspace uses only what it saved, so the deployment's own keys are never used for someone else. AI and tracing clients are kept per key.
 - [x] M40-C3: `config.starter/` is a neutral template (placeholder company, broad categories, a simple fit score, the demo's compliance rules, no case studies, content off). Hosted deployments point CONSULTANCY_CONFIG at it, so a new workspace starts there and in the setup wizard.
 
+## M41: Scheduled jobs per workspace
+ui: false
+- [x] M41-C1: Job search, follow-ups, inbox reading and content drafting run once per active workspace (workspace 1 always; others once their setup is finished), each with that workspace's settings, keys and spending caps.
+- [x] M41-C2: A failure in one workspace's job is logged with the workspace id and never stops the others. Runs and usage from a job land in its workspace, and interrupted searches are marked in every workspace at startup.
+
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
 This is BRD M7 (R18). It adds a small labelled lead set and a config-driven script that compares models and prompts on scoring and pitch quality, with results sent to Langfuse.
