@@ -56,6 +56,8 @@ describe("rename and removals", () => {
       ":!frontend/lib/types.ts",
       ":!frontend/lib/mocks/api.ts",
       ":!frontend/lib/mocks/data.ts",
+      // M37: the landing page describes the M29 narrated videos.
+      ":!frontend/app/welcome/page.tsx",
     ]);
     expect(videoHits).toEqual([]);
   });
