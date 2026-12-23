@@ -6,6 +6,8 @@ const config: Config = {
     "./pages/**/*.{ts,tsx}",
     "./components/**/*.{ts,tsx}",
     "./app/**/*.{ts,tsx}",
+    // Colour tokens map to full class names in lib/signal-colors.ts; scan it so they are kept.
+    "./lib/**/*.{ts,tsx}",
   ],
   theme: {
     container: {

@@ -53,6 +53,9 @@ const ARGS: Record<string, unknown[]> = {
   "blacklist.remove": [1],
   "noiseGate.rules": [],
   "overview.get": [],
+  "settings.get": [],
+  "settings.update": ["brand", { app_name: "Acme Growth", logo_url: "", accent: "teal" }],
+  "settings.completeSetup": [],
   "capabilities.list": [],
   "capabilities.create": [
     {

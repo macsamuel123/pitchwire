@@ -1,4 +1,4 @@
-import type { Capability, OutreachWithLead, BlacklistEntry, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply, ResearchBrief, ContentPost, ContentTopic, ContentSlot, NoiseGateRules, NoiseGateLogEntry } from "../types";
+import type { Capability, OutreachWithLead, BlacklistEntry, PublicConfig, SpendSummary, FollowupDraft, SequenceTimeline, Reply, ResearchBrief, ContentPost, ContentTopic, ContentSlot, NoiseGateRules, NoiseGateLogEntry, WorkspaceSettings } from "../types";
 
 export { MOCK_LEADS, MOCK_SCORE, MOCK_STATS } from "./leads";
 
@@ -488,3 +488,300 @@ export const MOCK_PLAN: ContentSlot[] = [
     post_id: null,
   },
 ];
+
+/** Workspace settings for the Harborline demo, matching config.demo/ (M32). */
+export const MOCK_SETTINGS: WorkspaceSettings = {
+  "setup_complete": true,
+  "brand": {
+    "app_name": "Pitchwire",
+    "logo_url": "",
+    "accent": "blue"
+  },
+  "company": {
+    "name": "Harborline Analytics",
+    "tagline": "Operations and supply-chain analytics for distributors and 3PLs",
+    "website": "https://harborline.example",
+    "region": "CA",
+    "tone": "Plain, specific and practical. Lead with the operational problem, not the technology.",
+    "call_to_action": "",
+    "sender": {
+      "name": "Maya Okafor",
+      "email": "outreach@harborline.example",
+      "postal_address": "400-1 Harbour Lane, Vancouver, BC V6C 0A1, Canada"
+    },
+    "services": [
+      "Warehouse and fulfilment analytics",
+      "Demand forecasting and inventory optimisation",
+      "Transport and carrier performance reporting",
+      "Operations data platforms and dashboards"
+    ]
+  },
+  "targeting": {
+    "categories": [
+      {
+        "key": "WAREHOUSE_ANALYTICS",
+        "label": "Warehouse analytics",
+        "color": "teal",
+        "keywords": [
+          "warehouse management",
+          "WMS",
+          "pick accuracy",
+          "fulfilment",
+          "fulfillment",
+          "slotting"
+        ]
+      },
+      {
+        "key": "DEMAND_FORECASTING",
+        "label": "Demand forecasting",
+        "color": "violet",
+        "keywords": [
+          "demand planning",
+          "forecasting",
+          "S&OP",
+          "sales and operations planning"
+        ]
+      },
+      {
+        "key": "INVENTORY_OPTIMIZATION",
+        "label": "Inventory optimisation",
+        "color": "amber",
+        "keywords": [
+          "inventory optimization",
+          "safety stock",
+          "replenishment",
+          "stockouts"
+        ]
+      },
+      {
+        "key": "TRANSPORT_VISIBILITY",
+        "label": "Transport visibility",
+        "color": "cyan",
+        "keywords": [
+          "TMS",
+          "transportation management",
+          "carrier performance",
+          "freight",
+          "telematics"
+        ]
+      },
+      {
+        "key": "REPORTING_MODERNIZATION",
+        "label": "Reporting modernisation",
+        "color": "blue",
+        "keywords": [
+          "manual reporting",
+          "Excel reports",
+          "KPI dashboard",
+          "single source of truth"
+        ]
+      },
+      {
+        "key": "GENERAL_OPERATIONS",
+        "label": "General operations",
+        "color": "slate",
+        "keywords": [
+          "operations analytics",
+          "supply chain analytics"
+        ]
+      }
+    ],
+    "fallback_category": "GENERAL_OPERATIONS",
+    "job_titles": [
+      "Supply Chain Analyst",
+      "Operations Analyst",
+      "Inventory Analyst",
+      "Demand Planner",
+      "Logistics Data Analyst",
+      "Head of Operations Analytics"
+    ],
+    "keywords": [
+      "supply chain",
+      "logistics",
+      "distribution",
+      "warehouse",
+      "3PL",
+      "inventory"
+    ],
+    "technologies": [
+      "SQL",
+      "Python",
+      "dbt",
+      "Tableau",
+      "Looker",
+      "WMS",
+      "TMS",
+      "ERP"
+    ],
+    "regions": [
+      {
+        "country": "CA",
+        "location": "Vancouver"
+      },
+      {
+        "country": "CA",
+        "location": "Toronto"
+      },
+      {
+        "country": "US",
+        "location": "Seattle"
+      }
+    ],
+    "excluded_companies": [
+      "Harborline Analytics"
+    ],
+    "competitors": [
+      "Example Supply Chain Advisors",
+      "Example Logistics Consulting"
+    ]
+  },
+  "scoring": {
+    "active_pack": "operations_maturity",
+    "packs": [
+      {
+        "id": "operations_maturity",
+        "name": "Operations analytics maturity",
+        "label": "Ops maturity",
+        "scale": {
+          "min": 1,
+          "max": 5
+        },
+        "dimensions": [
+          {
+            "key": "data_integration",
+            "label": "Data integration",
+            "weight": 0.25,
+            "rubric": "How well does {{ company.name }} appear to connect its warehouse, transport and ERP data, judging from the {{ job.title }} posting? 1 = separate spreadsheets per system, 5 = one integrated, trusted model."
+          },
+          {
+            "key": "reporting_automation",
+            "label": "Reporting automation",
+            "weight": 0.2,
+            "rubric": "Score {{ dimension.label }}: 1 = reports rebuilt by hand, 5 = scheduled, governed dashboards with alerts."
+          },
+          {
+            "key": "forecasting_capability",
+            "label": "Forecasting capability",
+            "weight": 0.2,
+            "rubric": "Score {{ dimension.label }}: 1 = last year's sales copied forward, 5 = statistical forecasts reviewed by planners."
+          },
+          {
+            "key": "inventory_control",
+            "label": "Inventory control",
+            "weight": 0.2,
+            "rubric": "Score {{ dimension.label }}: 1 = blanket stock rules, 5 = per-SKU policies from demand and lead-time data."
+          },
+          {
+            "key": "analytics_team",
+            "label": "Analytics team",
+            "weight": 0.15,
+            "rubric": "Score {{ dimension.label }}: 1 = no dedicated analysts, 5 = an established team with clear ownership of operations data."
+          }
+        ],
+        "tiers": [
+          {
+            "min_total": 0,
+            "label": "Early"
+          },
+          {
+            "min_total": 40,
+            "label": "Developing"
+          },
+          {
+            "min_total": 70,
+            "label": "Established"
+          }
+        ]
+      }
+    ]
+  },
+  "compliance": {
+    "sender_region": "CA",
+    "regions": [
+      {
+        "key": "CA",
+        "law": "CASL",
+        "rules": [
+          {
+            "id": "ca-sender-identity",
+            "type": "require_sender_identity",
+            "summary": "Sender name and postal address in every email"
+          },
+          {
+            "id": "ca-unsubscribe",
+            "type": "require_unsubscribe_link",
+            "summary": "A working unsubscribe link in every email"
+          },
+          {
+            "id": "ca-unsubscribe-timing",
+            "type": "require_footer_text",
+            "summary": "Footer must include: within 10 business days"
+          },
+          {
+            "id": "ca-suppression",
+            "type": "suppression",
+            "summary": "Never email an address that unsubscribed"
+          },
+          {
+            "id": "ca-verified-email",
+            "type": "require_verified_email",
+            "summary": "Only verified addresses (valid)"
+          }
+        ]
+      },
+      {
+        "key": "US",
+        "law": "CAN-SPAM",
+        "rules": [
+          {
+            "id": "us-sender-identity",
+            "type": "require_sender_identity",
+            "summary": "Sender name and postal address in every email"
+          },
+          {
+            "id": "us-unsubscribe",
+            "type": "require_unsubscribe_link",
+            "summary": "A working unsubscribe link in every email"
+          },
+          {
+            "id": "us-suppression",
+            "type": "suppression",
+            "summary": "Never email an address that unsubscribed"
+          },
+          {
+            "id": "us-no-deceptive-subjects",
+            "type": "forbidden_phrases",
+            "summary": "Blocks phrases: RE:, FWD:, Final notice"
+          }
+        ]
+      },
+      {
+        "key": "EU",
+        "law": "GDPR",
+        "rules": [
+          {
+            "id": "eu-sender-identity",
+            "type": "require_sender_identity",
+            "summary": "Sender name and postal address in every email"
+          },
+          {
+            "id": "eu-unsubscribe",
+            "type": "require_unsubscribe_link",
+            "summary": "A working unsubscribe link in every email"
+          },
+          {
+            "id": "eu-suppression",
+            "type": "suppression",
+            "summary": "Never email an address that unsubscribed"
+          },
+          {
+            "id": "eu-daily-cap",
+            "type": "daily_send_cap",
+            "summary": "At most 25 emails a day"
+          }
+        ]
+      }
+    ],
+    "footer_template": "{{ company.name }} · {{ company.sender.postal_address }}. You received this because your company posted a role related to our work. Unsubscribe: {{ unsubscribe_url }} (takes effect within 10 business days)"
+  }
+};

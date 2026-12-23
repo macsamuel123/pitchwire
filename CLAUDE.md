@@ -149,7 +149,7 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
   - `test_migrations.py` must pass the upgrade/downgrade/upgrade roundtrip on SQLite and PostgreSQL.
   - A migration that drops or converts data states its data policy in its docstring and has a seeded-row test for both directions.
   - App code never calls `create_all`, which an AST test enforces.
-- INV-15 [M1]: The existing UI layout is preserved: the same routes plus `/spend` and `/content` (M24), the sidebar and bottom nav, and the same components and styling classes. Only the wording changes.
+- INV-15 [M1]: The existing UI layout is preserved: the same routes plus `/spend`, `/content` (M24) and the `/setup` wizard (M32), the sidebar and bottom nav, and the same components and styling classes. Only the wording changes.
   - Client code reaches the backend only through `frontend/lib/api.ts`, which calls the `/api/backend` proxy from M4 onwards.
   - Config colours map through `lib/signal-colors.ts`, never through dynamically built class names.
   - Any UI change ships with refreshed desktop and phone Playwright screenshots (from M3).

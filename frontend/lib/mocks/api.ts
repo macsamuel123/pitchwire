@@ -7,7 +7,7 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
+import type { BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus, WorkspaceSettings, EditableSettings, SettingsSectionKey } from "../types";
 import {
   MOCK_BLACKLIST,
   MOCK_NOISE_LOG,
@@ -25,6 +25,7 @@ import {
   MOCK_RESEARCH,
   MOCK_SCORE,
   MOCK_SPEND,
+  MOCK_SETTINGS,
   mockSequence,
 } from "./data";
 import { mockStages } from "./leads";
@@ -42,6 +43,7 @@ let content: ContentPost[] = structuredClone(MOCK_CONTENT);
 let topics: ContentTopic[] = structuredClone(MOCK_TOPIC_PROPOSALS);
 let plan: ContentSlot[] = structuredClone(MOCK_PLAN);
 let blacklist: BlacklistEntry[] = structuredClone(MOCK_BLACKLIST);
+let settings: WorkspaceSettings = structuredClone(MOCK_SETTINGS);
 const noiseLog: NoiseGateLogEntry[] = structuredClone(MOCK_NOISE_LOG);
 const stopped = new Map<number, string>();
 
@@ -58,6 +60,7 @@ export function resetMocks(): void {
   topics = structuredClone(MOCK_TOPIC_PROPOSALS);
   plan = structuredClone(MOCK_PLAN);
   blacklist = structuredClone(MOCK_BLACKLIST);
+  settings = structuredClone(MOCK_SETTINGS);
   stopped.clear();
 }
 
@@ -360,6 +363,18 @@ export const mockApi: Api = {
   noiseGate: {
     log: async () => resolve([...noiseLog]),
     rules: async () => resolve(MOCK_NOISE_RULES),
+  },
+
+  settings: {
+    get: async () => resolve(structuredClone(settings)),
+    update: async <K extends SettingsSectionKey>(section: K, value: EditableSettings[K]) => {
+      settings = { ...settings, [section]: structuredClone(value) };
+      return resolve(structuredClone(settings));
+    },
+    completeSetup: async () => {
+      settings = { ...settings, setup_complete: true };
+      return resolve(structuredClone(settings));
+    },
   },
 
   overview: {
