@@ -34,6 +34,7 @@ def test_m31_c1_the_seed_fills_every_page(seeded: TestClient, db: Session) -> No
     assert calendar["posts"][0]["social"] and calendar["posts"][0]["media"]
     assert len(calendar["plan"]) == 4 and len(calendar["proposals"]) == 2
     assert len(seeded.get("/blacklist/").json()) == 4
+    assert seeded.get("/settings/").json()["setup_complete"] is True
 
 
 def test_m31_c2_seeded_copy_is_fictional_and_free_of_placeholders(

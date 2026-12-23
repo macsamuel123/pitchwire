@@ -107,6 +107,26 @@ Steps, each approved by a person: the model writes a script; you edit and approv
 
 The connection string is the `PUBLISH_DATABASE_URL` secret, and `postgres` must be listed under `allowed_providers.publishing` in `compliance.yaml`. Create the table once with `docs/publish_table.sql` (in Supabase: SQL Editor, paste, Run). Publishing twice changes nothing; Unpublish deletes the row. If a live post is edited, the site keeps showing the last published version until the post is approved and published again.
 
+### `brand` (optional)
+
+How the dashboard and pitch decks look. Usually set in Settings → Brand or the setup wizard.
+
+| Key | Meaning |
+|---|---|
+| `app_name` | Product name in the sidebar, browser tab and decks (default `Pitchwire`, 40 characters max) |
+| `logo_url` | A PNG, JPEG, WebP or SVG data URL under about 200 KB, or an https URL; empty for the initial-letter badge |
+| `accent` | A colour token from `shared/color-tokens.json` (default `blue`) |
+
+## Settings saved in the dashboard
+
+Brand, company, targeting and scoring can also be edited in Settings (or the setup wizard).
+Saved sections are stored in the database and laid over these files when the app starts; the
+result is checked exactly like the files, so a save that would break the config is refused.
+Compliance can only be changed in `compliance.yaml`.
+
+- `python -m cli.settings export --out my-config` writes all five files with the saved settings applied.
+- `python -m cli.settings reset company` forgets one saved section, so the file's values apply again.
+
 ## case_studies.json
 
 A JSON list. Each case study:

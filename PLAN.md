@@ -618,9 +618,10 @@ Owner decisions: each company forks and deploys its own copy (Vercel for the das
 
 ## M33: Settings stored in the database
 ui: false
-- [ ] M33-C1: A migration adds `workspace_settings` (one row per section, JSON value, updated_at) with a working downgrade. `get_config()` overlays saved sections on the YAML and validates the result with `consultancy/schema.py`; YAML stays the starting point.
-- [ ] M33-C2: `GET /settings/`, `PUT /settings/{brand|company|targeting|scoring}` (422 with the schema's message on invalid input, cache reset on success) and `POST /settings/setup-complete`. Compliance is returned read-only; there is no route to change it.
-- [ ] M33-C3: `brand` is added to the company schema (app name, logo as a data URL under 200 KB or https URL, accent token). `make export-config` writes the saved settings back to YAML.
+Saved sections are fragments of their config file; startup lays them over the YAML and a save is checked against the whole config first. Settings that no longer fit the files stop startup with a message naming the section and `python -m cli.settings reset <section>`.
+- [x] M33-C1: A migration adds `workspace_settings` (one row per section, JSON value, updated_at) with a working downgrade. `get_config()` overlays saved sections on the YAML and validates the result with `consultancy/schema.py`; YAML stays the starting point.
+- [x] M33-C2: `GET /settings/`, `PUT /settings/{brand|company|targeting|scoring}` (422 with the schema's message on invalid input, cache reset on success) and `POST /settings/setup-complete`. Compliance is returned read-only; there is no route to change it.
+- [x] M33-C3: `brand` is added to the company schema (app name, logo as a data URL under 200 KB or https URL, accent token). `make export-config` writes the saved settings back to YAML.
 
 ## M34: Apply the brand
 ui: true

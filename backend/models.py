@@ -629,3 +629,14 @@ class ContentMedia(Base):
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class WorkspaceSetting(Base):
+    """One section of the settings saved in the dashboard (M33): brand, company, targeting,
+    scoring, or setup. The value is JSON laid over the config files when they load."""
+
+    __tablename__ = "workspace_settings"
+
+    section: Mapped[str] = mapped_column(String(32), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

@@ -77,3 +77,21 @@ test("M20-C1 / M20-C5: a CSV import goes through the proxy, and Verify checks th
   await page.getByTestId("verify-email").click();
   await expect(page.getByTestId("verification-badge")).toHaveAttribute("data-status", "valid");
 });
+
+test("M33-C1: a setting saved in Settings is still there after a reload (real backend)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings#targeting");
+  const titles = page.getByTestId("job-titles");
+  await titles.getByRole("textbox").fill("Returns Manager");
+  await titles.getByRole("textbox").press("Enter");
+  await page.getByTestId("save").click();
+  await expect(page.getByTestId("saved")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("job-titles").getByTestId("list-chip").last()).toContainText("Returns Manager");
+
+  // The backend refuses an invalid save and the page says why.
+  await page.getByTestId("tab-company").click();
+  await page.getByTestId("sender-email").fill("not-an-email");
+  await page.getByTestId("save").click();
+  await expect(page.getByTestId("save-bar")).toContainText("valid sender email");
+});
