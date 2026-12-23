@@ -667,3 +667,15 @@ test("M34-C1: a saved brand changes the sidebar, the tab title and the accent co
   await expect(active).toHaveCSS("background-color", "rgb(13, 148, 136)");
   await page.screenshot({ path: `${SHOTS}/brand-applied-desktop.png`, fullPage: true });
 });
+
+test("M35-C1: Settings → Team lists the owner and teammates and adds one (mock)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings#team");
+  await expect(page.getByTestId("team-member")).toHaveCount(2);
+  await page.getByTestId("team-name").fill("Ana Ruiz");
+  await page.getByTestId("team-email").fill("ana@harborline.example");
+  await page.getByTestId("team-password").fill("starting-password-1");
+  await page.getByTestId("team-add").click();
+  await expect(page.getByTestId("team-member")).toHaveCount(3);
+  await page.screenshot({ path: `${SHOTS}/settings-team-desktop.png`, fullPage: true });
+});

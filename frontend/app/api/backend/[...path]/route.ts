@@ -4,8 +4,12 @@
  * The browser calls /api/backend/<path>. This handler forwards the method, query string and
  * body to BACKEND_URL and adds `Authorization: Bearer <API_TOKEN>`. Both variables are read
  * on the server only, so the token never reaches the client bundle.
+ *
+ * From M35 a request is forwarded only with a signed-in session; otherwise it gets 401 and the
+ * backend is never called.
  */
 import { NextRequest } from "next/server";
+import { sessionFor } from "@/lib/auth/server";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +21,9 @@ type Context = { params: Promise<{ path: string[] }> };
 
 async function proxy(request: NextRequest, context: Context): Promise<Response> {
   const { path } = await context.params;
+  if (!(await sessionFor(request.headers))) {
+    return Response.json({ detail: "Sign in first" }, { status: 401 });
+  }
   const backend = process.env.BACKEND_URL;
   const token = process.env.API_TOKEN;
   if (!backend || !token) {

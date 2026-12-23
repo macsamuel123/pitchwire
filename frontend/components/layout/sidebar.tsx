@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/ui/brand-mark";
+import { AccountMenu } from "@/components/layout/account-menu";
 import {
   LayoutDashboard,
   ListFilter,
@@ -111,6 +112,7 @@ export function Sidebar() {
           <p className="text-[10px] text-apple-subtext leading-snug mt-0.5 line-clamp-2">{config.company.tagline}</p>
         </div>
       )}
+      <AccountMenu />
     </aside>
   );
 }

@@ -1,3 +1,4 @@
+import { mkdirSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -19,6 +20,11 @@ export const BACKEND_PORT = 8100;
 export const BACKEND_URL = `http://localhost:${BACKEND_PORT}`;
 // A throwaway token for e2e only. The live frontend passes it to the backend from the server.
 export const E2E_API_TOKEN = "e2e-token-0123456789abcdef0123456789";
+// Login (M35): a throwaway secret and a fresh SQLite auth database per run.
+const E2E_AUTH_SECRET = "e2e-auth-secret-0123456789abcdef0123456789";
+mkdirSync(`${process.cwd()}/e2e/.tmp`, { recursive: true });
+const E2E_AUTH_DB = `${process.cwd()}/e2e/.tmp/auth-${Date.now()}.db`;
+export const OWNER_STATE = "e2e/.auth/owner.json";
 
 const frontend = (port: number, env: Record<string, string>) => ({
   command: `npm run build && npx next start -p ${port}`,
@@ -39,7 +45,16 @@ const webServer =
           timeout: 120_000,
           reuseExistingServer: false,
         },
-        frontend(LIVE_PORT, { NEXT_PUBLIC_USE_MOCKS: "", BACKEND_URL, API_TOKEN: E2E_API_TOKEN }),
+        frontend(LIVE_PORT, {
+          NEXT_PUBLIC_USE_MOCKS: "",
+          BACKEND_URL,
+          API_TOKEN: E2E_API_TOKEN,
+          BETTER_AUTH_SECRET: E2E_AUTH_SECRET,
+          BETTER_AUTH_URL: `http://localhost:${LIVE_PORT}`,
+          AUTH_DATABASE_URL: `file:${E2E_AUTH_DB}`,
+          // The tests sign in many times from one address; production keeps the limit on.
+          AUTH_RATE_LIMIT: "off",
+        }),
       ];
 
 export default defineConfig({
@@ -56,9 +71,16 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${MOCK_PORT}` },
     },
     {
+      // Creates the owner account once and saves its session for the live tests (M35).
+      name: "live-setup",
+      testMatch: /auth\.setup\.ts/,
+      use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${LIVE_PORT}` },
+    },
+    {
       name: "live",
       testMatch: /live\.spec\.ts/,
-      use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${LIVE_PORT}` },
+      dependencies: ["live-setup"],
+      use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${LIVE_PORT}`, storageState: OWNER_STATE },
     },
   ],
   webServer,

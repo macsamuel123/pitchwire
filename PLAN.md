@@ -629,8 +629,8 @@ ui: true
 
 ## M35: Login with Better Auth
 ui: true
-- [ ] M35-C1: Better Auth in Next.js with its tables in Neon (email and password, optional Google). The first sign-up becomes the owner and sign-up then closes; the owner can invite by email.
-- [ ] M35-C2: Every page except `/login` needs a session, and the proxy forwards to the backend only with a session (it still adds `API_TOKEN`). Tests cover signed-out redirects and the proxy refusing without a session.
+- [x] M35-C1: Better Auth in Next.js with its tables in Neon (email and password; SQLite file for local runs). The first sign-up becomes the owner and sign-up then closes; the owner adds teammates with a starting password and removes them in Settings → Team (owner decision: no email invites, so no mail setup is needed on the frontend). Sign-in attempts are rate-limited per visitor.
+- [x] M35-C2: Every page except `/login` needs a session, and the proxy forwards to the backend only with a session (it still adds `API_TOKEN`). Tests cover signed-out redirects and the proxy refusing without a session.
 
 ## M36: First run and the deploy guide
 ui: true

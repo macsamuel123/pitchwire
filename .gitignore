@@ -50,3 +50,7 @@ backend/static/decks/*.html
 # Local SQLite databases and scratch files from manual testing
 backend/pw.db
 backend/*.db
+frontend/e2e/.auth/
+# Login databases for local runs and the demo (M35)
+frontend/.auth.db*
+backend/demo-auth.db*

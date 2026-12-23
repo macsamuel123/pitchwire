@@ -7,7 +7,7 @@ nothing is charged.
 ## What you need
 
 - Python 3.11
-- Node.js 20 or newer (with npm)
+- Node.js 22 or newer (with npm)
 - Git
 
 ## Steps
@@ -39,7 +39,8 @@ nothing is charged.
    python scripts/demo.py
    ```
 
-   (or `make demo` where `make` is installed). Open http://localhost:3000.
+   (or `make demo` where `make` is installed). Open http://localhost:3000 and sign in with
+   `maya@harborline.example` / `harborline-demo` (a fictional demo account the script creates).
 
    Ports in use? `python scripts/demo.py --backend-port 8010 --frontend-port 3010`.
 

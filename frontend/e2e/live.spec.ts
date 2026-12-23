@@ -95,3 +95,76 @@ test("M33-C1: a setting saved in Settings is still there after a reload (real ba
   await page.getByTestId("save").click();
   await expect(page.getByTestId("save-bar")).toContainText("valid sender email");
 });
+
+const OWNER = { email: "maya@harborline.example", password: "correct-horse-battery-1" };
+
+test("M35-C2: signed out, pages send you to sign in and the proxy refuses", async ({ browser, baseURL }) => {
+  const anon = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const page = await anon.newPage();
+  await page.goto("/leads");
+  await expect(page).toHaveURL(/\/login\?next=%2Fleads$/);
+  await expect(page.getByTestId("login-title")).toHaveText("Sign in");
+  expect((await anon.request.get("/api/backend/leads/")).status()).toBe(401);
+  expect((await anon.request.get("/api/account/team")).status()).toBe(401);
+
+  // Sign-up is closed after the owner.
+  const signUp = await anon.request.post("/api/auth/sign-up/email", {
+    data: { name: "Eve", email: "eve@elsewhere.example", password: "another-password-1" },
+    headers: { origin: baseURL ?? "" },
+  });
+  expect(signUp.status()).toBe(403);
+
+  await page.getByTestId("login-email").fill(OWNER.email);
+  await page.getByTestId("login-password").fill("wrong-password-1");
+  await page.getByTestId("login-submit").click();
+  await expect(page.getByTestId("login-error")).toBeVisible();
+  await page.screenshot({ path: "e2e/__screenshots__/login-desktop.png" });
+  await page.getByTestId("login-password").fill(OWNER.password);
+  await page.getByTestId("login-submit").click();
+  await expect(page).toHaveURL(/\/leads$/);
+  await expect(page.getByTestId("account-menu")).toContainText(OWNER.email);
+  await anon.close();
+});
+
+test("M35-C1: the owner adds a teammate who can sign in, then removes them", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings#team");
+  await expect(page.getByTestId("team-member")).toHaveCount(1);
+  await page.getByTestId("team-name").fill("Theo Lam");
+  await page.getByTestId("team-email").fill("theo@harborline.example");
+  await page.getByTestId("team-password").fill("starting-password-1");
+  await page.getByTestId("team-add").click();
+  await expect(page.getByTestId("team-member")).toHaveCount(2);
+
+  const theo = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const theoPage = await theo.newPage();
+  await theoPage.goto("/login");
+  await theoPage.getByTestId("login-email").fill("theo@harborline.example");
+  await theoPage.getByTestId("login-password").fill("starting-password-1");
+  await theoPage.getByTestId("login-submit").click();
+  await expect(theoPage).toHaveURL(/\/$/);
+  // A teammate sees the team but can't change it.
+  await theoPage.goto("/settings#team");
+  await expect(theoPage.getByTestId("team-member")).toHaveCount(2);
+  await expect(theoPage.getByTestId("team-add")).toHaveCount(0);
+
+  await page.getByTestId("team-remove").click();
+  await expect(page.getByTestId("team-member")).toHaveCount(1);
+  expect((await theo.request.get("/api/backend/leads/")).status()).toBe(401);
+  await theo.close();
+});
+
+test("M35-C2: sign out ends the session", async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const page = await ctx.newPage();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/login");
+  await page.getByTestId("login-email").fill(OWNER.email);
+  await page.getByTestId("login-password").fill(OWNER.password);
+  await page.getByTestId("login-submit").click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByTestId("sign-out").click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect((await ctx.request.get("/api/backend/leads/")).status()).toBe(401);
+  await ctx.close();
+});

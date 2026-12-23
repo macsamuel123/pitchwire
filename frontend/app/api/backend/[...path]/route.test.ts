@@ -1,11 +1,20 @@
 // @vitest-environment node
 import { NextRequest } from "next/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// M35: the proxy forwards only for a signed-in session. These tests control the session.
+const session = vi.hoisted(() => ({ current: { user: { id: "u1" } } as unknown }));
+vi.mock("@/lib/auth/server", () => ({ sessionFor: async () => session.current }));
+
 import { GET, POST } from "./route";
 
 const TOKEN = "proxy-test-token-0123456789abcdef0123";
 
 describe("backend proxy", () => {
+  beforeEach(() => {
+    session.current = { user: { id: "u1" } };
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
@@ -62,6 +71,17 @@ describe("backend proxy", () => {
       params: Promise.resolve({ path: ["leads"] }),
     });
     expect(response.status).toBe(500);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("M35-C2: without a session it answers 401 and never calls the backend", async () => {
+    vi.stubEnv("BACKEND_URL", "http://backend.internal:8000");
+    vi.stubEnv("API_TOKEN", TOKEN);
+    session.current = null;
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const request = new NextRequest("http://localhost:3000/api/backend/leads/");
+    const response = await GET(request, { params: Promise.resolve({ path: ["leads"] }) });
+    expect(response.status).toBe(401);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
