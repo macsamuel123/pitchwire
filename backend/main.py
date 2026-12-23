@@ -56,6 +56,7 @@ from services import (
     workspace,
 )
 from services.errors import IllegalTransition, ProviderError
+from tenancy import WorkspaceMiddleware
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -281,6 +282,8 @@ async def _illegal_transition(request: Request, exc: IllegalTransition) -> JSONR
 
 _extra_origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 
+# The workspace for each request (M39), from the X-Workspace-Id header the proxy sends.
+app.add_middleware(WorkspaceMiddleware)  # type: ignore[arg-type]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[

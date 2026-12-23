@@ -55,6 +55,7 @@ shared/color-tokens.json      allowed colour tokens (read by the Pydantic schema
 backend/
   main.py                     app factory, routers, config load at startup, scheduler behind SCHEDULER_ENABLED
   auth.py                     API_TOKEN bearer check (all routes except /health, /unsubscribe)
+  tenancy.py                  current workspace (X-Workspace-Id, default 1), Tenant mixin, automatic per-workspace query filter (M39)
   db.py, db_types.py          engine/session; portable Embedding type (pgvector | JSON)
   models.py, schemas.py       SQLAlchemy models; Pydantic API schemas
   consultancy/                schema.py, loader.py (get_config; relative paths resolve against the repo root), check.py, seed.py
@@ -161,6 +162,7 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
 - INV-18 [M4]: Every backend route except `GET /health` and `GET /unsubscribe` requires `Authorization: Bearer <API_TOKEN>`, compared with `hmac.compare_digest`. `API_TOKEN` is read only on the server, never through a `NEXT_PUBLIC_*` variable, and never appears in the client bundle. Startup refuses a missing or short token outside dev with fakes. New routes inherit the guard; a test walks `app.routes`.
 - INV-19 [M35]: People sign in with Better Auth (`frontend/lib/auth/`), with accounts in the deployment's own database. The `/api/backend` proxy and `/api/account/*` forward or answer only with a valid session (401 otherwise); the middleware sends pages without a session cookie to `/login`. The first account created from the browser becomes the owner; after that, sign-up through `/api/auth` works only with the workspace's current invite link (one link, made, replaced or revoked by the owner, expiring after 7 days), and only the owner adds or removes teammates or manages the link (M37). `BETTER_AUTH_SECRET` never uses a `NEXT_PUBLIC_*` name. Mock mode skips the page redirect but never the proxy check.
 - INV-20 [M38]: Provider keys and mailbox settings are read only through `credentials.get(name)` (a value saved in Settings → Connections, else the env var). Saved values are encrypted with `SECRETS_KEY`, never returned to the browser (only whether they're set and the last four characters of secrets), and a saved server (SMTP, IMAP, publish database, Langfuse host) must resolve to a public address.
+- INV-21 [M39]: Every table holding a workspace's data uses the `Tenant` mixin (`workspace_id`), and ORM queries are filtered to the current workspace by `tenancy` automatically. Never bypass it with raw SQL on tenant tables; only code that must see every workspace (the scheduler, migrations) passes `execution_options(all_workspaces=True)`. The backend trusts `X-Workspace-Id` only behind the API token; the proxy derives it from the signed-in session.
 
 ## Conventions
 - **Python:** ruff (format and lint, line length 100) and mypy on `backend/`. All public functions have type hints. Use `snake_case` for modules and functions and `PascalCase` for Pydantic and SQLAlchemy models. Routers stay thin, and logic lives in `services/`. Services raise domain exceptions, and routers map them to status codes:

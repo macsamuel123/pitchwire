@@ -653,6 +653,12 @@ ui: true
 - [x] M38-C3: The mailbox (SMTP over SSL, IMAP optional) is used for sending and reading replies. Ports must be 1–65535; servers must be names, and saved SMTP, IMAP, publish-database and Langfuse hosts must resolve to public addresses.
 - [x] M38-C4: Test signs in to the mailbox (SMTP, then IMAP) and checks the Claude and OpenAI keys with a free call, sending and spending nothing. The setup wizard gains "Connect your mailbox" and "Add your Claude key" steps, both skippable.
 
+## M39: Workspaces in the database
+ui: false
+- [x] M39-C1: Migration 023 adds `workspaces` (workspace 1 "Default" holds every existing row) and `workspace_id` (foreign key, cascade, index) on every tenant table. Uniqueness that was global (lead dedupe key, case-study id, sequence name, suppression, email verification, inbox message id, post slug) becomes per workspace. Downgrade keeps workspace 1 only (seeded roundtrip on SQLite and Postgres).
+- [x] M39-C2: Every ORM read, update and delete on a tenant model is filtered to the current workspace automatically, and new rows take it by default; the same company can be a lead in two workspaces.
+- [x] M39-C3: The current workspace comes from `X-Workspace-Id` (sent by the proxy from M42; workspace 1 when absent). A malformed header is 404; an unknown workspace is 404, checked only after the token. A test fills workspace 1 with the whole demo and reads every GET route as another workspace without seeing any of it.
+
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
 This is BRD M7 (R18). It adds a small labelled lead set and a config-driven script that compares models and prompts on scoring and pitch quality, with results sent to Langfuse.
