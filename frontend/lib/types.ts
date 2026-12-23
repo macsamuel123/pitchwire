@@ -37,6 +37,12 @@ export interface Lead {
   contact_country?: string | null; // ISO 3166-1 alpha-2
   blacklisted_as?: string | null; // the blacklist entry this company now matches
   email_verification?: EmailVerification | null; // for contact_email; detail endpoint only
+  /** Stacked buying signals on this company, 0-100, decayed over time (M49). */
+  warmth?: number | null;
+  /** The kinds of signal behind the warmth, e.g. "funding" (M49). */
+  signal_kinds?: string[];
+  /** How many signals the warmth comes from (M49). */
+  signal_count?: number;
   created_at: string;
   updated_at: string | null;
 }
@@ -740,4 +746,33 @@ export interface ChatSummary {
 
 export interface Chat extends ChatSummary {
   messages: ChatMessage[];
+}
+
+// ── Buying signals (M49) ─────────────────────────────────────────────────────
+
+/** One buying event at a company: a job posting, funding round, new technology, new leader or news. */
+export interface CompanySignal {
+  id: number;
+  company_name: string;
+  company_domain: string | null;
+  /** job_posting | funding | tech_adoption | leadership_hire | company_news (more may come). */
+  kind: string;
+  headline: string;
+  summary: string;
+  /** Where it came from, e.g. "sec_edgar", "serpapi_news", "theirstack". */
+  source: string;
+  url: string | null;
+  occurred_at: string;
+  /** Weight when it happened, 0-100. */
+  strength: number;
+  /** Weight today after the half-life, 0-100. */
+  weight_now: number;
+  lead_id: number | null;
+}
+
+export interface SignalRefreshResult {
+  found: number;
+  new: number;
+  leads_created: number;
+  skipped_sources: string[];
 }

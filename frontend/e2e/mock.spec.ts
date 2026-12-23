@@ -410,6 +410,37 @@ test("M24-C5: draft, edit and approve a post on mock data", async ({ page }) => 
   await expect(page.getByTestId("post-status")).toHaveText("Approved");
 });
 
+test("M49-C5: buying signals show on the Overview, the lead cards and the lead page (mock)", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const fresh = page.getByTestId("fresh-signals");
+  await expect(fresh.getByTestId("fresh-signal")).toHaveCount(7);
+  await expect(fresh.getByTestId("fresh-signal").first()).toContainText("Northwind Cold Chain");
+  await fresh.getByTestId("signals-refresh").click();
+  await expect(fresh.getByTestId("signals-refresh-result")).toContainText("Found 7");
+  await page.screenshot({ path: `${SHOTS}/overview-signals-desktop.png` });
+
+  await page.goto("/leads");
+  const riverbend = page.locator(".apple-card", { hasText: "Riverbend Foods Distribution" }).first();
+  await expect(riverbend.getByTestId("warmth-chip")).toHaveAttribute("data-tier", "hot");
+  await expect(riverbend.getByTestId("warmth-chip")).toContainText("3 signals");
+
+  await page.goto("/leads/1");
+  const panel = page.getByTestId("buying-signals");
+  await expect(panel.getByTestId("buying-signal")).toHaveCount(3);
+  await expect(panel.getByTestId("buying-signal").first()).toHaveAttribute("data-kind", "job_posting");
+  await expect(panel).toContainText("Raised a $14M Series B");
+  await panel.scrollIntoViewIfNeeded();
+  await panel.screenshot({ path: `${SHOTS}/lead-signals-desktop.png` });
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/leads/1");
+  await phonePage.getByTestId("buying-signals").scrollIntoViewIfNeeded();
+  await phonePage.getByTestId("buying-signals").screenshot({ path: `${SHOTS}/lead-signals-phone.png` });
+  await phone.close();
+});
+
 test("M44-C1: the content assistant drafts, edits the open post and shows its steps (mock)", async ({ page, browser, baseURL }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/content");

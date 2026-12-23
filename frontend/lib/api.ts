@@ -41,6 +41,8 @@ import type {
   SettingsSectionKey,
   Chat,
   ChatSummary,
+  CompanySignal,
+  SignalRefreshResult,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
 import { mockApi } from "./mocks/api";
@@ -410,6 +412,19 @@ export const liveApi = {
 
     approveVideo: (id: number): Promise<ContentMedia> =>
       request(`/content/media/${id}/final`, { method: "POST" }),
+  },
+
+  // ── Buying signals (M49) ────────────────────────────────────────────────────
+
+  signals: {
+    /** The newest signals across all companies, for the Overview. */
+    recent: (limit = 8): Promise<CompanySignal[]> => request(`/signals/?limit=${limit}`),
+
+    /** Every signal on a lead's company, newest first. */
+    forLead: (leadId: number): Promise<CompanySignal[]> => request(`/signals/lead/${leadId}`),
+
+    /** Check every signal source now. */
+    refresh: (): Promise<SignalRefreshResult> => request("/signals/refresh", { method: "POST" }),
   },
 
   // ── Content assistant (M44) ─────────────────────────────────────────────────

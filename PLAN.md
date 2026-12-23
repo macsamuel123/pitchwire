@@ -767,3 +767,33 @@ Context engineering: decide what each agent call sees, within a budget, and keep
 - **Rewriting git history.** Squashing to one commit before the repo goes public is an owner action (BRD R20), done after M13.
 - **Visual redesign.** Layout, components and styling stay. The only additions are the `/spend` and `/content` pages.
 - **A "LinkedIn-ready" README.** M17 builds the README, but how it reads is the owner's judgement and is not tested.
+
+## M49: Buying signals beyond job postings
+ui: true
+Owner decisions (Dec 23, 2026): job postings are one signal among many; add funding rounds, tech-stack changes, and company news with leadership hires, using only free sources or ones Pitchwire already connects to (SEC EDGAR, SerpApi, TheirStack), favouring what matters to consultancies. Website visitors and paid data are out for now. Open-weight models are the owner's direction from now on, so signal extraction goes through `llm.py` with the fast tier and works on any provider.
+- [ ] M49-C1: A `company_signals` table (per workspace): company, domain, kind (`job_posting | funding | tech_adoption | leadership_hire | company_news`), headline, summary, source, url, occurred_at, strength and a dedupe key, so the same event from two sources or two runs is stored once. Downgrade drops it.
+- [ ] M49-C2: Sources, each behind `paid_api` (counted and capped) and the allow-list: SEC EDGAR Form D filings for US funding (free, no key, a descriptive User-Agent from config), SerpApi Google News for funding, leadership hires and company news (queries from `signals.yaml`, extracted to structured events by the fast model), and TheirStack company search for recent adopters of the technologies in `signals.yaml`. A source without its key is skipped, never an error.
+- [ ] M49-C3: Warmth: each company's signals add up with a half-life (default 30 days, set in `signals.yaml`), weighted by kind; a lead shows its warmth and the signals behind it, newest first. Stacked signals on one company rank above a single one.
+- [ ] M49-C4: A strong enough signal on a company with no lead creates one (source = the signal kind, evidence in place of a job description) that goes through the same noise gate, scoring, contact finding and drafting as a job-posting lead. Nothing is sent without approval, as before.
+- [ ] M49-C5: UI: a "Buying signals" panel on the lead page, a warmth chip and signal filter on the Leads list, and a "Fresh signals" card on the Overview. Mock data first, then live. Desktop and phone screenshots.
+
+## M50: Public tenders
+ui: true
+Public procurement notices are the clearest buying signal a consultancy can get: a buyer saying in writing what it wants done. All free and keyless.
+- [ ] M50-C1: A `public_tender` signal kind from the EU TED search API (v3) and Canada's CanadaBuys open tender notices, filtered by the keywords and CPV or category codes in `signals.yaml`, with buyer, deadline, value and link.
+- [ ] M50-C2: Tenders show in their own Overview list with the deadline; a tender can become a lead for drafting a capability note. Screenshots.
+
+## M51: Founder LinkedIn posting, engagers become leads
+ui: true
+- [ ] M51-C1: Approved social posts can go to a named person's LinkedIn profile as well as the company page (through the posting service the workspace already connects).
+- [ ] M51-C2: People who comment on or reshare the company's posts within 48 hours become `post_engagement` signals; where LinkedIn's API doesn't expose engagers, a pasted or uploaded list works the same way.
+
+## M52: CRM sync and booking (built with the owner, step by step)
+ui: true
+The owner wants to build this one hands-on to learn it, so it is paired: each step is explained and the owner writes or runs it, with a "try to break it" check after each.
+- [ ] M52-C1: HubSpot sync: approved and sent leads create or update a company, a contact and a deal; replies and status changes update them. One-way to start, idempotent, retried safely.
+- [ ] M52-C2: A booking link (the workspace's own scheduling URL) in drafts, and a positive reply marks the lead ready to book.
+
+## M53: Attribution
+ui: true
+- [ ] M53-C1: Every reply, meeting and deal is traced back to the signals and posts that came before it; a report shows which signal kinds and sources produce replies, not just leads.

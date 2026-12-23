@@ -32,10 +32,20 @@ import {
 import { mockStages } from "./leads";
 import { accentHex } from "../signal-colors";
 import { emptyRefs, mockAgent } from "./agent";
+import { MOCK_SIGNALS, warmthOf } from "./signals";
 
 const MOCK_QUERIES = ["supply chain analyst", "demand planner", "warehouse operations analyst"];
 
-let leads: Lead[] = structuredClone(MOCK_LEADS);
+/** Mock leads carry the warmth of their company's signals (M49). */
+function withSignals(list: Lead[]): Lead[] {
+  return list.map((l) => {
+    const own = MOCK_SIGNALS.filter((s) => s.company_name === l.company_name);
+    const kinds = [...new Set(own.map((s) => s.kind))];
+    return { ...l, warmth: own.length ? warmthOf(l.company_name) : null, signal_kinds: kinds, signal_count: own.length };
+  });
+}
+
+let leads: Lead[] = withSignals(structuredClone(MOCK_LEADS));
 let capabilities: Capability[] = structuredClone(MOCK_CAPABILITIES);
 let queries: string[] = [...MOCK_QUERIES];
 const decks: PitchDeck[] = [];
@@ -54,7 +64,7 @@ const stopped = new Map<number, string>();
 
 /** Restore every fixture (used by tests). */
 export function resetMocks(): void {
-  leads = structuredClone(MOCK_LEADS);
+  leads = withSignals(structuredClone(MOCK_LEADS));
   capabilities = structuredClone(MOCK_CAPABILITIES);
   queries = [...MOCK_QUERIES];
   decks.length = 0;
@@ -871,6 +881,19 @@ export const mockApi: Api = {
       Object.assign(post, { status: "rejected", reviewed_at: now() });
       return resolve(post);
     },
+  },
+  signals: {
+    recent: async (limit = 8) =>
+      resolve([...MOCK_SIGNALS].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)).slice(0, limit)),
+    forLead: async (leadId) => {
+      const lead = findLead(leadId);
+      return resolve(
+        MOCK_SIGNALS.filter((s) => s.company_name === lead.company_name).sort((a, b) =>
+          b.occurred_at.localeCompare(a.occurred_at),
+        ),
+      );
+    },
+    refresh: async () => resolve({ found: 7, new: 0, leads_created: 0, skipped_sources: [] }),
   },
   chats: {
     // start comes first so a chat exists for the others (lib/api.test.ts calls them in order)

@@ -13,6 +13,7 @@ import { ScoreCard } from "@/components/dashboard/score-card";
 import { resolveSignal, useConfig } from "@/lib/use-config";
 import { StageList } from "@/components/leads/stage-list";
 import { SequenceTimeline } from "@/components/leads/sequence-timeline";
+import { BuyingSignals } from "@/components/signals/buying-signals";
 import { ResearchPanel } from "@/components/leads/research-panel";
 import { CompliancePanel } from "@/components/leads/compliance-panel";
 import { VerificationBadge } from "@/components/leads/verification-badge";
@@ -292,6 +293,8 @@ export default function LeadDetailPage() {
       )}
 
       {lead.status === "SENT" && <SequenceTimeline leadId={leadId} />}
+
+      <BuyingSignals leadId={leadId} warmth={lead.warmth} />
 
       <ResearchPanel leadId={leadId} />
 
