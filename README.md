@@ -8,6 +8,7 @@ It's white-label: fork it, deploy your own copy, sign in, and a setup wizard set
 
 - **Try it on your laptop in one command:** [docs/LOCAL_DEMO.md](docs/LOCAL_DEMO.md)
 - **Put your own copy online:** [docs/DEPLOY_YOUR_OWN.md](docs/DEPLOY_YOUR_OWN.md)
+- **Offer it to other companies (each gets a private workspace):** [docs/HOSTED_LAUNCH.md](docs/HOSTED_LAUNCH.md)
 - **Config reference:** [docs/CONFIGURING.md](docs/CONFIGURING.md)
 
 ![The lead pipeline, with AI-drafted pitches waiting for review](frontend/e2e/__screenshots__/readme/leads.png)

@@ -1,6 +1,6 @@
 /**
  * Sends anyone without a session cookie to /login (M35), and shows signed-out visitors to "/"
- * the public landing page (M37). This is only the redirect: the
+ * the public landing page (M37). The Privacy Policy and Terms are public too (M43). This is only the redirect: the
  * proxy and the account routes check the session itself on the server.
  *
  * Mock mode (NEXT_PUBLIC_USE_MOCKS=1) has no backend and no accounts, so it is not gated;
@@ -9,7 +9,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
-const PUBLIC_PAGES = ["/login", "/welcome"];
+const PUBLIC_PAGES = ["/login", "/welcome", "/privacy", "/terms"];
 
 export function middleware(request: NextRequest): NextResponse {
   if (process.env.NEXT_PUBLIC_USE_MOCKS === "1") return NextResponse.next();

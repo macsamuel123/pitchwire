@@ -310,6 +310,8 @@ export default function WelcomePage() {
           <div className="flex gap-4">
             <a href={REPO} className="hover:text-apple-ink">GitHub</a>
             <a href={`${REPO}/blob/main/LICENSE`} className="hover:text-apple-ink">License</a>
+            <Link href="/privacy" className="hover:text-apple-ink" data-testid="landing-privacy">Privacy</Link>
+            <Link href="/terms" className="hover:text-apple-ink" data-testid="landing-terms">Terms</Link>
             <a href="https://www.linkedin.com/in/fortune-macsamuel-b598b6334/" className="hover:text-apple-ink">Built by Fortune Macsamuel</a>
           </div>
         </div>

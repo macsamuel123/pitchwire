@@ -83,7 +83,7 @@ backend/
   alembic/versions/           every schema change
   tests/                      pytest; conftest.py (db, client, postgres, config, config_override); fixtures/configs/ (acme_legal_ops, broken_*); vendor_terms.txt
 frontend/
-  app/                        routes: /, /leads, /leads/[id], /capabilities, /noise-gate, /outreach, /content, /settings, /spend, /setup (M32), /login (M35), /welcome (M37, public landing)
+  app/                        routes: /, /leads, /leads/[id], /capabilities, /noise-gate, /outreach, /content, /settings, /spend, /setup (M32), /login (M35), /welcome (M37, public landing), /privacy and /terms (M43, public)
   app/api/auth/, api/account/ Better Auth endpoints and the team routes (M35)
   lib/auth/                   core.ts (Better Auth setup, owner and team rules), server.ts (instance from env), client.ts
   app/api/backend/[...path]/  server-side proxy to BACKEND_URL; adds the API_TOKEN header
@@ -92,7 +92,7 @@ frontend/
   lib/types.ts, query-keys.ts, signal-colors.ts
   lib/mocks/                  mock API responses incl. the Harborline public config
   e2e/                        Playwright specs + __screenshots__/
-Makefile, Dockerfile, docker-compose.yml, fly.toml, vercel.json, .env.example (single, at root), README.md, docs/CONFIGURING.md, docs/OBSERVABILITY.md
+Makefile, Dockerfile, docker-compose.yml, fly.toml, vercel.json, .env.example (single, at root), README.md, docs/CONFIGURING.md, docs/OBSERVABILITY.md, docs/DEPLOY_YOUR_OWN.md, docs/HOSTED_LAUNCH.md (M43)
 ```
 
 ## Invariants (the reviewer blocks merges that break these)
@@ -154,7 +154,7 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
   - `test_migrations.py` must pass the upgrade/downgrade/upgrade roundtrip on SQLite and PostgreSQL.
   - A migration that drops or converts data states its data policy in its docstring and has a seeded-row test for both directions.
   - App code never calls `create_all`, which an AST test enforces.
-- INV-15 [M1]: The existing UI layout is preserved: the same routes plus `/spend`, `/content` (M24), the `/setup` wizard (M32), `/login` (M35) and the public `/welcome` landing page (M37), the sidebar and bottom nav, and the same components and styling classes. Only the wording changes.
+- INV-15 [M1]: The existing UI layout is preserved: the same routes plus `/spend`, `/content` (M24), the `/setup` wizard (M32), `/login` (M35), the public `/welcome` landing page (M37) and the public `/privacy` and `/terms` pages (M43), the sidebar and bottom nav, and the same components and styling classes. Only the wording changes.
   - Client code reaches the backend only through `frontend/lib/api.ts`, which calls the `/api/backend` proxy from M4 onwards.
   - Config colours map through `lib/signal-colors.ts`, never through dynamically built class names.
   - Any UI change ships with refreshed desktop and phone Playwright screenshots (from M3).
@@ -207,6 +207,9 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
 - AUTH_EMAIL_OUTBOX — file path that confirmation emails are written to instead of sent (local runs and e2e only; refused on Vercel production, M42)
 - GOOGLE_CLIENT_ID — Google OAuth client for "Continue with Google" (frontend server only, M42; optional)
 - GOOGLE_CLIENT_SECRET — Google OAuth client secret (frontend server only, M42; optional)
+- LEGAL_OPERATOR_NAME — legal name of whoever runs a hosted service, shown in /privacy and /terms (frontend server only, M43; optional)
+- LEGAL_CONTACT_EMAIL — address for privacy and deletion requests, shown in /privacy and /terms (M43; optional)
+- LEGAL_REVIEWED — `true` removes the "starting template" notice from /privacy and /terms once reviewed (M43; default off)
 - LANDING_PAGE — `off` sends signed-out visitors at `/` to `/login` instead of the public landing page (M37; default on)
 - NEXT_PUBLIC_REPO_URL — the GitHub repo the landing page links to (M37; default the upstream Pitchwire repo)
 - PUBLIC_BASE_URL — public backend URL used to build unsubscribe links

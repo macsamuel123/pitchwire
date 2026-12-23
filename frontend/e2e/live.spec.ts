@@ -98,6 +98,17 @@ test("M33-C1: a setting saved in Settings is still there after a reload (real ba
 
 const OWNER = { email: "maya@harborline.example", password: "correct-horse-battery-1" };
 
+test("M43-C2: the Privacy Policy and Terms open without signing in", async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const page = await ctx.newPage();
+  await page.goto("/privacy");
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByTestId("privacy-page")).toBeVisible();
+  await page.goto("/terms");
+  await expect(page.getByTestId("terms-page")).toBeVisible();
+  await ctx.close();
+});
+
 test("M35-C2: signed out, pages send you to sign in and the proxy refuses", async ({ browser, baseURL }) => {
   const anon = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   const page = await anon.newPage();
@@ -199,6 +210,10 @@ test("M37-C2: a new teammate creates their own account with the owner's invite l
   await vPage.getByTestId("login-name").fill("Ana Ruiz");
   await vPage.getByTestId("login-email").fill("ana@harborline.example");
   await vPage.getByTestId("login-password").fill("ana-password-123");
+  // M43-C2: the sign-up form links the Terms and Privacy Policy.
+  const consent = vPage.getByTestId("signup-consent");
+  await expect(consent.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+  await expect(consent.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   await vPage.screenshot({ path: "e2e/__screenshots__/signup-invite-desktop.png" });
   await vPage.getByTestId("login-submit").click();
   await expect(vPage).toHaveURL(/\/$/);
