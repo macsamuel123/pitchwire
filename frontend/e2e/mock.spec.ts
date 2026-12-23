@@ -417,7 +417,7 @@ test("M49-C5: buying signals show on the Overview, the lead cards and the lead p
   await expect(fresh.getByTestId("fresh-signal")).toHaveCount(8);
   await expect(fresh.getByTestId("fresh-signal").first()).toContainText("Northwind Cold Chain");
   await fresh.getByTestId("signals-refresh").click();
-  await expect(fresh.getByTestId("signals-refresh-result")).toContainText("Found 9");
+  await expect(fresh.getByTestId("signals-refresh-result")).toContainText("Found 11");
   await page.screenshot({ path: `${SHOTS}/overview-signals-desktop.png` });
 
   await page.goto("/leads");
@@ -447,7 +447,7 @@ test("M49-C4: the signal feed lists new signals and puts one into the pipeline (
   await page.getByTestId("fresh-signals-feed").click();
   await expect(page).toHaveURL(/\/signals$/);
   const items = page.getByTestId("feed-item");
-  await expect(items).toHaveCount(3); // the new ones: Northwind, Lakeshore, Cascade
+  await expect(items).toHaveCount(5); // the new ones: Northwind, Lakeshore, Cascade and two tenders
   await expect(items.first()).toContainText("Northwind Cold Chain");
   await page.screenshot({ path: `${SHOTS}/signals-desktop.png`, fullPage: true });
 
@@ -459,7 +459,7 @@ test("M49-C4: the signal feed lists new signals and puts one into the pipeline (
   // Add one to the pipeline: it leaves "New", shows under "In pipeline" with a link to its lead.
   const northwind = items.filter({ hasText: "Northwind Cold Chain" });
   await northwind.getByTestId("feed-add").click();
-  await expect(items).toHaveCount(2);
+  await expect(items).toHaveCount(4);
   await page.getByTestId("feed-status").selectOption("in_pipeline");
   const added = items.filter({ hasText: "Northwind Cold Chain" });
   await added.getByTestId("feed-open-lead").click();
@@ -469,7 +469,7 @@ test("M49-C4: the signal feed lists new signals and puts one into the pipeline (
   // Dismiss another (client-side navigation keeps the mock state).
   await page.getByRole("link", { name: "Signal Feed" }).click();
   await items.filter({ hasText: "Cascade Parts Wholesale" }).getByTestId("feed-dismiss").click();
-  await expect(items).toHaveCount(1);
+  await expect(items).toHaveCount(3);
 
   const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
   const phonePage = await phone.newPage();
@@ -477,6 +477,25 @@ test("M49-C4: the signal feed lists new signals and puts one into the pipeline (
   await expect(phonePage.getByTestId("feed-item").first()).toBeVisible();
   await phonePage.screenshot({ path: `${SHOTS}/signals-phone.png` });
   await phone.close();
+});
+
+test("M50-C2: open public tenders show with their deadlines on the Overview and in the feed (mock)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const card = page.getByTestId("open-tenders");
+  await expect(card.getByTestId("open-tender")).toHaveCount(2);
+  // Soonest deadline first.
+  await expect(card.getByTestId("open-tender").first()).toContainText("Supply chain data platform");
+  await expect(card.getByTestId("open-tender").first()).toContainText(/closes in \d+ days/);
+  await card.scrollIntoViewIfNeeded();
+  await card.screenshot({ path: `${SHOTS}/overview-tenders-desktop.png` });
+
+  await page.getByRole("link", { name: "Signal Feed" }).click();
+  await page.getByTestId("feed-kind").filter({ hasText: "Tender" }).click();
+  const tenders = page.getByTestId("feed-item");
+  await expect(tenders).toHaveCount(2);
+  await expect(tenders.first().getByTestId("feed-deadline")).toContainText("closes in");
+  await page.screenshot({ path: `${SHOTS}/signals-tenders-desktop.png`, fullPage: true });
 });
 
 test("M44-C1: the content assistant drafts, edits the open post and shows its steps (mock)", async ({ page, browser, baseURL }) => {

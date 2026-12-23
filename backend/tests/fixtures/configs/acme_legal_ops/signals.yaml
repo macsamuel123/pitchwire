@@ -18,3 +18,6 @@ buying_signals:
   news_queries: ['"general counsel" appointed when:7d']
   form_d_keywords: [legal]
   sec_user_agent: "Acme test legal-ops@acme.example"
+  tenders:
+    keywords: [contract management, legal services]
+    ted: false

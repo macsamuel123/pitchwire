@@ -892,6 +892,12 @@ export const mockApi: Api = {
       const lead = findLead(leadId);
       return resolve(newestFirst(signals.filter((s) => s.company_name === lead.company_name)));
     },
+    tenders: async () =>
+      resolve(
+        signals
+          .filter((s) => s.kind === "public_tender" && s.deadline && s.status !== "dismissed")
+          .sort((a, b) => (a.deadline ?? "").localeCompare(b.deadline ?? "")),
+      ),
     addToPipeline: async (id) => {
       const signal = findSignal(id);
       let lead = leads.find((l) => l.company_name === signal.company_name);

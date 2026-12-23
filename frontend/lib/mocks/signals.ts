@@ -10,6 +10,8 @@ export function decayed(strength: number, occurredAt: string, now = Date.UTC(202
   return Math.round(strength * Math.pow(0.5, days / 30));
 }
 
+const ahead = (days: number) => new Date(Date.UTC(2026, 11, 23) + days * day).toISOString();
+
 function signal(s: Omit<CompanySignal, "weight_now" | "status" | "company_warmth">): CompanySignal {
   return { ...s, weight_now: decayed(s.strength, s.occurred_at), status: s.lead_id ? "in_pipeline" : "new", company_warmth: 0 };
 }
@@ -69,6 +71,20 @@ const RAW: CompanySignal[] = [
     kind: "tech_adoption", headline: "Started using a new warehouse management system",
     summary: "First seen in their postings 10 days ago; roles mention migrating from spreadsheets.",
     source: "theirstack", url: null, occurred_at: ago(10), strength: 45, lead_id: null,
+  }),
+  signal({
+    id: 10, company_name: "Example City Transit Authority", company_domain: null,
+    kind: "public_tender", headline: "Demand forecasting and inventory analytics for parts depots",
+    summary: "Open tender. Buyer: Example City Transit Authority (CA). Estimated value $480,000.",
+    source: "canadabuys", url: "https://tenders.example/ca/transit-parts", occurred_at: ago(2), strength: 70,
+    lead_id: null, deadline: ahead(19),
+  }),
+  signal({
+    id: 11, company_name: "Example Regional Health Logistics", company_domain: null,
+    kind: "public_tender", headline: "Supply chain data platform and dashboards",
+    summary: "Open tender. Buyer: Example Regional Health Logistics (IE). Estimated value €1,200,000.",
+    source: "ted", url: "https://tenders.example/eu/health-logistics", occurred_at: ago(5), strength: 70,
+    lead_id: null, deadline: ahead(9),
   }),
 ];
 

@@ -276,6 +276,23 @@ test("M44-C1: the content assistant drafts a post through the real backend", asy
   await expect(page.getByTestId("chat-row")).toHaveCount(1);
 });
 
+test("M50-C2: a tender from the real backend shows on the Overview with its deadline and becomes a lead", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/signals");
+  await page.getByTestId("feed-check").click();
+  await expect(page.getByTestId("feed-check-result")).toContainText("Found");
+  await page.getByRole("link", { name: "Overview" }).first().click();
+  const tender = page.getByTestId("open-tender").filter({ hasText: "Supply chain data platform" });
+  await expect(tender).toContainText(/closes in \d+ days/);
+  await page.getByRole("link", { name: "Signal Feed" }).click();
+  const item = page.getByTestId("feed-item").filter({ hasText: "Supply chain data platform" });
+  await expect(item.getByTestId("feed-deadline")).toContainText("closes in");
+  await item.getByTestId("feed-add").click();
+  await page.getByTestId("feed-status").selectOption("in_pipeline");
+  await page.getByTestId("feed-item").filter({ hasText: "Supply chain data platform" }).getByTestId("feed-open-lead").click();
+  await expect(page.getByTestId("buying-signals")).toContainText("Supply chain data platform");
+});
+
 test("M49-C4: a new signal from the real backend goes from the feed into the pipeline", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/signals");

@@ -780,8 +780,8 @@ Owner decisions (Dec 23, 2026): job postings are one signal among many; add fund
 ## M50: Public tenders
 ui: true
 Public procurement notices are the clearest buying signal a consultancy can get: a buyer saying in writing what it wants done. All free and keyless.
-- [ ] M50-C1: A `public_tender` signal kind from the EU TED search API (v3) and Canada's CanadaBuys open tender notices, filtered by the keywords and CPV or category codes in `signals.yaml`, with buyer, deadline, value and link.
-- [ ] M50-C2: Tenders show in their own Overview list with the deadline; a tender can become a lead for drafting a capability note. Screenshots.
+- [x] M50-C1: A `public_tender` signal kind from the EU TED search API (v3) and Canada's CanadaBuys open tender notices, filtered by the keywords and CPV or category codes in `signals.yaml`, with buyer, deadline, value and link. (Value is left out for now: neither source's value field could be confirmed without a live call. Add it after the first real check.)
+- [x] M50-C2: Tenders show in their own Overview list with the deadline; a tender can become a lead for drafting a capability note. Screenshots.
 
 ## M51: Founder LinkedIn posting, engagers become leads
 ui: true

@@ -1,4 +1,4 @@
-"""Buying signals and the signal feed (M49)."""
+"""Buying signals and the signal feed (M49), and open public tenders (M50)."""
 
 import logging
 from typing import Any, Optional
@@ -32,6 +32,14 @@ def list_signals(
     if status and status not in buying_signals.STATUSES:
         raise HTTPException(status_code=422, detail=f"Unknown status: {status}")
     return buying_signals.describe(db, buying_signals.feed(db, kind, status, limit))
+
+
+@router.get("/tenders")
+def open_tenders(
+    limit: int = Query(20, ge=1, le=100), db: Session = Depends(get_db)
+) -> list[dict[str, Any]]:
+    """Public tenders still open for bids, soonest deadline first."""
+    return buying_signals.describe(db, buying_signals.open_tenders(db, limit))
 
 
 @router.get("/lead/{lead_id}")
