@@ -116,7 +116,6 @@ const ARGS: Record<string, unknown[]> = {
   "signals.forLead": [1],
   "signals.refresh": [],
   "signals.feed": [{}],
-  "signals.tenders": [],
   "signals.addToPipeline": [7],
   "signals.dismiss": [6],
   "chats.start": ["Draft a post on the next topic", null],
