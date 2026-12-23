@@ -5,7 +5,10 @@ export const OWNER = { name: "Maya Okafor", email: "maya@harborline.example", pa
 
 setup("M35-C1 / M36-C1: the first visitor creates the owner account and finishes the setup wizard", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // A signed-out visitor at "/" sees the landing page (M37); Sign in leads to the owner sign-up.
   await page.goto("/");
+  await expect(page.getByTestId("landing-page")).toBeVisible();
+  await page.getByTestId("landing-sign-in").click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByTestId("login-title")).toHaveText("Create the owner account");
   await page.screenshot({ path: "e2e/__screenshots__/login-owner-desktop.png" });

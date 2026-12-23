@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut, Trash2, Users } from "lucide-react";
+import { Copy, Link2, LogOut, Trash2, Users } from "lucide-react";
+import { inviteLink } from "@/lib/invite";
 import { account } from "@/lib/account";
 import { authClient } from "@/lib/auth/client";
 import { formatDate } from "@/lib/utils";
@@ -38,7 +39,7 @@ export function TeamSection() {
   return (
     <SettingsSection icon={Users} title="Team" color="text-apple-blue">
       <p className="text-xs text-apple-subtext -mt-1">
-        Everyone here can sign in and use every page. Sign-up is closed, so only the owner can add people.
+        Everyone here can sign in and use every page. People join with your invite link, or you add them here.
       </p>
       {isError && <p className="text-sm text-apple-red">Couldn&apos;t load the team.</p>}
       <div className="divide-y divide-apple-divider/50">
@@ -102,6 +103,8 @@ export function TeamSection() {
         </form>
       )}
 
+      {isOwner && <InvitePanel />}
+
       {!USE_MOCKS && (
         <button
           type="button"
@@ -116,5 +119,69 @@ export function TeamSection() {
         </button>
       )}
     </SettingsSection>
+  );
+}
+
+
+const INVITE_KEY = ["account", "invite"] as const;
+
+/** The owner's invite link (M37): anyone with it can create their own account until it expires. */
+function InvitePanel() {
+  const qc = useQueryClient();
+  const { data: invite } = useQuery({ queryKey: INVITE_KEY, queryFn: account.invite });
+  const [copied, setCopied] = useState(false);
+  const refresh = () => qc.invalidateQueries({ queryKey: INVITE_KEY });
+  const create = useMutation({ mutationFn: account.newInvite, onSuccess: refresh });
+  const revoke = useMutation({ mutationFn: account.revokeInvite, onSuccess: refresh });
+  const link = invite ? inviteLink(window.location.origin, invite.token) : "";
+
+  return (
+    <div className="space-y-3 border-t border-apple-divider/60 pt-4" data-testid="invite-panel">
+      <div className="flex items-center gap-2">
+        <Link2 className="h-4 w-4 text-apple-subtext" />
+        <p className="text-sm font-medium text-apple-ink">Invite link</p>
+      </div>
+      <p className="text-xs text-apple-subtext">
+        Anyone with this link can create their own account and use every page, until it expires or you make a new one.
+      </p>
+      {invite ? (
+        <>
+          <div className="flex gap-2">
+            <input readOnly value={link} className="w-full rounded-apple-input border border-apple-divider bg-apple-bg px-3 py-2 text-xs text-apple-ink" data-testid="invite-link" />
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard?.writeText(link).catch(() => undefined);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded-apple-input border border-apple-divider bg-white px-3 text-sm text-apple-ink hover:bg-apple-bg"
+              data-testid="invite-copy"
+            >
+              <Copy className="h-4 w-4" /> {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+          <p className="text-[11px] text-apple-subtext">Expires {formatDate(invite.expiresAt)}.</p>
+          <div className="flex gap-4 text-sm">
+            <button type="button" onClick={() => create.mutate()} className="text-apple-blue" data-testid="invite-new">
+              Make a new link
+            </button>
+            <button type="button" onClick={() => revoke.mutate()} className="text-apple-red" data-testid="invite-revoke">
+              Turn off
+            </button>
+          </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => create.mutate()}
+          disabled={create.isPending}
+          className="rounded-apple-pill border border-apple-divider bg-white px-4 py-2 text-sm font-medium text-apple-ink hover:bg-apple-bg disabled:opacity-50"
+          data-testid="invite-create"
+        >
+          Create an invite link
+        </button>
+      )}
+    </div>
   );
 }
