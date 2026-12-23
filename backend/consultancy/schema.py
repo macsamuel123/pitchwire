@@ -269,6 +269,25 @@ class SignalKind(Strict):
     strength: int = Field(default=40, ge=1, le=100)
 
 
+CpvCode = Annotated[str, StringConstraints(pattern=r"^\d{8}$")]
+UnspscCode = Annotated[str, StringConstraints(pattern=r"^\d{2,8}$")]
+
+
+class Tenders(Strict):
+    """Public tenders (M50): EU notices from TED and Canadian federal notices from CanadaBuys."""
+
+    # A tender matches when its title or description has one of these words (case ignored).
+    keywords: list[NonEmpty] = []
+    # EU CPV codes (8 digits) searched on TED; a tender with one of them matches too.
+    cpv_codes: list[CpvCode] = []
+    # UNSPSC code prefixes matched on CanadaBuys notices.
+    unspsc_codes: list[UnspscCode] = []
+    # Buyer countries searched on TED (ISO alpha-2); empty means every country.
+    ted_countries: list[IsoCountry] = []
+    ted: bool = True
+    canadabuys: bool = True
+
+
 class BuyingSignals(Strict):
     """Buying signals beyond job postings (M49): funding, new leaders, new tech, company news."""
 
@@ -280,6 +299,8 @@ class BuyingSignals(Strict):
     leadership_hire: SignalKind = SignalKind(strength=50)
     tech_adoption: SignalKind = SignalKind(strength=45)
     company_news: SignalKind = SignalKind(strength=35)
+    public_tender: SignalKind = SignalKind(strength=70)
+    tenders: Tenders = Field(default_factory=lambda: Tenders())
     # Google News queries (SerpApi) for funding, leadership hires and company news.
     news_queries: list[NonEmpty] = []
     # Words searched in SEC Form D filings (US funding); empty turns the SEC source off.

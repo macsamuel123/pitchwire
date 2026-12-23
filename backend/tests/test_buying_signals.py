@@ -47,14 +47,14 @@ def test_m49_c2_one_check_reads_every_source_into_signals(
     result = client.post("/signals/refresh").json()
     assert result["skipped_sources"] == []
     kinds = {s.kind: s for s in db.query(models.CompanySignal).all()}
-    assert set(kinds) == {"funding", "leadership_hire", "tech_adoption"}
+    assert set(kinds) == {"funding", "leadership_hire", "tech_adoption", "public_tender"}
     funding = kinds["funding"]
     assert funding.company_name == "Northwind Cold Chain Example Inc"  # CIK stripped
     assert funding.headline == "Filed to raise $6,000,000 (SEC Form D)"
     assert funding.source == "sec_edgar" and funding.status == "new"
     assert kinds["leadership_hire"].company_name == "Lakeshore Beverage Example"
     assert kinds["tech_adoption"].company_domain == "cascadeparts.example"
-    assert result["found"] == 3 and result["new"] == 3
+    assert result["found"] == 5 and result["new"] == 5  # 3 company events and 2 tenders
     # Every call went through paid_api (counted), including the SEC's.
     assert {c["provider"] for c in fake_calls} >= {"sec_edgar", "serpapi", "theirstack"}
     usage = db.query(models.ApiUsage).filter(models.ApiUsage.provider == "sec_edgar").count()
@@ -66,8 +66,8 @@ def test_m49_c1_checking_twice_stores_each_event_once(
 ) -> None:
     client.post("/signals/refresh")
     again = client.post("/signals/refresh").json()
-    assert again["found"] == 3 and again["new"] == 0
-    assert db.query(models.CompanySignal).count() == 3
+    assert again["found"] == 5 and again["new"] == 0
+    assert db.query(models.CompanySignal).count() == 5
 
 
 def test_m49_c2_a_source_without_its_key_is_skipped_not_an_error(
@@ -76,7 +76,8 @@ def test_m49_c2_a_source_without_its_key_is_skipped_not_an_error(
     result = client.post("/signals/refresh").json()
     assert "serpapi_news (no SerpApi key)" in result["skipped_sources"]
     assert "theirstack (no TheirStack key)" in result["skipped_sources"]
-    assert [s.kind for s in db.query(models.CompanySignal)] == ["funding"]
+    kinds = sorted(s.kind for s in db.query(models.CompanySignal))
+    assert kinds == ["funding", "public_tender", "public_tender"]  # tenders need no key
 
 
 def test_m49_c2_the_sec_needs_a_contact_in_its_user_agent(

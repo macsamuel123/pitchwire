@@ -205,6 +205,18 @@ Reading pages and searching also need `web` and `serpapi` on the enrichment allo
 | `sec_user_agent` | `""` | The SEC asks every automated client to name itself with a contact email, e.g. `"Your Co ops@yourco.com"`. Without an email the SEC source is skipped. |
 | `adoption_technologies` | your `technologies` | Technologies whose new adopters count as a signal, through TheirStack company search (needs `THEIRSTACK_KEY`). |
 | `max_items_per_source` | `20` | The most items one check takes from each source. |
+| `public_tender` | strength 70 | Public tenders (M50); takes `enabled` and `strength` like the kinds above. |
+| `tenders` | see below | Where tenders come from and which ones match. |
+
+`buying_signals.tenders` (M50): open public tenders from TED (EU notices) and CanadaBuys (Canadian federal notices). Both are free and need no key. The buyer becomes the company, and each tender shows its deadline on the Overview and in the feed.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `keywords` | `[]` | Words searched in tender titles and descriptions on both sources. |
+| `cpv_codes` | `[]` | EU CPV codes (8 digits) searched on TED, e.g. `"72316000"` for data analysis services. |
+| `unspsc_codes` | `[]` | UNSPSC code prefixes matched on CanadaBuys, e.g. `"4323"` for software. |
+| `ted_countries` | `[]` | Buyer countries searched on TED (ISO alpha-2). Empty means every country. |
+| `ted`, `canadabuys` | `true` | Turn one source off. TED needs `keywords` or `cpv_codes`; CanadaBuys needs `keywords` or `unspsc_codes`. |
 
 A source without its key or settings is skipped and named in the check's result; it never stops the others. Every call is counted against the paid-API caps.
 

@@ -675,6 +675,8 @@ class CompanySignal(Tenant, Base):
     source: Mapped[str] = mapped_column(String(32), nullable=False)
     url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Public tenders only (M50): when bids close.
+    deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     strength: Mapped[int] = mapped_column(Integer, nullable=False)
     dedupe_key: Mapped[str] = mapped_column(String(512), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="new")

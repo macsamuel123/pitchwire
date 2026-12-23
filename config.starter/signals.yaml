@@ -50,3 +50,9 @@ buying_signals:
   news_queries: []
   form_d_keywords: []
   sec_user_agent: ""
+  # Public tenders: words or codes that describe the work you bid for.
+  tenders:
+    keywords: []
+    cpv_codes: []
+    unspsc_codes: []
+    ted_countries: []

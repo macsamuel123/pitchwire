@@ -772,6 +772,8 @@ export interface CompanySignal {
   status: string;
   /** Warmth of the whole company today, from all its signals. */
   company_warmth: number;
+  /** Public tenders only (M50): when bids close, ISO date-time. */
+  deadline?: string | null;
 }
 
 export interface SignalRefreshResult {

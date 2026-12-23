@@ -433,6 +433,9 @@ export const liveApi = {
 
     dismiss: (id: number): Promise<CompanySignal> => request(`/signals/${id}/dismiss`, { method: "POST" }),
 
+    /** Public tenders still open for bids, soonest deadline first (M50). */
+    tenders: (): Promise<CompanySignal[]> => request("/signals/tenders"),
+
     /** Every signal on a lead's company, newest first. */
     forLead: (leadId: number): Promise<CompanySignal[]> => request(`/signals/lead/${leadId}`),
 
