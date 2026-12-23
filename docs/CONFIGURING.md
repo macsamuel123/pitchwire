@@ -192,6 +192,22 @@ The operator's blacklist (Settings) always applies on top of these.
 
 Reading pages and searching also need `web` and `serpapi` on the enrichment allow-list in `compliance.yaml`. Every claim in a brief must cite a page the agent read; anything else is dropped.
 
+`buying_signals` (optional, M49): buying events beyond job postings, shown in the Signal Feed. A company's signals add up to its warmth (0–100), and each one's weight halves every `half_life_days`.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Turn the signal sources on (the feed still shows job-posting signals either way). |
+| `half_life_days` | `30` | How fast a signal fades: after this many days it counts half. |
+| `max_age_days` | `14` | How far back each check looks. |
+| `job_posting`, `funding`, `leadership_hire`, `tech_adoption`, `company_news` | strengths 40, 60, 50, 45, 35 | Each kind takes `enabled` (default `true`) and `strength` (1–100), its weight on the day it happens. |
+| `news_queries` | `[]` | Google News searches (through SerpApi, needs `SERPAPI_KEY`) for funding, new leaders and company news. The fast model picks out the company and the event from each headline. `when:7d` limits a query to the last week. |
+| `form_d_keywords` | `[]` | Words searched in SEC Form D filings, which US companies file when they raise money. Free, no key. Investment funds are left out. Empty turns the SEC source off. |
+| `sec_user_agent` | `""` | The SEC asks every automated client to name itself with a contact email, e.g. `"Your Co ops@yourco.com"`. Without an email the SEC source is skipped. |
+| `adoption_technologies` | your `technologies` | Technologies whose new adopters count as a signal, through TheirStack company search (needs `THEIRSTACK_KEY`). |
+| `max_items_per_source` | `20` | The most items one check takes from each source. |
+
+A source without its key or settings is skipped and named in the check's result; it never stops the others. Every call is counted against the paid-API caps.
+
 ## scoring.yaml
 
 | Field | Meaning |

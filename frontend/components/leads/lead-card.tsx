@@ -9,6 +9,7 @@ import { cn, formatDate } from "@/lib/utils";
 import { AppleButton } from "@/components/ui/apple-button";
 import { StatusDot } from "@/components/ui/status-dot";
 import { SignalBadge } from "@/components/leads/signal-badge";
+import { WarmthChip } from "@/components/signals/warmth-chip";
 import { api } from "@/lib/api";
 import { useConfig } from "@/lib/use-config";
 import type { Lead } from "@/lib/types";
@@ -68,6 +69,9 @@ export function LeadCard({ lead, onApprove, onReject, isLoading }: LeadCardProps
         <div className="flex items-center gap-3">
           <StatusDot status={lead.status} />
           <SignalBadge category={lead.signal_category} />
+          {typeof lead.warmth === "number" && (
+            <WarmthChip warmth={lead.warmth} signals={lead.signal_count} />
+          )}
           {lead.source && (
             <span className="text-xs text-apple-subtext capitalize">via {lead.source}</span>
           )}

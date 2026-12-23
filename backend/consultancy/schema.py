@@ -264,6 +264,37 @@ class Research(Strict):
         return self
 
 
+class SignalKind(Strict):
+    enabled: bool = True
+    strength: int = Field(default=40, ge=1, le=100)
+
+
+class BuyingSignals(Strict):
+    """Buying signals beyond job postings (M49): funding, new leaders, new tech, company news."""
+
+    enabled: bool = False
+    half_life_days: int = Field(default=30, ge=1, le=365)
+    max_age_days: int = Field(default=14, ge=1, le=90)
+    job_posting: SignalKind = SignalKind(strength=40)
+    funding: SignalKind = SignalKind(strength=60)
+    leadership_hire: SignalKind = SignalKind(strength=50)
+    tech_adoption: SignalKind = SignalKind(strength=45)
+    company_news: SignalKind = SignalKind(strength=35)
+    # Google News queries (SerpApi) for funding, leadership hires and company news.
+    news_queries: list[NonEmpty] = []
+    # Words searched in SEC Form D filings (US funding); empty turns the SEC source off.
+    form_d_keywords: list[NonEmpty] = []
+    # The SEC asks every automated client to name itself with a contact address.
+    sec_user_agent: str = ""
+    # Technologies whose new adopters count as a signal (TheirStack); defaults to `technologies`.
+    adoption_technologies: list[NonEmpty] = []
+    max_items_per_source: int = Field(default=20, ge=1, le=100)
+
+    def kind(self, name: str) -> SignalKind:
+        value = getattr(self, name, None)
+        return value if isinstance(value, SignalKind) else SignalKind(enabled=False)
+
+
 class Signals(Strict):
     categories: list[SignalCategory] = Field(min_length=1)
     fallback_category: SignalKey
@@ -276,6 +307,7 @@ class Signals(Strict):
     competitors: list[NonEmpty] = []
     noise_gate: NoiseGate = NoiseGate()
     research: Research = Field(default_factory=lambda: Research())
+    buying_signals: BuyingSignals = Field(default_factory=lambda: BuyingSignals())
 
     @model_validator(mode="after")
     def _categories_consistent(self) -> Signals:

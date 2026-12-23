@@ -84,7 +84,7 @@ backend/
   alembic/versions/           every schema change
   tests/                      pytest; conftest.py (db, client, postgres, config, config_override); fixtures/configs/ (acme_legal_ops, broken_*); vendor_terms.txt
 frontend/
-  app/                        routes: /, /leads, /leads/[id], /capabilities, /noise-gate, /outreach, /content, /settings, /spend, /setup (M32), /login (M35), /welcome (M37, public landing), /privacy and /terms (M43, public)
+  app/                        routes: /, /leads, /leads/[id], /capabilities, /noise-gate, /outreach, /content, /settings, /spend, /setup (M32), /login (M35), /welcome (M37, public landing), /privacy and /terms (M43, public), /signals (M49, signal feed)
   app/api/auth/, api/account/ Better Auth endpoints and the team routes (M35)
   lib/auth/                   core.ts (Better Auth setup, owner and team rules), server.ts (instance from env), client.ts
   app/api/backend/[...path]/  server-side proxy to BACKEND_URL; adds the API_TOKEN header
@@ -155,7 +155,7 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
   - `test_migrations.py` must pass the upgrade/downgrade/upgrade roundtrip on SQLite and PostgreSQL.
   - A migration that drops or converts data states its data policy in its docstring and has a seeded-row test for both directions.
   - App code never calls `create_all`, which an AST test enforces.
-- INV-15 [M1]: The existing UI layout is preserved: the same routes plus `/spend`, `/content` (M24), the `/setup` wizard (M32), `/login` (M35), the public `/welcome` landing page (M37) and the public `/privacy` and `/terms` pages (M43), the sidebar and bottom nav, and the same components and styling classes. Only the wording changes.
+- INV-15 [M1]: The existing UI layout is preserved: the same routes plus `/spend`, `/content` (M24), the `/setup` wizard (M32), `/login` (M35), the public `/welcome` landing page (M37), the public `/privacy` and `/terms` pages (M43) and the `/signals` feed (M49), the sidebar and bottom nav, and the same components and styling classes. Only the wording changes.
   - Client code reaches the backend only through `frontend/lib/api.ts`, which calls the `/api/backend` proxy from M4 onwards.
   - Config colours map through `lib/signal-colors.ts`, never through dynamically built class names.
   - Any UI change ships with refreshed desktop and phone Playwright screenshots (from M3).

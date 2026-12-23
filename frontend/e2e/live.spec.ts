@@ -275,3 +275,16 @@ test("M44-C1: the content assistant drafts a post through the real backend", asy
   await page.reload();
   await expect(page.getByTestId("chat-row")).toHaveCount(1);
 });
+
+test("M49-C4: a new signal from the real backend goes from the feed into the pipeline", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/signals");
+  await page.getByTestId("feed-check").click();
+  await expect(page.getByTestId("feed-check-result")).toContainText("Found");
+  const item = page.getByTestId("feed-item").filter({ hasText: "Northwind Cold Chain Example" });
+  await expect(item).toContainText("SEC Form D");
+  await item.getByTestId("feed-add").click();
+  await page.getByTestId("feed-status").selectOption("in_pipeline");
+  await page.getByTestId("feed-item").filter({ hasText: "Northwind Cold Chain Example" }).getByTestId("feed-open-lead").click();
+  await expect(page.getByTestId("buying-signals")).toContainText("Filed to raise $6,000,000");
+});

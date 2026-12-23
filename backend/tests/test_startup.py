@@ -47,7 +47,8 @@ def test_scheduler_flag_registers_job_without_running_it_M1_C5(
         "followups",
         "inbox",
         "job_search",
-    ]  # M21-C6, M22-C5, M24-C6
+        "signals",
+    ]  # M21-C6, M22-C5, M24-C6, M49
     assert fake_search == []
 
 

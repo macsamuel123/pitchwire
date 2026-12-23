@@ -7,7 +7,7 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { Chat, BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus, WorkspaceSettings, EditableSettings, SettingsSectionKey, Connection } from "../types";
+import type { Chat, CompanySignal, BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus, WorkspaceSettings, EditableSettings, SettingsSectionKey, Connection } from "../types";
 import {
   MOCK_BLACKLIST,
   MOCK_NOISE_LOG,
@@ -32,10 +32,21 @@ import {
 import { mockStages } from "./leads";
 import { accentHex } from "../signal-colors";
 import { emptyRefs, mockAgent } from "./agent";
+import { MOCK_SIGNALS, warmthOf } from "./signals";
 
 const MOCK_QUERIES = ["supply chain analyst", "demand planner", "warehouse operations analyst"];
 
-let leads: Lead[] = structuredClone(MOCK_LEADS);
+/** Mock leads carry the warmth of their company's signals (M49). */
+function withSignals(list: Lead[]): Lead[] {
+  return list.map((l) => {
+    const own = MOCK_SIGNALS.filter((s) => s.company_name === l.company_name);
+    const kinds = [...new Set(own.map((s) => s.kind))];
+    return { ...l, warmth: own.length ? warmthOf(l.company_name) : null, signal_kinds: kinds, signal_count: own.length };
+  });
+}
+
+let leads: Lead[] = withSignals(structuredClone(MOCK_LEADS));
+let signals: CompanySignal[] = structuredClone(MOCK_SIGNALS);
 let capabilities: Capability[] = structuredClone(MOCK_CAPABILITIES);
 let queries: string[] = [...MOCK_QUERIES];
 const decks: PitchDeck[] = [];
@@ -54,7 +65,8 @@ const stopped = new Map<number, string>();
 
 /** Restore every fixture (used by tests). */
 export function resetMocks(): void {
-  leads = structuredClone(MOCK_LEADS);
+  leads = withSignals(structuredClone(MOCK_LEADS));
+  signals = structuredClone(MOCK_SIGNALS);
   capabilities = structuredClone(MOCK_CAPABILITIES);
   queries = [...MOCK_QUERIES];
   decks.length = 0;
@@ -872,6 +884,54 @@ export const mockApi: Api = {
       return resolve(post);
     },
   },
+  signals: {
+    recent: async (limit = 8) => resolve(newestFirst(signals).slice(0, limit)),
+    feed: async ({ kind, status } = {}) =>
+      resolve(newestFirst(signals).filter((s) => (!kind || s.kind === kind) && (!status || s.status === status))),
+    forLead: async (leadId) => {
+      const lead = findLead(leadId);
+      return resolve(newestFirst(signals.filter((s) => s.company_name === lead.company_name)));
+    },
+    addToPipeline: async (id) => {
+      const signal = findSignal(id);
+      let lead = leads.find((l) => l.company_name === signal.company_name);
+      if (!lead) {
+        const own = signals.filter((s) => s.company_name === signal.company_name);
+        lead = {
+          ...structuredClone(leads[0]),
+          id: Math.max(...leads.map((l) => l.id)) + 1,
+          company_name: signal.company_name,
+          company_domain: signal.company_domain,
+          job_title: signal.headline,
+          job_url: signal.url,
+          source: signal.kind,
+          tech_stack: [],
+          pain_point_summary: signal.summary,
+          draft_pitch_text: null,
+          status: "DRAFT",
+          contact_name: null,
+          contact_email: null,
+          contact_title: null,
+          stages: undefined,
+          score: null,
+          warmth: signal.company_warmth,
+          signal_kinds: [...new Set(own.map((s) => s.kind))],
+          signal_count: own.length,
+          created_at: now(),
+          updated_at: null,
+        };
+        leads.unshift(lead);
+      }
+      for (const s of signals) {
+        if (s.company_name === signal.company_name && s.status !== "dismissed") {
+          Object.assign(s, { lead_id: lead.id, status: "in_pipeline" });
+        }
+      }
+      return resolve(signal);
+    },
+    dismiss: async (id) => resolve(Object.assign(findSignal(id), { status: "dismissed" })),
+    refresh: async () => resolve({ found: signals.length, new: 0, leads_created: 0, skipped_sources: [] }),
+  },
   chats: {
     // start comes first so a chat exists for the others (lib/api.test.ts calls them in order)
     start: async (message, postId) => {
@@ -902,6 +962,16 @@ export const mockApi: Api = {
     },
   },
 };
+
+function newestFirst(list: CompanySignal[]): CompanySignal[] {
+  return [...list].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
+}
+
+function findSignal(id: number): CompanySignal {
+  const signal = signals.find((s) => s.id === id);
+  if (!signal) throw new Error(`404: signal ${id} not found`);
+  return signal;
+}
 
 function findChat(id: number): Chat {
   const chat = chats.find((c) => c.id === id);

@@ -9,6 +9,7 @@ import { SignalBreakdown } from "@/components/dashboard/signal-breakdown";
 import { RecentLeads } from "@/components/dashboard/recent-leads";
 import { ScoreCard } from "@/components/dashboard/score-card";
 import { SystemStatus } from "@/components/dashboard/system-status";
+import { FreshSignals } from "@/components/dashboard/fresh-signals";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 
@@ -79,6 +80,7 @@ export default function DashboardPage() {
           <RecentLeads leads={recent.data?.items ?? []} />
         </div>
         <div className="lg:col-span-2 space-y-4">
+          <FreshSignals />
           <SignalBreakdown signals={data?.signals ?? []} />
           <SystemStatus lines={data?.system ?? []} />
           <ScoreCard showTiers />

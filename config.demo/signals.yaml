@@ -66,3 +66,24 @@ research:
   goal: Why would this company need better operations or supply-chain analytics right now?
   tools: [fetch_company_page, search_web, company_postings, case_studies]
   max_steps: 6
+
+# Buying signals beyond job postings (M49). Each kind has a strength (1-100); a company's
+# signals add up, and each one's weight halves every half_life_days. New signals land in the
+# Signal Feed, where a person adds the good ones to the pipeline.
+buying_signals:
+  enabled: true
+  half_life_days: 30
+  max_age_days: 14
+  job_posting: {strength: 40}
+  funding: {strength: 60}
+  leadership_hire: {strength: 50}
+  tech_adoption: {strength: 45}
+  company_news: {strength: 35}
+  # Google News through SerpApi; the fast model picks out the company and the event.
+  news_queries:
+    - '"raises" distributor OR wholesaler OR 3PL when:7d'
+    - '"appoints" "VP of Operations" OR "Chief Supply Chain Officer" when:7d'
+    - '"opens" distribution center OR warehouse when:7d'
+  # SEC Form D filings (US companies raising money), searched for these words.
+  form_d_keywords: [wholesale, distribution, logistics]
+  sec_user_agent: "Harborline Analytics demo ops@harborline.example"
