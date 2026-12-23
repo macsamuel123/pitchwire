@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useSettings } from "@/lib/use-settings";
 
-const OUTSIDE_SETUP = ["/setup", "/login"];
+const OUTSIDE_SETUP = ["/setup", "/login", "/welcome", "/privacy", "/terms"];
 
 /**
  * Until the setup wizard is finished, every page sends the signed-in owner to /setup (M36),

@@ -249,6 +249,13 @@ function LoginForm() {
                 testId="login-password"
               />
               {error && <p className="text-sm text-apple-red" data-testid="login-error">{error}</p>}
+              {mode !== "signin" && (
+                <p className="text-xs text-apple-subtext" data-testid="signup-consent">
+                  By creating an account you agree to the{" "}
+                  <Link href="/terms" className="text-apple-blue">Terms</Link> and{" "}
+                  <Link href="/privacy" className="text-apple-blue">Privacy Policy</Link>.
+                </p>
+              )}
               <button
                 type="submit"
                 disabled={busy || isLoading}
@@ -280,6 +287,10 @@ function LoginForm() {
         </div>
         <p className="mt-6 text-center text-xs text-apple-subtext">
           <Link href="/welcome" className="hover:text-apple-ink">What is Pitchwire?</Link>
+          <span className="mx-2">·</span>
+          <Link href="/privacy" className="hover:text-apple-ink">Privacy</Link>
+          <span className="mx-2">·</span>
+          <Link href="/terms" className="hover:text-apple-ink">Terms</Link>
         </p>
       </div>
     </div>

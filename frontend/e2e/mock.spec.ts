@@ -717,6 +717,28 @@ test("M37-C1: the landing page explains how to use Pitchwire and says it's open 
   await phone.close();
 });
 
+test("M43-C2: the Privacy Policy and Terms are public pages linked from the landing and sign-up pages", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/welcome");
+  await expect(page.getByTestId("landing-privacy")).toHaveAttribute("href", "/privacy");
+  await expect(page.getByTestId("landing-terms")).toHaveAttribute("href", "/terms");
+  for (const [path, testId] of [["/privacy", "privacy-page"], ["/terms", "terms-page"]]) {
+    await page.goto(path);
+    const legal = page.getByTestId(testId);
+    await expect(legal.getByTestId("legal-template-notice")).toBeVisible();
+    expect(await legal.getByTestId("legal-section").count()).toBeGreaterThan(5);
+    await page.screenshot({ path: `${SHOTS}/${path.slice(1)}-desktop.png` });
+  }
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  for (const path of ["/privacy", "/terms"]) {
+    await phonePage.goto(path);
+    await phonePage.screenshot({ path: `${SHOTS}/${path.slice(1)}-phone.png` });
+  }
+  await phone.close();
+});
+
 test("M37-C2: the owner creates, replaces and turns off the invite link (mock)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/settings#team");

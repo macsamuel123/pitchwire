@@ -120,6 +120,9 @@ plan it sleeps when idle, so scheduled searches only run while it's awake.
 
 ## 6. After launch
 
+- **Offering it to other companies?** [HOSTED_LAUNCH.md](HOSTED_LAUNCH.md) turns on open sign-up,
+  with a private workspace for each company that signs up.
+
 - **Your config files:** from your laptop, against the same database,
   `DATABASE_URL=<Neon direct URL> CONSULTANCY_CONFIG=config.demo make export-config OUT=../config.mine`
   writes the five files with your saved settings applied. Keep the folder (`config.*` folders

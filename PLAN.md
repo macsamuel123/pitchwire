@@ -676,6 +676,11 @@ ui: true
 - [x] M42-C2: The dashboard proxy sends each request's `X-Workspace-Id` from the signed-in account, never from the browser. Accounts made before workspaces belong to workspace 1, the oldest as its owner.
 - [x] M42-C3: Invite links, the team list and adding or removing teammates are per workspace; an invite link joins its own workspace (also through Google, via a short-lived cookie). With open sign-up off, sign-up without an invite link is still refused, so self-hosting works as before.
 
+## M43: Hosted launch guide and legal pages
+ui: true
+- [x] M43-C1: `docs/HOSTED_LAUNCH.md` takes an existing deployment to open sign-up: Resend, Google, legal pages, `OPEN_SIGNUP`, the scheduler, a test plan that checks workspace isolation and that no workspace falls back to the server's keys, what each customer brings, and how to delete a workspace or close sign-up again. The self-hosting guide links to it.
+- [x] M43-C2: Public `/privacy` and `/terms` pages, linked from the landing page and the sign-up form ("By creating an account you agree…"). They are a template matching what the software does, filled from `LEGAL_OPERATOR_NAME` and `LEGAL_CONTACT_EMAIL`, and carry a "starting template, not legal advice" notice until `LEGAL_REVIEWED=true`.
+
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
 This is BRD M7 (R18). It adds a small labelled lead set and a config-driven script that compares models and prompts on scoring and pitch quality, with results sent to Langfuse.
