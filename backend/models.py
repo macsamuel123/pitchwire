@@ -634,6 +634,40 @@ class SocialPost(Tenant, Base):
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class LinkedInDm(Tenant, Base):
+    """A LinkedIn message for a lead's contact (M51). LinkedIn's API can't send messages, so a
+    person sends it by hand and marks it sent; the lead's own status is not touched."""
+
+    __tablename__ = "linkedin_dms"
+    __table_args__ = (UniqueConstraint("workspace_id", "lead_id", name="uq_linkedin_dms_lead"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lead_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    profile_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)  # draft | sent
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WebhookToken(Tenant, Base):
+    """A workspace's secret for an inbound webhook (M51: post engagers from Trigify or similar).
+    Only the SHA-256 of the secret is stored; the secret is shown once, when it is made."""
+
+    __tablename__ = "webhook_tokens"
+    __table_args__ = (UniqueConstraint("workspace_id", "kind", name="uq_webhook_tokens_kind"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)  # engagers
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    hint: Mapped[str] = mapped_column(String(8), nullable=False)  # last four characters
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class ContentMedia(Tenant, Base):
     """Narration and video for an approved blog post (M29).
 
@@ -675,6 +709,10 @@ class CompanySignal(Tenant, Base):
     source: Mapped[str] = mapped_column(String(32), nullable=False)
     url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Post engagement only (M51): the person who engaged.
+    person_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    person_title: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    person_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     strength: Mapped[int] = mapped_column(Integer, nullable=False)
     dedupe_key: Mapped[str] = mapped_column(String(512), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="new")

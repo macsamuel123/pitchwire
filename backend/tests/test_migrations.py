@@ -278,3 +278,48 @@ def test_028_seeded_roundtrip_postgres(postgres: Engine) -> None:
     url = postgres.url.render_as_string(hide_password=False)
     downgrade(url)
     _seeded_roundtrip_028(url)
+
+
+# ── M51: 029 adds engager details and LinkedIn messages; downgrade drops only those ──
+
+
+def _seeded_roundtrip_029(url: str) -> None:
+    from sqlalchemy import text
+
+    migrate(url)
+    engine = create_engine(url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO company_signals (workspace_id, company_name, company_key, kind,"
+                    " headline, summary, source, occurred_at, person_name, strength, dedupe_key,"
+                    " status, created_at) VALUES (1, 'Example Co', 'example co',"
+                    " 'post_engagement', 'A liked your post', '', 'engagers',"
+                    " '2026-12-01 00:00:00+00:00', 'A Person', 55, 'k1', 'new',"
+                    " '2026-12-01 00:00:00+00:00')"
+                )
+            )
+        downgrade(url, "028")
+        insp = inspect(engine)
+        assert "person_name" not in {c["name"] for c in insp.get_columns("company_signals")}
+        assert "linkedin_dms" not in insp.get_table_names()
+        assert "webhook_tokens" not in insp.get_table_names()
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT count(*) FROM company_signals")).scalar() == 1
+        migrate(url)
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT person_name FROM company_signals")).scalar() is None
+    finally:
+        engine.dispose()
+
+
+def test_029_seeded_roundtrip_sqlite_M51_C2(tmp_path: Path) -> None:
+    _seeded_roundtrip_029(f"sqlite:///{tmp_path / 'seeded.db'}")
+
+
+@pytest.mark.postgres
+def test_029_seeded_roundtrip_postgres_M51_C2(postgres: Engine) -> None:
+    url = postgres.url.render_as_string(hide_password=False)
+    downgrade(url)
+    _seeded_roundtrip_029(url)

@@ -30,6 +30,7 @@ export const queryKeys = {
   chats: ["content", "chats"] as const,
   signals: ["signals"] as const,
   leadSignals: (id: number) => ["signals", "lead", id] as const,
+  leadDm: (id: number) => ["dms", "lead", id] as const,
   chat: (id: number) => ["content", "chats", id] as const,
   overview: ["overview"] as const,
   blacklist: ["blacklist"] as const,

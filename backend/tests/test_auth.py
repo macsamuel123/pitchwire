@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 import auth
 
 BACKEND = Path(__file__).resolve().parents[1]
-EXEMPT = {("GET", "/health"), ("GET", "/unsubscribe")}
+EXEMPT = {("GET", "/health"), ("GET", "/unsubscribe"), ("POST", "/hooks/engagers/{secret}")}
 
 
 def _concrete(path: str) -> str:

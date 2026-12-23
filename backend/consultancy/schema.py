@@ -280,6 +280,7 @@ class BuyingSignals(Strict):
     leadership_hire: SignalKind = SignalKind(strength=50)
     tech_adoption: SignalKind = SignalKind(strength=45)
     company_news: SignalKind = SignalKind(strength=35)
+    post_engagement: SignalKind = SignalKind(strength=55)
     # Google News queries (SerpApi) for funding, leadership hires and company news.
     news_queries: list[NonEmpty] = []
     # Words searched in SEC Form D filings (US funding); empty turns the SEC source off.

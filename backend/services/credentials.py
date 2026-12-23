@@ -138,6 +138,23 @@ CATALOG: tuple[Connection, ...] = (
         optional_fields=("AYRSHARE_PROFILE_KEY",),
     ),
     Connection(
+        "upload_post",
+        "Upload-Post",
+        "content",
+        "Posts approved social posts to your own LinkedIn profile or a company page. "
+        "Used instead of Ayrshare when its key is set.",
+        (
+            Field_("UPLOAD_POST_API_KEY", "API key"),
+            Field_("UPLOAD_POST_USER", "Profile name (as set up in Upload-Post)", secret=False),
+            Field_(
+                "UPLOAD_POST_LINKEDIN_PAGE_ID",
+                "LinkedIn page ID (empty posts to your own profile)",
+                secret=False,
+            ),
+        ),
+        optional_fields=("UPLOAD_POST_LINKEDIN_PAGE_ID",),
+    ),
+    Connection(
         "elevenlabs",
         "ElevenLabs",
         "content",

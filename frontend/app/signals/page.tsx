@@ -9,7 +9,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, ExternalLink, Plus, Radar, RefreshCw, X } from "lucide-react";
+import { ArrowRight, Check, ExternalLink, MessageCircle, Plus, Radar, RefreshCw, X } from "lucide-react";
+import { ImportEngagers } from "@/components/signals/import-engagers";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,7 @@ import { WarmthChip } from "@/components/signals/warmth-chip";
 import { daysAgo, kindInfo, sourceLabel } from "@/components/signals/signal-kind";
 import type { CompanySignal } from "@/lib/types";
 
-const KIND_FILTERS = ["", "funding", "leadership_hire", "tech_adoption", "company_news", "job_posting"];
+const KIND_FILTERS = ["", "post_engagement", "funding", "leadership_hire", "tech_adoption", "company_news", "job_posting"];
 const STATUS_FILTERS = [
   { value: "new", label: "New" },
   { value: "in_pipeline", label: "In pipeline" },
@@ -55,6 +56,17 @@ function FeedItem({ signal }: { signal: CompanySignal }) {
               </a>
             )}
           </p>
+          {signal.person_name && (
+            <p className="mt-0.5 text-xs text-apple-ink" data-testid="feed-person">
+              {signal.person_name}
+              {signal.person_title && ` · ${signal.person_title}`}
+              {signal.person_url && (
+                <a href={signal.person_url} target="_blank" rel="noopener noreferrer" className="ml-1.5 text-apple-blue">
+                  Profile
+                </a>
+              )}
+            </p>
+          )}
           <p className="mt-0.5 text-sm text-apple-subtext">{signal.summary}</p>
           <p className="mt-1.5 text-[11px] text-apple-subtext">
             {label} · {sourceLabel(signal.source)} · {daysAgo(signal.occurred_at)}
@@ -105,6 +117,7 @@ export default function SignalsPage() {
   const qc = useQueryClient();
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("new");
+  const [importing, setImporting] = useState(false);
   const { data: signals = [], isLoading } = useQuery({
     queryKey: [...queryKeys.signals, "feed", kind, status],
     queryFn: () => api.signals.feed({ kind: kind || undefined, status: status || undefined }),
@@ -125,19 +138,29 @@ export default function SignalsPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-apple-ink sm:text-3xl">Signal feed</h1>
           <p className="mt-1 text-sm text-apple-subtext">
             Companies that just raised, hired a new leader, adopted new technology, made news or posted a relevant
-            job. Add the good ones to the pipeline.
+            job, and people who engaged with your posts. Add the good ones to the pipeline.
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setImporting(true)}
+          data-testid="engagers-open"
+          className="flex items-center gap-1.5 self-start rounded-apple-pill border border-apple-divider bg-white px-3.5 py-2 text-sm font-medium text-apple-ink hover:bg-apple-bg sm:ml-auto sm:self-auto"
+        >
+          <MessageCircle className="h-3.5 w-3.5" /> Import post engagers
+        </button>
         <button
           type="button"
           onClick={() => check.mutate()}
           disabled={check.isPending}
           data-testid="feed-check"
-          className="flex items-center gap-1.5 self-start rounded-apple-pill border border-apple-divider bg-white px-3.5 py-2 text-sm font-medium text-apple-blue hover:bg-apple-bg disabled:opacity-50 sm:ml-auto sm:self-auto"
+          className="flex items-center gap-1.5 self-start rounded-apple-pill border border-apple-divider bg-white px-3.5 py-2 text-sm font-medium text-apple-blue hover:bg-apple-bg disabled:opacity-50 sm:self-auto"
         >
           <RefreshCw className={cn("h-3.5 w-3.5", check.isPending && "animate-spin")} /> Check for new signals
         </button>
       </div>
+
+      {importing && <ImportEngagers onClose={() => setImporting(false)} />}
 
       {check.data && (
         <p className="text-sm text-apple-subtext" data-testid="feed-check-result">

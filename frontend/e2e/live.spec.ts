@@ -276,6 +276,27 @@ test("M44-C1: the content assistant drafts a post through the real backend", asy
   await expect(page.getByTestId("chat-row")).toHaveCount(1);
 });
 
+test("M51-C3: engagers pasted into the real backend become a lead with a LinkedIn message marked sent", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/signals");
+  await page.getByTestId("engagers-open").click();
+  await page.getByTestId("engagers-text").fill(
+    "name,headline,company,profile url,engagement\nRowan Vale,Head of Ops,Tidewater Example Logistics,https://social.example/in/rowan-vale,comment",
+  );
+  await page.getByTestId("engagers-submit").click();
+  await expect(page.getByTestId("engagers-result")).toContainText("1 added");
+  const item = page.getByTestId("feed-item").filter({ hasText: "Rowan Vale" });
+  await item.getByTestId("feed-add").click();
+  await page.getByTestId("feed-status").selectOption("in_pipeline");
+  await page.getByTestId("feed-item").filter({ hasText: "Rowan Vale" }).getByTestId("feed-open-lead").click();
+  const panel = page.getByTestId("linkedin-dm");
+  await panel.getByTestId("dm-draft").click();
+  await expect(panel.getByTestId("dm-text")).toHaveValue(/^Hi Rowan,/);
+  await expect(panel.getByTestId("dm-profile")).toHaveAttribute("href", "https://social.example/in/rowan-vale");
+  await panel.getByTestId("dm-mark-sent").click();
+  await expect(panel.getByTestId("dm-sent")).toBeVisible();
+});
+
 test("M49-C4: a new signal from the real backend goes from the feed into the pipeline", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/signals");

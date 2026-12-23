@@ -1,5 +1,5 @@
 /** Labels and icons for buying-signal kinds (M49). Unknown kinds fall back to a generic label. */
-import { Briefcase, Building2, Cpu, Newspaper, TrendingUp, UserPlus, type LucideIcon } from "lucide-react";
+import { MessageCircle, Briefcase, Building2, Cpu, Newspaper, TrendingUp, UserPlus, type LucideIcon } from "lucide-react";
 
 const KINDS: Record<string, { label: string; icon: LucideIcon }> = {
   job_posting: { label: "Hiring", icon: Briefcase },
@@ -7,6 +7,7 @@ const KINDS: Record<string, { label: string; icon: LucideIcon }> = {
   tech_adoption: { label: "New tech", icon: Cpu },
   leadership_hire: { label: "New leader", icon: UserPlus },
   company_news: { label: "News", icon: Newspaper },
+  post_engagement: { label: "Engaged", icon: MessageCircle },
 };
 
 export function kindInfo(kind: string): { label: string; icon: LucideIcon } {
@@ -15,6 +16,7 @@ export function kindInfo(kind: string): { label: string; icon: LucideIcon } {
 
 const SOURCES: Record<string, string> = {
   sec_edgar: "SEC filing",
+  engagers: "Your post",
   serpapi_news: "News",
   theirstack: "TheirStack",
   adzuna: "Adzuna",

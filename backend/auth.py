@@ -1,9 +1,11 @@
 """Shared bearer-token guard for the backend (M4).
 
-Every route requires ``Authorization: Bearer <API_TOKEN>`` except ``GET /health`` and
-``GET /unsubscribe``. The guard is an app-wide dependency, so new routes inherit it. Tokens are
-compared with ``hmac.compare_digest``. The browser never holds the token: it calls the Next.js
-proxy (``frontend/app/api/backend``), which adds the header on the server.
+Every route requires ``Authorization: Bearer <API_TOKEN>`` except ``GET /health``,
+``GET /unsubscribe`` and ``POST /hooks/engagers/<secret>`` (M51), where an engagement service
+such as Trigify sends new post engagers; that one is guarded by its own per-workspace secret.
+The guard is an app-wide dependency, so new routes inherit it. Tokens are compared with
+``hmac.compare_digest``. The browser never holds the token: it calls the Next.js proxy
+(``frontend/app/api/backend``), which adds the header on the server.
 """
 
 from __future__ import annotations
@@ -17,6 +19,8 @@ import runtime
 
 MIN_TOKEN_LENGTH = 32
 EXEMPT = frozenset({("GET", "/health"), ("GET", "/unsubscribe")})
+# Inbound webhooks carry their own secret in the path instead of the API token (M51).
+HOOK_PREFIXES = ("/hooks/engagers/",)
 
 
 class TokenNotConfigured(RuntimeError):
@@ -49,6 +53,8 @@ def tokens_match(given: str, expected: str) -> bool:
 
 async def require_token(request: Request) -> None:
     if (request.method, request.url.path) in EXEMPT:
+        return
+    if request.method == "POST" and request.url.path.startswith(HOOK_PREFIXES):
         return
     expected = configured_token()
     if not expected and token_optional():

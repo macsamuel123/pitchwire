@@ -20,6 +20,8 @@ without its key is skipped, never an error, and one failing source doesn't stop 
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import logging
 import re
@@ -49,7 +51,16 @@ from services.dedupe import normalise_company
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("job_posting", "funding", "leadership_hire", "tech_adoption", "company_news")
+KINDS = (
+    "job_posting",
+    "funding",
+    "leadership_hire",
+    "tech_adoption",
+    "company_news",
+    "post_engagement",
+)
+ENGAGER_SOURCE = "engagers"
+MAX_ENGAGER_ROWS = 2_000
 NEWS_KINDS = ("funding", "leadership_hire", "company_news")
 NEW, IN_PIPELINE, DISMISSED = "new", "in_pipeline", "dismissed"
 STATUSES = (NEW, IN_PIPELINE, DISMISSED)
@@ -97,6 +108,9 @@ class Event:
     occurred_at: datetime
     domain: str | None = None
     ref: str = ""  # what makes it unique within its source (an accession number, a link)
+    person_name: str | None = None  # post engagement: who engaged
+    person_title: str | None = None
+    person_url: str | None = None
 
 
 @dataclass
@@ -146,6 +160,9 @@ def record(
         source=event.source,
         url=(event.url or None) and event.url[:512],
         occurred_at=_aware(event.occurred_at),
+        person_name=(event.person_name or None) and event.person_name.strip()[:255],
+        person_title=(event.person_title or None) and event.person_title.strip()[:255],
+        person_url=(event.person_url or None) and event.person_url.strip()[:512],
         strength=cfg.kind(event.kind).strength,
         dedupe_key=dedupe,
         status=IN_PIPELINE if lead_id else NEW,
@@ -245,6 +262,9 @@ def describe(db: Session, rows: list[models.CompanySignal]) -> list[dict[str, An
             "lead_id": r.lead_id,
             "status": r.status,
             "company_warmth": warmths.get(r.company_key, Warmth(0, 0, [])).warmth,
+            "person_name": r.person_name,
+            "person_title": r.person_title,
+            "person_url": r.person_url,
         }
         for r in rows
     ]
@@ -306,6 +326,9 @@ def add_to_pipeline(db: Session, signal_id: int) -> Added:
     existing = _lead_ids_by_company(db).get(row.company_key)
     if existing:
         _adopt(db, row.company_key, existing)
+        lead_row = db.get(models.Lead, existing)
+        if lead_row is not None and _take_engager_as_contact(db, lead_row):
+            db.commit()
         db.refresh(row)
         return Added(row, existing, created=False)
     cfg = get_config().signals
@@ -333,12 +356,218 @@ def add_to_pipeline(db: Session, signal_id: int) -> Added:
         status="DRAFT",
     )
     lead.signal_category = signal_detector.classify(f"{row.headline} {evidence}", cfg)
+    _take_engager_as_contact(db, lead, row.company_key)
     db.add(lead)
     db.commit()
     pipeline.init_stages(db, lead, done=("search", "noise_gate"))
     _adopt(db, row.company_key, lead.id)
     db.refresh(row)
     return Added(row, lead.id, created=True)
+
+
+def latest_engager(db: Session, company_key: str) -> models.CompanySignal | None:
+    """The newest person from this company who engaged with a post, if any."""
+    return db.scalars(
+        select(models.CompanySignal)
+        .where(models.CompanySignal.company_key == company_key)
+        .where(models.CompanySignal.kind == "post_engagement")
+        .where(models.CompanySignal.person_name.is_not(None))
+        .order_by(models.CompanySignal.occurred_at.desc(), models.CompanySignal.id.desc())
+        .limit(1)
+    ).first()
+
+
+def _take_engager_as_contact(
+    db: Session, lead: models.Lead, company_key: str | None = None
+) -> bool:
+    """A lead with no contact yet takes the person who engaged. True when it changed."""
+    if lead.contact_name:
+        return False
+    person = latest_engager(db, company_key or normalise_company(lead.company_name))
+    if person is None:
+        return False
+    lead.contact_name = person.person_name
+    lead.contact_title = person.person_title
+    return True
+
+
+# ── Post engagers (M51) ──────────────────────────────────────────────────────
+
+ENGAGER_COLUMNS: dict[str, tuple[str, ...]] = {
+    "name": (
+        "name", "full name", "fullname", "person", "person name", "profile name",
+        "engager name", "author name", "profile full name", "person full name",
+    ),
+    "first": ("first name", "firstname", "profile first name", "person first name"),
+    "last": ("last name", "lastname", "profile last name", "person last name"),
+    "title": (
+        "headline", "title", "job title", "position", "occupation", "profile headline",
+        "profile title", "person headline", "person title", "current title",
+    ),
+    "company": (
+        "company", "company name", "companyname", "organization", "organisation",
+        "current company", "organization name", "profile company", "profile company name",
+        "person company", "person company name",
+    ),
+    "url": (
+        "profile url", "profileurl", "linkedin url", "linkedin profile", "linkedin",
+        "profile", "url", "profile link", "linkedin profile url", "profile linkedin url",
+        "person linkedin url", "person url",
+    ),
+    "action": (
+        "engagement", "engagement type", "reaction", "reaction type", "action", "type",
+        "activity", "interaction", "interaction type",
+    ),
+    "date": ("date", "engaged at", "timestamp", "created at", "reacted at", "commented at"),
+    "post": ("post url", "post link", "post", "post linkedin url", "content url"),
+}  # fmt: skip
+# Person fields may also be matched by the end of a nested key ("data profile full name"),
+# but never inside a company object.
+_PERSON_FIELDS = ("name", "first", "last", "title", "url")
+
+
+def _norm(key: str) -> str:
+    return " ".join(re.sub(r"[_\-.]+", " ", key.strip().lower()).split())
+
+
+@dataclass
+class EngagerImport:
+    rows: int = 0
+    added: int = 0
+    duplicates: int = 0
+    skipped: int = 0
+    skipped_reasons: list[str] = field(default_factory=list)
+
+    def skip(self, reason: str) -> None:
+        self.skipped += 1
+        if len(self.skipped_reasons) < 20:
+            self.skipped_reasons.append(reason)
+
+
+def _verb(action: str) -> str:
+    low = action.lower()
+    if "comment" in low:
+        return "commented on"
+    if "repost" in low or "share" in low:
+        return "reposted"
+    return "liked"
+
+
+def _pick(record: dict[str, str], field_name: str) -> str:
+    aliases = ENGAGER_COLUMNS[field_name]
+    for alias in aliases:
+        value = record.get(alias)
+        if value:
+            return value
+    if field_name in _PERSON_FIELDS:
+        for key, value in record.items():
+            if value and not key.startswith(("company", "organization", "organisation")):
+                if any(key.endswith(" " + a) for a in aliases if " " in a or a == "headline"):
+                    return value
+    return ""
+
+
+def flatten(item: Any, prefix: str = "") -> dict[str, str]:
+    """A JSON object as normalised keys: ``{"profile": {"full_name": "A"}}`` gives
+    ``{"profile full name": "A"}``. Lists keep their first item."""
+    out: dict[str, str] = {}
+    if isinstance(item, dict):
+        for key, value in item.items():
+            out.update(flatten(value, f"{prefix} {_norm(str(key))}".strip()))
+    elif isinstance(item, list):
+        if item:
+            out.update(flatten(item[0], prefix))
+    elif item is not None and prefix:
+        out[prefix] = str(item).strip()
+    return out
+
+
+def import_engager_records(
+    db: Session, records: list[dict[str, str]], post_url: str | None = None, first_row: int = 2
+) -> EngagerImport:
+    """Each record (normalised keys) with a name and a company becomes a post-engagement signal.
+    Repeats are counted, not stored twice; rows without a name or company are skipped."""
+    result = EngagerImport()
+    leads = _lead_ids_by_company(db)
+    default_post = (post_url or "").strip() or None
+    for number, item in enumerate(records, start=first_row):
+        if result.rows >= MAX_ENGAGER_ROWS:
+            result.skip(f"row {number} and after: more than {MAX_ENGAGER_ROWS} rows")
+            break
+        result.rows += 1
+        name = _pick(item, "name") or " ".join(
+            p for p in (_pick(item, "first"), _pick(item, "last")) if p
+        )
+        company = _pick(item, "company")
+        if not name:
+            result.skip(f"row {number}: no name")
+            continue
+        if not company:
+            result.skip(f"row {number}: no company")
+            continue
+        url = _pick(item, "url")
+        if url and not url.lower().startswith(("http://", "https://")):
+            url = ""
+        given = _pick(item, "post")
+        post = given if given.lower().startswith(("http://", "https://")) else default_post
+        title = _pick(item, "title")
+        date = _pick(item, "date")
+        event = Event(
+            company=company,
+            kind="post_engagement",
+            headline=f"{name} {_verb(_pick(item, 'action'))} your post",
+            summary=f"{title}." if title else "",
+            source=ENGAGER_SOURCE,
+            url=post,
+            occurred_at=_parse_date(date[:19] if "T" in date else date[:10]) if date else utcnow(),
+            ref=f"{url or name.lower()}|{post or ''}",
+            person_name=name,
+            person_title=title or None,
+            person_url=url or None,
+        )
+        if record(db, event, leads) is not None:
+            result.added += 1
+        elif normalise_company(company):
+            result.duplicates += 1
+        else:
+            result.skip(f"row {number}: company name unusable")
+    return result
+
+
+def import_engagers(db: Session, text: str, post_url: str | None = None) -> EngagerImport:
+    """People who engaged with a post, from a pasted CSV with a header row (a Trigify export or
+    any list with name and company columns). Each becomes a post-engagement signal."""
+    try:
+        dialect = csv.Sniffer().sniff(text[:4_096], delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel  # type: ignore[assignment]
+    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")), dialect=dialect)
+    headers = {_norm(h or "") for h in (reader.fieldnames or [])}
+    has = {k: any(a in headers for a in v) for k, v in ENGAGER_COLUMNS.items()}
+    if not has["name"] and not has["first"]:
+        raise ValueError("The list needs a header row with a name column")
+    if not has["company"]:
+        raise ValueError("The list needs a header row with a company column")
+    records = [
+        {_norm(k or ""): str(v or "").strip() for k, v in row.items() if k} for row in reader
+    ]
+    return import_engager_records(db, records, post_url)
+
+
+def engager_records_from_json(payload: Any) -> list[dict[str, str]]:
+    """Records from a webhook body: one object, a list of objects, or a list under a key such
+    as ``data``, ``engagers``, ``engagements``, ``results`` or ``items``."""
+    items: Any = payload
+    if isinstance(payload, dict):
+        for key in ("data", "engagers", "engagements", "results", "items", "records", "leads"):
+            if isinstance(payload.get(key), list):
+                items = payload[key]
+                break
+        else:
+            items = [payload]
+    if not isinstance(items, list):
+        raise ValueError("Send a JSON object or a list of objects")
+    return [flatten(item) for item in items if isinstance(item, dict)]
 
 
 def _evidence(db: Session, company_key: str) -> str:
