@@ -34,7 +34,34 @@ async function call<T>(init?: RequestInit, query = ""): Promise<T> {
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+export interface Invite {
+  token: string;
+  expiresAt: string;
+}
+
+let mockInvite: Invite | null = null;
+
+async function inviteCall(method: string): Promise<Invite | null> {
+  const res = await fetch("/api/account/invite", { method, cache: "no-store" });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { detail?: string } | null;
+    throw new Error(body?.detail ?? `${res.status}`);
+  }
+  return res.status === 204 ? null : ((await res.json()) as { invite: Invite | null }).invite;
+}
+
 export const account = {
+  /** The workspace's invite link (M37); owner only. */
+  invite: async (): Promise<Invite | null> => (USE_MOCKS ? mockInvite : inviteCall("GET")),
+  newInvite: async (): Promise<Invite | null> => {
+    if (!USE_MOCKS) return inviteCall("POST");
+    mockInvite = { token: "demo0invite0link", expiresAt: new Date(Date.now() + 7 * 864e5).toISOString() };
+    return mockInvite;
+  },
+  revokeInvite: async (): Promise<void> => {
+    if (USE_MOCKS) mockInvite = null;
+    else await inviteCall("DELETE");
+  },
   team: async (): Promise<Team> => (USE_MOCKS ? structuredClone(mockTeam) : call<Team>()),
   add: async (input: { name: string; email: string; password: string }): Promise<Member> => {
     if (!USE_MOCKS) return call<Member>({ method: "POST", body: JSON.stringify(input) });

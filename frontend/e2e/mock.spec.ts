@@ -679,3 +679,43 @@ test("M35-C1: Settings → Team lists the owner and teammates and adds one (mock
   await expect(page.getByTestId("team-member")).toHaveCount(3);
   await page.screenshot({ path: `${SHOTS}/settings-team-desktop.png`, fullPage: true });
 });
+
+test("M37-C1: the landing page explains how to use Pitchwire and says it's open source", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/welcome");
+  const landing = page.getByTestId("landing-page");
+  await expect(landing.getByTestId("open-source-badge")).toContainText("Open source · MIT license");
+  await expect(landing.getByTestId("benefit")).toHaveCount(6);
+  await expect(landing.getByTestId("how-step")).toHaveCount(5);
+  await expect(landing.getByTestId("landing-create-account")).toHaveAttribute("href", "/login?mode=signup");
+  await expect(landing.getByTestId("landing-sign-in")).toHaveAttribute("href", "/login");
+  await expect(landing.getByTestId("start-deploy").getByRole("link")).toHaveAttribute("href", /DEPLOY_YOUR_OWN\.md$/);
+  // Every screenshot on the page loads.
+  for (const img of await landing.locator("img").all()) {
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+  await landing.evaluate((el) => el.scrollTo(0, 0));
+  await page.screenshot({ path: `${SHOTS}/landing-desktop.png` });
+  const full = await landing.evaluate((el) => el.scrollHeight);
+  await page.setViewportSize({ width: 1440, height: full });
+  await page.screenshot({ path: `${SHOTS}/landing-full-desktop.png` });
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/welcome");
+  await expect(phonePage.getByTestId("landing-create-account")).toBeVisible();
+  await phonePage.screenshot({ path: `${SHOTS}/landing-phone.png` });
+  await phone.close();
+});
+
+test("M37-C2: the owner creates, replaces and turns off the invite link (mock)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings#team");
+  const panel = page.getByTestId("invite-panel");
+  await panel.getByTestId("invite-create").click();
+  await expect(panel.getByTestId("invite-link")).toHaveValue(/\/login\?invite=[a-z0-9]+$/);
+  await page.screenshot({ path: `${SHOTS}/settings-team-desktop.png`, fullPage: true });
+  await panel.getByTestId("invite-revoke").click();
+  await expect(panel.getByTestId("invite-create")).toBeVisible();
+});

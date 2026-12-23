@@ -101,6 +101,10 @@ const OWNER = { email: "maya@harborline.example", password: "correct-horse-batte
 test("M35-C2: signed out, pages send you to sign in and the proxy refuses", async ({ browser, baseURL }) => {
   const anon = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   const page = await anon.newPage();
+  // M37-C1: "/" shows the landing page to signed-out visitors, at the same address.
+  await page.goto("/");
+  await expect(page.getByTestId("landing-page")).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
   await page.goto("/leads");
   await expect(page).toHaveURL(/\/login\?next=%2Fleads$/);
   await expect(page.getByTestId("login-title")).toHaveText("Sign in");
@@ -167,4 +171,51 @@ test("M35-C2: sign out ends the session", async ({ browser, baseURL }) => {
   await expect(page).toHaveURL(/\/login$/);
   expect((await ctx.request.get("/api/backend/leads/")).status()).toBe(401);
   await ctx.close();
+});
+
+
+test("M37-C2: a new teammate creates their own account with the owner's invite link", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings#team");
+  const panel = page.getByTestId("invite-panel");
+  await panel.getByTestId("invite-create").click();
+  const link = await panel.getByTestId("invite-link").inputValue();
+  expect(link).toMatch(/\/login\?invite=[a-f0-9]+$/);
+
+  // Without the link, "Create an account" asks for one.
+  const visitor = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const vPage = await visitor.newPage();
+  await vPage.goto("/login");
+  await vPage.getByTestId("create-account").click();
+  await expect(vPage.getByTestId("login-title")).toHaveText("Create an account");
+  await expect(vPage.getByTestId("login-email")).toHaveCount(0);
+  await vPage.getByTestId("invite-input").fill("notarealcode123");
+  await vPage.getByTestId("invite-continue").click();
+  await expect(vPage.getByTestId("login-error")).toContainText("isn't valid");
+
+  // Pasting the real link opens the form, and the new account lands on the dashboard.
+  await vPage.getByTestId("invite-input").fill(link);
+  await vPage.getByTestId("invite-continue").click();
+  await vPage.getByTestId("login-name").fill("Ana Ruiz");
+  await vPage.getByTestId("login-email").fill("ana@harborline.example");
+  await vPage.getByTestId("login-password").fill("ana-password-123");
+  await vPage.screenshot({ path: "e2e/__screenshots__/signup-invite-desktop.png" });
+  await vPage.getByTestId("login-submit").click();
+  await expect(vPage).toHaveURL(/\/$/);
+  await expect(vPage.getByTestId("account-menu")).toContainText("ana@harborline.example");
+  await visitor.close();
+
+  // Turning the link off stops new sign-ups with it.
+  await panel.getByTestId("invite-revoke").click();
+  await expect(panel.getByTestId("invite-create")).toBeVisible();
+  const late = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const lPage = await late.newPage();
+  await lPage.goto(link.replace(/^https?:\/\/[^/]+/, ""));
+  await expect(lPage.getByTestId("invite-invalid")).toBeVisible();
+  const direct = await late.request.post("/api/auth/sign-up/email", {
+    data: { name: "Late", email: "late@harborline.example", password: "late-password-123" },
+    headers: { origin: baseURL ?? "", "x-invite-token": link.split("invite=")[1] },
+  });
+  expect(direct.status()).toBe(403);
+  await late.close();
 });

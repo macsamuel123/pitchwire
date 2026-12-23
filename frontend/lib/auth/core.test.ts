@@ -1,6 +1,20 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { SIGN_UP_CLOSED, addMember, createAuth, hasUsers, listMembers, removeMember, type AuthDatabase } from "./core";
+import {
+  INVITE_HEADER,
+  SIGN_UP_CLOSED,
+  addMember,
+  createAuth,
+  createInvite,
+  currentInvite,
+  hasUsers,
+  inviteIsValid,
+  inviteMatches,
+  listMembers,
+  removeMember,
+  revokeInvite,
+  type AuthDatabase,
+} from "./core";
 
 const BASE = "http://localhost:3000";
 const SECRET = "test-secret-0123456789abcdef0123456789abcdef";
@@ -88,5 +102,60 @@ describe("sign-in limit (M35)", () => {
       statuses.push(res.status);
     }
     expect(statuses).toContain(429);
+  });
+});
+
+describe("invite links (M37)", () => {
+  async function owned() {
+    const instance = freshAuth();
+    await browserSignUp(instance, OWNER);
+    const [owner] = await listMembers(instance);
+    return { instance, owner };
+  }
+
+  async function joinWith(instance: ReturnType<typeof freshAuth>, token: string, email: string) {
+    await instance.ready();
+    return instance.auth.handler(
+      new Request(`${BASE}/api/auth/sign-up/email`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: BASE, [INVITE_HEADER]: token },
+        body: JSON.stringify({ name: "New Teammate", email, password: "a-good-password-1" }),
+      }),
+    );
+  }
+
+  it("M37-C2: anyone with the current invite link can create an account; without it they can't", async () => {
+    const { instance, owner } = await owned();
+    expect((await joinWith(instance, "", "a@x.example")).status).toBe(403);
+    const invite = await createInvite(instance, owner.id);
+    expect(await inviteIsValid(instance, invite.token)).toBe(true);
+    expect((await joinWith(instance, "wrong-token", "b@x.example")).status).toBe(403);
+    expect((await joinWith(instance, invite.token, "c@x.example")).status).toBe(200);
+    expect((await joinWith(instance, invite.token, "d@x.example")).status).toBe(200);
+    const members = await listMembers(instance);
+    expect(members.map((m) => m.isOwner)).toEqual([true, false, false]);
+  });
+
+  it("M37-C2: a new link replaces the old one, and revoking stops it", async () => {
+    const { instance, owner } = await owned();
+    const first = await createInvite(instance, owner.id);
+    const second = await createInvite(instance, owner.id);
+    expect(first.token).not.toBe(second.token);
+    expect(await inviteIsValid(instance, first.token)).toBe(false);
+    expect((await currentInvite(instance, owner.id))?.token).toBe(second.token);
+    await revokeInvite(instance, owner.id);
+    expect(await inviteIsValid(instance, second.token)).toBe(false);
+    expect((await joinWith(instance, second.token, "e@x.example")).status).toBe(403);
+  });
+
+  it("M37-C2: only the owner can see or make the link, and expired links fail", async () => {
+    const { instance, owner } = await owned();
+    const invite = await createInvite(instance, owner.id);
+    await joinWith(instance, invite.token, "f@x.example");
+    const teammate = (await listMembers(instance))[1];
+    await expect(currentInvite(instance, teammate.id)).rejects.toThrow(/Only the owner/);
+    await expect(createInvite(instance, teammate.id)).rejects.toThrow(/Only the owner/);
+    const later = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000);
+    expect(inviteMatches({ value: invite.token, expiresAt: invite.expiresAt }, invite.token, later)).toBe(false);
   });
 });

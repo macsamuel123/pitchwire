@@ -637,6 +637,12 @@ ui: true
 - [x] M36-C1: A workspace with `setup_complete=false` sends the owner to `/setup` after login.
 - [x] M36-C2: `docs/DEPLOY_YOUR_OWN.md`: fork, Neon, backend on Fly or Render, dashboard on Vercel, env vars, first login, setup wizard.
 
+## M37: Landing page and invite links
+ui: true
+Owner decisions: a public landing page about how to use Pitchwire and its benefits, saying it's open source; a "Create an account" button for new users. Sign-up stays closed to strangers: new users join with the owner's invite link (the user didn't pick an option; the safe one was taken).
+- [x] M37-C1: Signed-out visitors at `/` see the landing page (`/welcome`, also linked from `/login`): open-source MIT badge, six benefits, five how-to-use steps with demo screenshots, who it's for, the open-source and white-label points, and get-started cards (local demo, deploy guide, sign in or create an account). `LANDING_PAGE=off` sends them to `/login` instead. Desktop and phone screenshots.
+- [x] M37-C2: "Create an account" on `/login` asks for an invite link (or opens straight to the form from the link). The owner makes, copies, replaces and turns off the link in Settings → Team; it expires after 7 days. Without a valid link, sign-up is refused by the server (403). Vitest on real Better Auth and a live e2e from link to dashboard, and a turned-off link failing.
+
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
 This is BRD M7 (R18). It adds a small labelled lead set and a config-driven script that compares models and prompts on scoring and pitch quality, with results sent to Langfuse.

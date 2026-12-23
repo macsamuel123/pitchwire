@@ -107,8 +107,11 @@ plan it sleeps when idle, so scheduled searches only run while it's awake.
 2. The **setup wizard** opens: your company, brand (name, logo, colour), who sends the
    emails (with your postal address, which anti-spam law requires), a first case study, and
    who to look for. Until it's finished, every page brings you back to it.
-3. Add teammates in **Settings → Team** with a starting password you pass on to them. Only
-   the owner can add or remove people.
+3. Add teammates in **Settings → Team**: share an **invite link** (they create their own
+   account; it expires after 7 days and you can turn it off), or add them with a starting
+   password. Only the owner can add or remove people.
+4. Signed-out visitors to your dashboard's address see the Pitchwire landing page with Sign in
+   and Create an account. To skip it and go straight to sign-in, set `LANDING_PAGE=off` on Vercel.
 
 ## 6. After launch
 

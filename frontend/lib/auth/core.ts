@@ -12,7 +12,10 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { getMigrations } from "better-auth/db/migration";
 
 export const MIN_PASSWORD_LENGTH = 10;
-export const SIGN_UP_CLOSED = "Sign-up is closed. Ask the owner to add you in Settings → Team.";
+export const SIGN_UP_CLOSED = "Sign-up needs an invite link. Ask the owner for one (Settings → Team).";
+export const INVITE_HEADER = "x-invite-token";
+export const INVITE_DAYS = 7;
+const INVITE_IDENTIFIER = "workspace-invite";
 
 export type AuthDatabase = BetterAuthOptions["database"];
 
@@ -42,10 +45,32 @@ export function authOptions(database: AuthDatabase, secret: string, settings: Au
         // The owner adds teammates from the server, which calls the API without one.
         if (!ctx.request) return;
         const users = await ctx.context.internalAdapter.countTotalUsers();
-        if (users > 0) throw new APIError("FORBIDDEN", { message: SIGN_UP_CLOSED });
+        if (users === 0) return;
+        // After the owner, only someone holding the workspace's current invite link may join.
+        const token = ctx.headers?.get(INVITE_HEADER) ?? "";
+        const invite = await ctx.context.internalAdapter.findVerificationValue(INVITE_IDENTIFIER);
+        if (!inviteMatches(invite, token)) throw new APIError("FORBIDDEN", { message: SIGN_UP_CLOSED });
       }),
     },
   };
+}
+
+interface StoredInvite {
+  value: string;
+  expiresAt: Date | string;
+}
+
+function sameText(a: string, b: string): boolean {
+  if (a.length !== b.length || a.length === 0) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+export function inviteMatches(invite: StoredInvite | null, token: string, now = new Date()): boolean {
+  if (!invite || !token) return false;
+  if (new Date(invite.expiresAt).getTime() <= now.getTime()) return false;
+  return sameText(invite.value, token);
 }
 
 export function createAuth(database: AuthDatabase, secret: string, settings: AuthSettings = {}) {
@@ -138,4 +163,52 @@ export async function removeMember(instance: AuthInstance, ownerId: string, memb
   const ctx = await instance.auth.$context;
   await ctx.internalAdapter.deleteUserSessions(memberId);
   await ctx.internalAdapter.deleteUser(memberId);
+}
+
+
+// ── Invite link (M37) ────────────────────────────────────────────────────────
+// One link per workspace: anyone holding it can create their own account until it expires or
+// the owner replaces or revokes it. Only the owner can see, make or revoke it.
+
+export interface Invite {
+  token: string;
+  expiresAt: string;
+}
+
+function randomToken(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function currentInvite(instance: AuthInstance, ownerId: string): Promise<Invite | null> {
+  await requireOwner(instance, ownerId);
+  const ctx = await instance.auth.$context;
+  const invite = await ctx.internalAdapter.findVerificationValue(INVITE_IDENTIFIER);
+  if (!invite || new Date(invite.expiresAt).getTime() <= Date.now()) return null;
+  return { token: invite.value, expiresAt: new Date(invite.expiresAt).toISOString() };
+}
+
+/** Make a new invite link, replacing any earlier one (the old link stops working). */
+export async function createInvite(instance: AuthInstance, ownerId: string): Promise<Invite> {
+  await requireOwner(instance, ownerId);
+  const ctx = await instance.auth.$context;
+  await ctx.internalAdapter.deleteVerificationByIdentifier(INVITE_IDENTIFIER);
+  const expiresAt = new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000);
+  const token = randomToken();
+  await ctx.internalAdapter.createVerificationValue({ identifier: INVITE_IDENTIFIER, value: token, expiresAt });
+  return { token, expiresAt: expiresAt.toISOString() };
+}
+
+export async function revokeInvite(instance: AuthInstance, ownerId: string): Promise<void> {
+  await requireOwner(instance, ownerId);
+  const ctx = await instance.auth.$context;
+  await ctx.internalAdapter.deleteVerificationByIdentifier(INVITE_IDENTIFIER);
+}
+
+/** Public check for the sign-up page: is this invite token currently valid? */
+export async function inviteIsValid(instance: AuthInstance, token: string): Promise<boolean> {
+  await instance.ready();
+  const ctx = await instance.auth.$context;
+  return inviteMatches(await ctx.internalAdapter.findVerificationValue(INVITE_IDENTIFIER), token);
 }
