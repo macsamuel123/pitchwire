@@ -66,4 +66,5 @@ anything. Every company, person and address is invented (`*.example`).
 
 Copy `config.demo/` to your own git-ignored folder (for example `config.acme/`), edit it for
 your business (see [CONFIGURING.md](CONFIGURING.md)), set the keys in `.env.example`, and
-follow the deployment steps in the README.
+follow [DEPLOY_YOUR_OWN.md](DEPLOY_YOUR_OWN.md) to put your own copy online with your
+brand and your team's logins.

@@ -110,9 +110,12 @@ export default function SetupPage() {
       <div className="flex items-center gap-3">
         <BrandMark brand={draft.brand} />
         <p className="text-sm font-semibold text-apple-ink">{draft.brand.app_name || "Setup"}</p>
-        <Link href="/settings" className="ml-auto text-sm text-apple-subtext hover:text-apple-ink">
-          Exit setup
-        </Link>
+        {/* Leaving is only possible once setup has been finished before (M36). */}
+        {settings?.setup_complete && (
+          <Link href="/settings" className="ml-auto text-sm text-apple-subtext hover:text-apple-ink" data-testid="setup-exit">
+            Exit setup
+          </Link>
+        )}
       </div>
 
       <ol className="mt-8 flex gap-1.5" aria-label="Setup progress">
