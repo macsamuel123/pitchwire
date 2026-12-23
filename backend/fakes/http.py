@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -93,38 +93,6 @@ class FakeHttpClient:
                 }
             ]
             return httpx.Response(200, json={"news_results": news}, request=request)
-        if self.provider == "ted":  # public tenders: TED search (M50)
-            now = datetime.now(timezone.utc)
-            notice = {
-                "publication-number": "123456-2026",
-                "publication-date": now.date().isoformat() + "+01:00",
-                "notice-title": {"eng": "Supply chain data platform and dashboards"},
-                "buyer-name": {"eng": ["Example Regional Health Logistics"]},
-                "buyer-country": ["IRL"],
-                "deadline-receipt-tender-date-lot": [
-                    (now + timedelta(days=9)).date().isoformat() + "+01:00"
-                ],
-            }
-            return httpx.Response(
-                200, json={"notices": [notice], "totalNoticeCount": 1}, request=request
-            )
-        if self.provider == "canadabuys":  # public tenders: CanadaBuys open data file (M50)
-            now = datetime.now(timezone.utc)
-            published = now.date().isoformat()
-            closes = (now + timedelta(days=19)).strftime("%Y-%m-%dT14:00:00")
-            header = (
-                "\ufefftitle-titre-eng,title-titre-fra,referenceNumber-numeroReference,"
-                "publicationDate-datePublication,tenderClosingDate-appelOffresDateCloture,"
-                "contractingEntityName-nomEntitContractante-eng,"
-                "tenderDescription-descriptionAppelOffres-eng,unspsc,noticeURL-URLavis-eng"
-            )
-            rows = [
-                f'"Demand forecasting and inventory analytics",Prévision,cb-1-100,{published},'
-                f'{closes},Example City Transit Authority,"Forecast parts demand.",43230000,',
-                f'"Office furniture",Mobilier,cb-1-101,{published},{closes},'
-                f'Example Federal Office,"Desks and chairs.",56100000,',
-            ]
-            return httpx.Response(200, text="\n".join([header, *rows]), request=request)
         if self.provider == "theirstack" and url.endswith("/companies/search"):
             today = datetime.now(timezone.utc).date().isoformat()
             slugs = (kwargs.get("json") or {}).get("company_technology_slug_or") or ["fake-tech"]

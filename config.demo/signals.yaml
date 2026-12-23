@@ -87,10 +87,3 @@ buying_signals:
   # SEC Form D filings (US companies raising money), searched for these words.
   form_d_keywords: [wholesale, distribution, logistics]
   sec_user_agent: "Harborline Analytics demo ops@harborline.example"
-  # Public tenders (M50): EU notices on TED and Canadian federal notices on CanadaBuys.
-  public_tender: {strength: 70}
-  tenders:
-    keywords: [inventory analytics, demand forecasting, supply chain data, warehouse management]
-    cpv_codes: ["72316000", "48000000"]   # data analysis services; software packages
-    unspsc_codes: ["4323", "8111"]        # software; computer services
-    ted_countries: [IE, NL, DE]

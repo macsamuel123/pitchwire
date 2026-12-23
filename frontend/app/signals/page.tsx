@@ -14,10 +14,10 @@ import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import { WarmthChip } from "@/components/signals/warmth-chip";
-import { closesIn, daysAgo, kindInfo, sourceLabel } from "@/components/signals/signal-kind";
+import { daysAgo, kindInfo, sourceLabel } from "@/components/signals/signal-kind";
 import type { CompanySignal } from "@/lib/types";
 
-const KIND_FILTERS = ["", "public_tender", "funding", "leadership_hire", "tech_adoption", "company_news", "job_posting"];
+const KIND_FILTERS = ["", "funding", "leadership_hire", "tech_adoption", "company_news", "job_posting"];
 const STATUS_FILTERS = [
   { value: "new", label: "New" },
   { value: "in_pipeline", label: "In pipeline" },
@@ -46,14 +46,6 @@ function FeedItem({ signal }: { signal: CompanySignal }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[15px] font-semibold text-apple-ink">{signal.company_name}</span>
             <WarmthChip warmth={signal.company_warmth} />
-            {signal.deadline && (
-              <span
-                className="rounded-full bg-apple-blue/10 px-2 py-0.5 text-[11px] font-medium text-apple-blue"
-                data-testid="feed-deadline"
-              >
-                {closesIn(signal.deadline)}
-              </span>
-            )}
           </div>
           <p className="mt-1 flex items-baseline gap-2 text-sm font-medium text-apple-ink">
             {signal.headline}

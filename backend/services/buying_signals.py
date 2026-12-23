@@ -12,8 +12,6 @@ Sources, all free or already connected, every call through ``paid_api`` (counted
 - SerpApi Google News for funding, leadership hires and company news; the fast model picks
   the company and the event out of each headline (text goes in as data).
 - TheirStack company search for companies that recently started using a technology.
-- Public tenders (M50): TED, the EU's notice search (no key), and the CanadaBuys open tender
-  notices file (open data, no key). The buyer is the company; each tender keeps its deadline.
 
 New signals land in the Signal Feed with status ``new``. A person adds one to the pipeline
 (a lead is created or the company's existing lead is linked) or dismisses it. A source
@@ -22,8 +20,6 @@ without its key is skipped, never an error, and one failing source doesn't stop 
 
 from __future__ import annotations
 
-import csv
-import io
 import json
 import logging
 import re
@@ -53,14 +49,7 @@ from services.dedupe import normalise_company
 
 logger = logging.getLogger(__name__)
 
-KINDS = (
-    "job_posting",
-    "funding",
-    "leadership_hire",
-    "tech_adoption",
-    "company_news",
-    "public_tender",
-)
+KINDS = ("job_posting", "funding", "leadership_hire", "tech_adoption", "company_news")
 NEWS_KINDS = ("funding", "leadership_hire", "company_news")
 NEW, IN_PIPELINE, DISMISSED = "new", "in_pipeline", "dismissed"
 STATUSES = (NEW, IN_PIPELINE, DISMISSED)
@@ -69,31 +58,6 @@ EFTS_URL = "https://efts.sec.gov/LATEST/search-index"
 SEC_ARCHIVE = "https://www.sec.gov/Archives/edgar/data/{cik}/{folder}"
 SERPAPI_URL = "https://serpapi.com/search.json"
 THEIRSTACK_COMPANIES_URL = "https://api.theirstack.com/v1/companies/search"
-TED_SEARCH_URL = "https://api.ted.europa.eu/v3/notices/search"
-TED_NOTICE_URL = "https://ted.europa.eu/en/notice/-/detail/{number}"
-TED_FIELDS = (
-    "publication-number",
-    "publication-date",
-    "notice-title",
-    "buyer-name",
-    "buyer-country",
-    "deadline-receipt-tender-date-lot",
-)
-CANADABUYS_OPEN_URL = (
-    "https://canadabuys.canada.ca/opendata/pub/openTenderNotice-ouvertAvisAppelOffres.csv"
-)
-CANADABUYS_NOTICE_URL = "https://canadabuys.canada.ca/en/tender-opportunities/tender-notice/{ref}"
-# CanadaBuys gives closing times without an offset; its documentation says they are UTC-05:00.
-CANADABUYS_TZ = timezone(timedelta(hours=-5))
-# TED names buyer countries with ISO alpha-3 codes; config uses alpha-2.
-ALPHA3 = {
-    "AT": "AUT", "BE": "BEL", "BG": "BGR", "CH": "CHE", "CY": "CYP", "CZ": "CZE", "DE": "DEU",
-    "DK": "DNK", "EE": "EST", "ES": "ESP", "FI": "FIN", "FR": "FRA", "GB": "GBR", "GR": "GRC",
-    "HR": "HRV", "HU": "HUN", "IE": "IRL", "IS": "ISL", "IT": "ITA", "LI": "LIE", "LT": "LTU",
-    "LU": "LUX", "LV": "LVA", "MK": "MKD", "MT": "MLT", "NL": "NLD", "NO": "NOR", "PL": "POL",
-    "PT": "PRT", "RO": "ROU", "RS": "SRB", "SE": "SWE", "SI": "SVN", "SK": "SVK", "UA": "UKR",
-}  # fmt: skip
-ALPHA2 = {v: k for k, v in ALPHA3.items()}
 EXCLUDED_FORM_D_INDUSTRIES = ("Pooled Investment Fund", "REITS and Finance", "Investing")
 EXTRACT_MAX_TOKENS = 1_500
 
@@ -133,7 +97,6 @@ class Event:
     occurred_at: datetime
     domain: str | None = None
     ref: str = ""  # what makes it unique within its source (an accession number, a link)
-    deadline: datetime | None = None  # public tenders: when bids close
 
 
 @dataclass
@@ -183,7 +146,6 @@ def record(
         source=event.source,
         url=(event.url or None) and event.url[:512],
         occurred_at=_aware(event.occurred_at),
-        deadline=_aware(event.deadline) if event.deadline else None,
         strength=cfg.kind(event.kind).strength,
         dedupe_key=dedupe,
         status=IN_PIPELINE if lead_id else NEW,
@@ -278,7 +240,6 @@ def describe(db: Session, rows: list[models.CompanySignal]) -> list[dict[str, An
             "source": r.source,
             "url": r.url,
             "occurred_at": _aware(r.occurred_at).isoformat(),
-            "deadline": _aware(r.deadline).isoformat() if r.deadline else None,
             "strength": r.strength,
             "weight_now": decayed(r.strength, r.occurred_at, half_life, now),
             "lead_id": r.lead_id,
@@ -298,19 +259,6 @@ def feed(
     if status:
         q = q.where(models.CompanySignal.status == status)
     q = q.order_by(models.CompanySignal.occurred_at.desc(), models.CompanySignal.id.desc())
-    return list(db.scalars(q.limit(limit)))
-
-
-def open_tenders(db: Session, limit: int = 20) -> list[models.CompanySignal]:
-    """Tenders still open for bids and not dismissed, soonest deadline first."""
-    q = (
-        select(models.CompanySignal)
-        .where(models.CompanySignal.kind == "public_tender")
-        .where(models.CompanySignal.deadline.is_not(None))
-        .where(models.CompanySignal.deadline >= utcnow())
-        .where(models.CompanySignal.status != DISMISSED)
-        .order_by(models.CompanySignal.deadline.asc(), models.CompanySignal.id.asc())
-    )
     return list(db.scalars(q.limit(limit)))
 
 
@@ -402,9 +350,7 @@ def _evidence(db: Session, company_key: str) -> str:
     lines = ["Buying signals:"]
     for r in rows:
         day = _aware(r.occurred_at).date().isoformat()
-        closes = f" Closes {_aware(r.deadline).date().isoformat()}." if r.deadline else ""
-        line = f"- {day} ({r.kind.replace('_', ' ')}): {r.headline}. {r.summary}{closes}"
-        lines.append(line.strip())
+        lines.append(f"- {day} ({r.kind.replace('_', ' ')}): {r.headline}. {r.summary}".strip())
     return "\n".join(lines)
 
 
@@ -653,176 +599,6 @@ async def fetch_adoption(cfg: BuyingSignals) -> list[Event]:
     return events
 
 
-# ── Public tenders (M50) ─────────────────────────────────────────────────────
-
-
-def _text(value: Any) -> str:
-    """First readable string of a TED field: multilingual dicts prefer English."""
-    if isinstance(value, str):
-        return value.strip()
-    if isinstance(value, list):
-        return next((t for t in (_text(v) for v in value) if t), "")
-    if isinstance(value, dict):
-        for lang in ("eng", "ENG", "en"):
-            if lang in value and _text(value[lang]):
-                return _text(value[lang])
-        return next((t for t in (_text(v) for v in value.values()) if t), "")
-    return ""
-
-
-def _parse_deadline(value: str, default_tz: timezone = timezone.utc) -> datetime | None:
-    """A closing time like ``2027-01-15``, ``2027-01-15+01:00`` or ``2027-01-15T14:00:00``."""
-    value = (value or "").strip().replace("Z", "+00:00")
-    if not value:
-        return None
-    match = re.match(r"^(\d{4}-\d{2}-\d{2})([+-]\d{2}:\d{2})$", value)
-    if match:  # a date with an offset: the end of that day
-        value = f"{match.group(1)}T23:59:59{match.group(2)}"
-    elif re.match(r"^\d{4}-\d{2}-\d{2}$", value):
-        value = f"{value}T23:59:59"
-    try:
-        moment = datetime.fromisoformat(value.replace(" ", "T"))
-    except ValueError:
-        return None
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=default_tz)
-    return moment.astimezone(timezone.utc)
-
-
-def _matches(text: str, keywords: list[str]) -> bool:
-    low = text.lower()
-    return any(re.search(rf"\b{re.escape(k.lower())}\b", low) for k in keywords)
-
-
-def _ted_query(cfg: BuyingSignals) -> str:
-    t = cfg.tenders
-    since = (date.today() - timedelta(days=cfg.max_age_days)).strftime("%Y%m%d")
-    terms = []
-    if t.keywords:
-        terms.append(" OR ".join(f'FT ~ ("{k.replace(chr(34), "")}")' for k in t.keywords))
-    if t.cpv_codes:
-        terms.append(f"classification-cpv IN ({' '.join(t.cpv_codes)})")
-    query = f"({' OR '.join(f'({x})' for x in terms)}) AND publication-date >= {since}"
-    countries = [ALPHA3[c] for c in t.ted_countries if c in ALPHA3]
-    if countries:
-        query += f" AND buyer-country IN ({' '.join(countries)})"
-    return query
-
-
-async def fetch_ted(cfg: BuyingSignals) -> list[Event]:
-    """Open EU tenders from TED that match the tender keywords or CPV codes."""
-    body = {
-        "query": _ted_query(cfg),
-        "fields": list(TED_FIELDS),
-        "page": 1,
-        "limit": cfg.max_items_per_source,
-        "scope": "ACTIVE",
-    }
-    resp = await paid_api.request(
-        "ted", paid_api.SEARCH, "POST", TED_SEARCH_URL, json=body, timeout=30
-    )
-    resp.raise_for_status()
-    now = utcnow()
-    events: list[Event] = []
-    for notice in resp.json().get("notices") or []:
-        number = _text(notice.get("publication-number"))
-        buyer = _text(notice.get("buyer-name"))
-        title = _text(notice.get("notice-title"))
-        deadline = _parse_deadline(_text(notice.get("deadline-receipt-tender-date-lot")))
-        if not number or not buyer or not title or (deadline and deadline < now):
-            continue
-        country = _text(notice.get("buyer-country"))
-        where = f" ({ALPHA2.get(country, country)})" if country else ""
-        events.append(
-            Event(
-                company=buyer,
-                kind="public_tender",
-                headline=title,
-                summary=f"Open tender on TED. Buyer: {buyer}{where}. Notice {number}.",
-                source="ted",
-                url=TED_NOTICE_URL.format(number=number),
-                occurred_at=_parse_date(_text(notice.get("publication-date"))[:10]),
-                ref=number,
-                deadline=deadline,
-            )
-        )
-    return events
-
-
-def _column(headers: list[str], prefix: str, suffix: str = "") -> str | None:
-    """The CanadaBuys column whose name starts with ``prefix`` (bilingual names vary)."""
-    for h in headers:
-        low = h.lower()
-        if low.startswith(prefix) and low.endswith(suffix):
-            return h
-    return None
-
-
-async def fetch_canadabuys(cfg: BuyingSignals) -> list[Event]:
-    """Open Canadian federal tenders from the CanadaBuys open data file."""
-    t = cfg.tenders
-    resp = await paid_api.request(
-        "canadabuys", paid_api.SEARCH, "GET", CANADABUYS_OPEN_URL, timeout=60
-    )
-    resp.raise_for_status()
-    reader = csv.DictReader(io.StringIO(resp.text.lstrip("\ufeff")))
-    headers = list(reader.fieldnames or [])
-    col = {
-        "title": _column(headers, "title-titre-eng"),
-        "ref": _column(headers, "referencenumber"),
-        "closes": _column(headers, "tenderclosingdate"),
-        "published": _column(headers, "publicationdate"),
-        "buyer": _column(headers, "contractingentityname", "eng"),
-        "url": _column(headers, "noticeurl", "eng"),
-        "description": _column(headers, "tenderdescription", "eng"),
-        "unspsc": _column(headers, "unspsc"),
-    }
-    if not col["title"] or not col["ref"]:
-        raise ValueError("CanadaBuys file has no title or reference column")
-    since = utcnow() - timedelta(days=cfg.max_age_days)
-    now = utcnow()
-    events: list[Event] = []
-    for row in reader:
-
-        def cell(name: str) -> str:
-            key = col[name]
-            return (row.get(key) or "").strip() if key else ""
-
-        title, ref = cell("title"), cell("ref")
-        if not title or not ref:
-            continue
-        published = _parse_deadline(cell("published")[:10]) if cell("published") else None
-        if published and published < since:
-            continue
-        deadline = _parse_deadline(cell("closes"), CANADABUYS_TZ)
-        if deadline and deadline < now:
-            continue
-        description = cell("description")
-        codes = re.findall(r"\d{2,8}", cell("unspsc"))
-        by_word = bool(t.keywords) and _matches(f"{title} {description}", t.keywords)
-        by_code = any(c.startswith(p) for c in codes for p in t.unspsc_codes)
-        if not by_word and not by_code:
-            continue
-        buyer = cell("buyer") or "Government of Canada"
-        events.append(
-            Event(
-                company=buyer,
-                kind="public_tender",
-                headline=title,
-                summary=f"Open tender on CanadaBuys. Buyer: {buyer} (CA). Reference {ref}."
-                + (f" {description[:300]}" if description else ""),
-                source="canadabuys",
-                url=cell("url") or CANADABUYS_NOTICE_URL.format(ref=ref.lower()),
-                occurred_at=published or now,
-                ref=ref,
-                deadline=deadline,
-            )
-        )
-        if len(events) >= cfg.max_items_per_source:
-            break
-    return events
-
-
 @dataclass
 class Source:
     key: str
@@ -844,17 +620,6 @@ class Source:
                 return "no SerpApi key"
         if self.key == "theirstack" and not credentials.get("THEIRSTACK_KEY"):
             return "no TheirStack key"
-        t = cfg.tenders
-        if self.key == "ted":
-            if not t.ted:
-                return "turned off"
-            if not t.keywords and not t.cpv_codes:
-                return "no tender keywords or CPV codes"
-        if self.key == "canadabuys":
-            if not t.canadabuys:
-                return "turned off"
-            if not t.keywords and not t.unspsc_codes:
-                return "no tender keywords or UNSPSC codes"
         return None
 
 
@@ -862,8 +627,6 @@ SOURCES = (
     Source("sec_edgar", ("funding",), fetch_form_d),
     Source("serpapi_news", NEWS_KINDS, fetch_news),
     Source("theirstack", ("tech_adoption",), fetch_adoption),
-    Source("ted", ("public_tender",), fetch_ted),
-    Source("canadabuys", ("public_tender",), fetch_canadabuys),
 )
 
 
