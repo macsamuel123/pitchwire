@@ -1071,6 +1071,44 @@ export const MOCK_CONNECTIONS: Connection[] = [
     ]
   },
   {
+    "key": "upload_post",
+    "label": "Upload-Post",
+    "group": "content",
+    "purpose": "Posts approved social posts to your own LinkedIn profile or a company page. Used instead of Ayrshare when its key is set.",
+    "required": false,
+    "testable": false,
+    "configured": false,
+    "fields": [
+      {
+        "name": "UPLOAD_POST_API_KEY",
+        "label": "API key",
+        "secret": true,
+        "kind": "text",
+        "optional": false,
+        "source": "none",
+        "preview": ""
+      },
+      {
+        "name": "UPLOAD_POST_USER",
+        "label": "Profile name (as set up in Upload-Post)",
+        "secret": false,
+        "kind": "text",
+        "optional": false,
+        "source": "none",
+        "preview": ""
+      },
+      {
+        "name": "UPLOAD_POST_LINKEDIN_PAGE_ID",
+        "label": "LinkedIn page ID (empty posts to your own profile)",
+        "secret": false,
+        "kind": "text",
+        "optional": true,
+        "source": "none",
+        "preview": ""
+      }
+    ]
+  },
+  {
     "key": "elevenlabs",
     "label": "ElevenLabs",
     "group": "content",

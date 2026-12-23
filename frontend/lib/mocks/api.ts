@@ -7,7 +7,7 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { Chat, CompanySignal, BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus, WorkspaceSettings, EditableSettings, SettingsSectionKey, Connection } from "../types";
+import type { LinkedInDm, Chat, CompanySignal, BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus, WorkspaceSettings, EditableSettings, SettingsSectionKey, Connection } from "../types";
 import {
   MOCK_BLACKLIST,
   MOCK_NOISE_LOG,
@@ -33,6 +33,7 @@ import { mockStages } from "./leads";
 import { accentHex } from "../signal-colors";
 import { emptyRefs, mockAgent } from "./agent";
 import { MOCK_SIGNALS, warmthOf } from "./signals";
+import { parseEngagers } from "./engagers";
 
 const MOCK_QUERIES = ["supply chain analyst", "demand planner", "warehouse operations analyst"];
 
@@ -47,6 +48,7 @@ function withSignals(list: Lead[]): Lead[] {
 
 let leads: Lead[] = withSignals(structuredClone(MOCK_LEADS));
 let signals: CompanySignal[] = structuredClone(MOCK_SIGNALS);
+let dms: LinkedInDm[] = [];
 let capabilities: Capability[] = structuredClone(MOCK_CAPABILITIES);
 let queries: string[] = [...MOCK_QUERIES];
 const decks: PitchDeck[] = [];
@@ -67,6 +69,7 @@ const stopped = new Map<number, string>();
 export function resetMocks(): void {
   leads = withSignals(structuredClone(MOCK_LEADS));
   signals = structuredClone(MOCK_SIGNALS);
+  dms = [];
   capabilities = structuredClone(MOCK_CAPABILITIES);
   queries = [...MOCK_QUERIES];
   decks.length = 0;
@@ -884,6 +887,39 @@ export const mockApi: Api = {
       return resolve(post);
     },
   },
+  dms: {
+    forLead: async (leadId) => resolve(dms.find((d) => d.lead_id === leadId) ?? null),
+    draft: async (leadId) => {
+      const existing = dms.find((d) => d.lead_id === leadId);
+      if (existing?.status === "sent") throw new Error("409: this message was already sent");
+      const text = dmText(leadId);
+      const dm: LinkedInDm = existing ?? {
+        id: Math.max(0, ...dms.map((d) => d.id)) + 1,
+        lead_id: leadId,
+        text,
+        profile_url: engagerFor(leadId)?.person_url ?? null,
+        status: "draft",
+        max_chars: 300,
+        warnings: [],
+        created_at: now(),
+        sent_at: null,
+      };
+      Object.assign(dm, { text, warnings: dmWarnings(text) });
+      if (!existing) dms.push(dm);
+      return resolve(dm);
+    },
+    edit: async (id, text) => {
+      const dm = findDm(id);
+      if (dm.status === "sent") throw new Error("409: this message was already sent");
+      return resolve(Object.assign(dm, { text, warnings: dmWarnings(text) }));
+    },
+    markSent: async (id) => {
+      const dm = findDm(id);
+      if (dm.status === "sent") throw new Error("409: this message was already marked sent");
+      return resolve(Object.assign(dm, { status: "sent" as const, sent_at: now() }));
+    },
+  },
+
   signals: {
     recent: async (limit = 8) => resolve(newestFirst(signals).slice(0, limit)),
     feed: async ({ kind, status } = {}) =>
@@ -931,6 +967,36 @@ export const mockApi: Api = {
     },
     dismiss: async (id) => resolve(Object.assign(findSignal(id), { status: "dismissed" })),
     refresh: async () => resolve({ found: signals.length, new: 0, leads_created: 0, skipped_sources: [] }),
+    importEngagers: async (text, postUrl) => {
+      const { engagers, result } = parseEngagers(text);
+      let added = 0;
+      for (const e of engagers) {
+        if (signals.some((s) => s.kind === "post_engagement" && s.person_name === e.name && s.company_name === e.company)) continue;
+        const verb = /comment/i.test(e.action) ? "commented on" : /repost|share/i.test(e.action) ? "reposted" : "liked";
+        const lead = leads.find((l) => l.company_name === e.company);
+        signals.push({
+          id: Math.max(...signals.map((s) => s.id)) + 1,
+          company_name: e.company,
+          company_domain: null,
+          kind: "post_engagement",
+          headline: `${e.name} ${verb} your post`,
+          summary: e.title ? `${e.title}.` : "",
+          source: "engagers",
+          url: postUrl || null,
+          occurred_at: now(),
+          strength: 55,
+          weight_now: 55,
+          lead_id: lead?.id ?? null,
+          status: lead ? "in_pipeline" : "new",
+          company_warmth: 55,
+          person_name: e.name,
+          person_title: e.title || null,
+          person_url: e.profileUrl || null,
+        });
+        added += 1;
+      }
+      return resolve({ ...result, added, duplicates: engagers.length - added });
+    },
   },
   chats: {
     // start comes first so a chat exists for the others (lib/api.test.ts calls them in order)
@@ -962,6 +1028,31 @@ export const mockApi: Api = {
     },
   },
 };
+
+function engagerFor(leadId: number): CompanySignal | undefined {
+  const lead = findLead(leadId);
+  return newestFirst(signals).find((s) => s.kind === "post_engagement" && s.company_name === lead.company_name);
+}
+
+function dmText(leadId: number): string {
+  const lead = findLead(leadId);
+  const person = engagerFor(leadId);
+  const first = (person?.person_name ?? lead.contact_name ?? "there").split(" ")[0];
+  const hook = person
+    ? "Thanks for the comment on my forecasting post."
+    : `Saw ${lead.company_name} is growing its operations team.`;
+  return `Hi ${first}, ${hook} We help distributors cut stock-outs with demand forecasting. Open to a quick chat next week?`;
+}
+
+function dmWarnings(text: string): string[] {
+  return text.length > 300 ? [`${text.length} characters; a connection note allows 300`] : [];
+}
+
+function findDm(id: number): LinkedInDm {
+  const dm = dms.find((d) => d.id === id);
+  if (!dm) throw new Error(`404: message ${id} not found`);
+  return dm;
+}
 
 function newestFirst(list: CompanySignal[]): CompanySignal[] {
   return [...list].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));

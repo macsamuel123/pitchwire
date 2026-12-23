@@ -1,9 +1,10 @@
-"""Buying signals and the signal feed (M49)."""
+"""Buying signals and the signal feed (M49), and imported post engagers (M51)."""
 
 import logging
 from typing import Any, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 import tenancy
@@ -13,6 +14,11 @@ from services import budget, buying_signals, llm
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/signals", tags=["signals"])
+
+
+class EngagerList(BaseModel):
+    text: str = Field(min_length=1, max_length=2_000_000)
+    post_url: Optional[str] = Field(None, max_length=512)
 
 
 def _one(db: Session, row: Any) -> dict[str, Any]:
@@ -49,6 +55,22 @@ def lead_signals(lead_id: int, db: Session = Depends(get_db)) -> list[dict[str, 
 async def refresh() -> dict[str, Any]:
     """Check every signal source now."""
     return await buying_signals.run_cycle()
+
+
+@router.post("/engagers")
+def import_engagers(body: EngagerList, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """People who engaged with a post, from a pasted CSV, become post-engagement signals."""
+    try:
+        result = buying_signals.import_engagers(db, body.text, body.post_url)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "rows": result.rows,
+        "added": result.added,
+        "duplicates": result.duplicates,
+        "skipped": result.skipped,
+        "skipped_reasons": result.skipped_reasons,
+    }
 
 
 @router.post("/{signal_id}/lead")

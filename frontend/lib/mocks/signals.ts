@@ -70,6 +70,20 @@ const RAW: CompanySignal[] = [
     summary: "First seen in their postings 10 days ago; roles mention migrating from spreadsheets.",
     source: "theirstack", url: null, occurred_at: ago(10), strength: 45, lead_id: null,
   }),
+  signal({
+    id: 10, company_name: "Riverbend Foods Distribution", company_domain: "riverbendfoods.example",
+    kind: "post_engagement", headline: "Dana Ortiz commented on your post",
+    summary: "VP of Operations. Commented on your post about forecasting stock-outs.",
+    source: "engagers", url: "https://social.example/posts/forecasting", occurred_at: ago(1), strength: 55, lead_id: 1,
+    person_name: "Dana Ortiz", person_title: "VP of Operations", person_url: "https://social.example/in/dana-ortiz",
+  }),
+  signal({
+    id: 11, company_name: "Lakeshore Beverage Example", company_domain: null,
+    kind: "post_engagement", headline: "Priya Raman liked your post",
+    summary: "Head of Data. Liked your post about forecasting stock-outs.",
+    source: "engagers", url: "https://social.example/posts/forecasting", occurred_at: ago(2), strength: 55, lead_id: null,
+    person_name: "Priya Raman", person_title: "Head of Data", person_url: "https://social.example/in/priya-raman",
+  }),
 ];
 
 export const MOCK_SIGNALS: CompanySignal[] = RAW.map((s) => ({

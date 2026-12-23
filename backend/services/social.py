@@ -2,8 +2,10 @@
 
 A person asks for a social post from an approved or published blog post. One model call
 writes the text; the blog's live link is appended exactly when there is one. The social post
-is approved separately, then posted through one posting service (Ayrshare) to the platforms
-in ``company.yaml`` ``content.social.platforms``, which the company has linked there.
+is approved separately, then posted through one posting service to the platforms in
+``company.yaml`` ``content.social.platforms``, which the company has linked there: Upload-Post
+when the workspace has saved its key (M51; posts to a person's own LinkedIn profile, or to a
+company page when a page ID is set), otherwise Ayrshare.
 
 Posting claims the row first (approved -> posting, compare-and-set), so a double click or a
 retry can't post twice. A failure is recorded as ``failed`` with the reason, and a person can
@@ -30,6 +32,10 @@ logger = logging.getLogger(__name__)
 
 PROVIDER = "ayrshare"
 POST_URL = "https://api.ayrshare.com/api/post"
+UPLOAD_POST = "upload_post"
+UPLOAD_POST_URL = "https://api.upload-post.com/api/upload_text"
+# Upload-Post's platform names, where they differ from ours.
+UPLOAD_POST_PLATFORMS = {"twitter": "x"}
 DRAFT, APPROVED, REJECTED, POSTING, POSTED, FAILED = (
     "draft",
     "approved",
@@ -167,10 +173,18 @@ def _claim(db: Session, row: models.SocialPost) -> bool:
     return bool(result.rowcount)  # type: ignore[attr-defined]
 
 
+def provider() -> str:
+    """Which posting service this workspace uses: Upload-Post once its key is saved."""
+    return UPLOAD_POST if credentials.get("UPLOAD_POST_API_KEY") else PROVIDER
+
+
 def post(db: Session, row: models.SocialPost) -> None:
     """Post an approved social post. A failed one may be retried. Needs a run scope."""
     if not settings().enabled:
         raise SocialDisabled("Social posting is off in this deployment's config")
+    if provider() == UPLOAD_POST:
+        _post_upload_post(db, row)
+        return
     key = credentials.get("AYRSHARE_API_KEY")
     if not key and not runtime.fake_providers():
         raise SocialDisabled("Set AYRSHARE_API_KEY to post to social networks")
@@ -221,6 +235,91 @@ def post(db: Session, row: models.SocialPost) -> None:
         }
         for r in results
     ]
+    row.error = None
+    row.posted_at = row.updated_at = utcnow()
+    db.commit()
+
+
+def _post_upload_post(db: Session, row: models.SocialPost) -> None:
+    """Post through Upload-Post (M51). Without a LinkedIn page ID it posts to the profile
+    owner's own LinkedIn; with one, to that company page."""
+    key = credentials.get("UPLOAD_POST_API_KEY")
+    user = credentials.get("UPLOAD_POST_USER")
+    if not user:
+        raise SocialDisabled("Set the Upload-Post profile name in Settings → Connections")
+    if row.status not in (APPROVED, FAILED):
+        raise IllegalTransition(f"Only an approved post can go out; this one is {row.status}")
+    if warnings_for(row.text, row.platforms):
+        raise IllegalTransition("This post has unresolved warnings; edit it first")
+    if not _claim(db, row):
+        raise IllegalTransition("This post is already being posted")
+    platforms = [UPLOAD_POST_PLATFORMS.get(p, p) for p in row.platforms]
+    body: dict[str, Any] = {"user": user, "platform": platforms, "title": row.text}
+    page = credentials.get("UPLOAD_POST_LINKEDIN_PAGE_ID")
+    if "linkedin" in platforms:
+        body["target_linkedin_page_id"] = page or "personal"
+    # One key per claim: a network retry inside one attempt can't post twice.
+    claimed = int(row.updated_at.timestamp())
+    headers = {
+        "Authorization": f"Apikey {key}",
+        "Idempotency-Key": f"pitchwire-social-{row.workspace_id}-{row.id}-{claimed}",
+    }
+    try:
+        response = asyncio.run(
+            paid_api.request(
+                UPLOAD_POST,
+                paid_api.PUBLISH,
+                "POST",
+                UPLOAD_POST_URL,
+                json=body,
+                headers=headers,
+                timeout=60,
+            )
+        )
+    except paid_api.TimeoutError_:
+        _fail(db, row, "No answer from the posting service. Check the networks before retrying.")
+        raise ProviderError("The posting service didn't answer in time") from None
+    except paid_api.NetworkError as exc:
+        _fail(db, row, f"Couldn't reach the posting service ({type(exc).__name__}).")
+        raise ProviderError("Couldn't reach the posting service") from exc
+    except Exception:
+        _fail(db, row, "Posting was stopped before anything was sent.")
+        raise
+    data: dict[str, Any] = {}
+    try:
+        data = response.json()
+    except ValueError:
+        pass
+    raw = data.get("results") if isinstance(data.get("results"), dict) else {}
+    results = [
+        {
+            "platform": "twitter" if name == "x" else str(name),
+            "status": "skipped"
+            if r.get("skipped")
+            else ("success" if r.get("success") else "error"),
+            "url": str(r.get("url") or "") or None,
+            **(
+                {"error": str(r.get("error") or r.get("skip_reason"))[:300]}
+                if not r.get("success")
+                else {}
+            ),
+        }
+        for name, r in (raw or {}).items()
+        if isinstance(r, dict)
+    ]
+    posted = [r for r in results if r["status"] == "success"]
+    if response.status_code >= 400 or not data.get("success") or not posted:
+        reason = (
+            str(data.get("message") or data.get("error") or "")[:300]
+            or next((str(r["error"]) for r in results if r.get("error")), "")
+            or f"HTTP {response.status_code}"
+        )
+        row.results = results or None
+        _fail(db, row, f"The posting service refused it: {reason}")
+        raise ProviderError(f"The posting service refused the post: {reason}")
+    row.status = POSTED
+    row.provider_post_id = str(data.get("request_id") or "")[:200] or None
+    row.results = results
     row.error = None
     row.posted_at = row.updated_at = utcnow()
     db.commit()

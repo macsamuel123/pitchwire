@@ -111,6 +111,17 @@ class FakeHttpClient:
             return httpx.Response(
                 200, content=fake_audio[0], headers={"content-type": "audio/mpeg"}, request=request
             )
+        if self.provider == "upload_post":  # posting through Upload-Post (M51)
+            body = kwargs.get("json") or {}
+            name = body.get("user", "")
+            linked = {
+                platform: {
+                    "success": True,
+                    "url": f"https://social.example/{platform}/{name}/fake-1",
+                }
+                for platform in body.get("platform", [])
+            }
+            return httpx.Response(200, json={"success": True, "results": linked}, request=request)
         if self.provider == "ayrshare":  # posting to social networks (M28)
             body = kwargs.get("json") or {}
             results = [

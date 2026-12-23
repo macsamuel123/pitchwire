@@ -417,18 +417,18 @@ test("M49-C5: buying signals show on the Overview, the lead cards and the lead p
   await expect(fresh.getByTestId("fresh-signal")).toHaveCount(8);
   await expect(fresh.getByTestId("fresh-signal").first()).toContainText("Northwind Cold Chain");
   await fresh.getByTestId("signals-refresh").click();
-  await expect(fresh.getByTestId("signals-refresh-result")).toContainText("Found 9");
+  await expect(fresh.getByTestId("signals-refresh-result")).toContainText("Found 11");
   await page.screenshot({ path: `${SHOTS}/overview-signals-desktop.png` });
 
   await page.goto("/leads");
   const riverbend = page.locator(".apple-card", { hasText: "Riverbend Foods Distribution" }).first();
   await expect(riverbend.getByTestId("warmth-chip")).toHaveAttribute("data-tier", "hot");
-  await expect(riverbend.getByTestId("warmth-chip")).toContainText("3 signals");
+  await expect(riverbend.getByTestId("warmth-chip")).toContainText("4 signals");
 
   await page.goto("/leads/1");
   const panel = page.getByTestId("buying-signals");
-  await expect(panel.getByTestId("buying-signal")).toHaveCount(3);
-  await expect(panel.getByTestId("buying-signal").first()).toHaveAttribute("data-kind", "job_posting");
+  await expect(panel.getByTestId("buying-signal")).toHaveCount(4);
+  await expect(panel.getByTestId("buying-signal").first()).toHaveAttribute("data-kind", "post_engagement");
   await expect(panel).toContainText("Raised a $14M Series B");
   await panel.scrollIntoViewIfNeeded();
   await panel.screenshot({ path: `${SHOTS}/lead-signals-desktop.png` });
@@ -447,7 +447,7 @@ test("M49-C4: the signal feed lists new signals and puts one into the pipeline (
   await page.getByTestId("fresh-signals-feed").click();
   await expect(page).toHaveURL(/\/signals$/);
   const items = page.getByTestId("feed-item");
-  await expect(items).toHaveCount(3); // the new ones: Northwind, Lakeshore, Cascade
+  await expect(items).toHaveCount(4); // the new ones: Northwind, Lakeshore (two), Cascade
   await expect(items.first()).toContainText("Northwind Cold Chain");
   await page.screenshot({ path: `${SHOTS}/signals-desktop.png`, fullPage: true });
 
@@ -459,7 +459,7 @@ test("M49-C4: the signal feed lists new signals and puts one into the pipeline (
   // Add one to the pipeline: it leaves "New", shows under "In pipeline" with a link to its lead.
   const northwind = items.filter({ hasText: "Northwind Cold Chain" });
   await northwind.getByTestId("feed-add").click();
-  await expect(items).toHaveCount(2);
+  await expect(items).toHaveCount(3);
   await page.getByTestId("feed-status").selectOption("in_pipeline");
   const added = items.filter({ hasText: "Northwind Cold Chain" });
   await added.getByTestId("feed-open-lead").click();
@@ -469,13 +469,64 @@ test("M49-C4: the signal feed lists new signals and puts one into the pipeline (
   // Dismiss another (client-side navigation keeps the mock state).
   await page.getByRole("link", { name: "Signal Feed" }).click();
   await items.filter({ hasText: "Cascade Parts Wholesale" }).getByTestId("feed-dismiss").click();
-  await expect(items).toHaveCount(1);
+  await expect(items).toHaveCount(2);
 
   const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
   const phonePage = await phone.newPage();
   await phonePage.goto("/signals");
   await expect(phonePage.getByTestId("feed-item").first()).toBeVisible();
   await phonePage.screenshot({ path: `${SHOTS}/signals-phone.png` });
+  await phone.close();
+});
+
+test("M51-C2: post engagers are imported from a pasted list and show in the feed (mock)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Signal Feed" }).click();
+  await page.getByTestId("engagers-open").click();
+  await page.getByTestId("engagers-text").fill(
+    [
+      "name,headline,company,profile url,engagement",
+      "Alex Rivera,Head of Operations,Harbourline Freight Example,https://social.example/in/alex-rivera,comment",
+      "Sam Lee,Founder,,https://social.example/in/sam-lee,like",
+    ].join("\n"),
+  );
+  await page.getByTestId("engagers-post-url").fill("https://social.example/posts/forecasting");
+  await page.getByTestId("engagers-submit").click();
+  const result = page.getByTestId("engagers-result");
+  await expect(result).toContainText("1 added, 0 already in the feed, 1 skipped (of 2 rows)");
+  await expect(result).toContainText("row 3: no company");
+  await page.getByTestId("feed-kind").filter({ hasText: "Engaged" }).click();
+  const alex = page.getByTestId("feed-item").filter({ hasText: "Alex Rivera" });
+  await expect(alex).toContainText("Alex Rivera commented on your post");
+  await expect(alex.getByTestId("feed-person")).toContainText("Head of Operations");
+  await page.screenshot({ path: `${SHOTS}/signals-engagers-desktop.png`, fullPage: true });
+});
+
+test("M51-C3: a LinkedIn message is drafted, edited, copied and marked sent by hand (mock)", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/leads/1");
+  const panel = page.getByTestId("linkedin-dm");
+  await panel.getByTestId("dm-draft").click();
+  await expect(panel.getByTestId("dm-text")).toHaveValue(/^Hi Dana, Thanks for the comment/);
+  await expect(panel.getByTestId("dm-profile")).toHaveAttribute("href", "https://social.example/in/dana-ortiz");
+  await panel.getByTestId("dm-text").fill("Hi Dana, thanks for the comment. Worth a quick chat about stock-outs?");
+  await expect(panel.getByTestId("dm-mark-sent")).toBeDisabled(); // save edits first
+  await panel.getByTestId("dm-save").click();
+  await panel.getByTestId("dm-copy").click();
+  await expect(panel.getByTestId("dm-copy")).toContainText("Copied");
+  await panel.scrollIntoViewIfNeeded();
+  await panel.screenshot({ path: `${SHOTS}/lead-dm-desktop.png` });
+  await panel.getByTestId("dm-mark-sent").click();
+  await expect(panel.getByTestId("dm-sent")).toContainText("Sent by hand");
+  await expect(panel.getByTestId("dm-redraft")).toHaveCount(0);
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/leads/1");
+  await phonePage.getByTestId("dm-draft").click();
+  await phonePage.getByTestId("linkedin-dm").scrollIntoViewIfNeeded();
+  await phonePage.getByTestId("linkedin-dm").screenshot({ path: `${SHOTS}/lead-dm-phone.png` });
   await phone.close();
 });
 

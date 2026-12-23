@@ -772,6 +772,35 @@ export interface CompanySignal {
   status: string;
   /** Warmth of the whole company today, from all its signals. */
   company_warmth: number;
+  /** Post engagement only (M51): the person who engaged. */
+  person_name?: string | null;
+  person_title?: string | null;
+  person_url?: string | null;
+}
+
+/** What an imported list of post engagers became (M51). */
+export interface EngagerImportResult {
+  rows: number;
+  added: number;
+  duplicates: number;
+  skipped: number;
+  /** Why rows were skipped, e.g. "row 4: no company". At most 20. */
+  skipped_reasons: string[];
+}
+
+/** A LinkedIn message drafted for a lead's contact, sent by hand (M51). */
+export interface LinkedInDm {
+  id: number;
+  lead_id: number;
+  text: string;
+  /** The contact's profile, when the lead came from someone who engaged with a post. */
+  profile_url: string | null;
+  /** draft, or sent once a person marks it sent. */
+  status: "draft" | "sent";
+  max_chars: number;
+  warnings: string[];
+  created_at: string;
+  sent_at: string | null;
 }
 
 export interface SignalRefreshResult {

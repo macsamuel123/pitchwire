@@ -82,11 +82,26 @@ class FakeLLM:
             text = _agent_reply(prompt)
         elif feature == "content_rewrite":
             text = _rewrite_reply(prompt)
+        elif feature == "linkedin_dm":
+            text = _dm_reply(prompt)
         else:
             text = CANNED.get(feature, f"Fake {feature} response.")
         input_tokens = math.ceil((len(system or "") + len(prompt)) / 4)
         output_tokens = min(max_tokens, math.ceil(len(text) / 4))
         return text, input_tokens, output_tokens
+
+
+def _dm_reply(prompt: str) -> str:
+    """LinkedIn message (M51): greets the first name the prompt asks for and thanks them when
+    they engaged with a post."""
+    match = re.search(r'Start with "Hi ([^,"]+),"', prompt)
+    first = match.group(1) if match else "there"
+    hook = (
+        "Thanks for engaging with my post."
+        if "your post" in prompt
+        else "Saw your team is growing."
+    )
+    return f"Hi {first}, {hook} We help teams like yours with their data. Open to a quick chat?"
 
 
 def _signal_reply(prompt: str) -> str:

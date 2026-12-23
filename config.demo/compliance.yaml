@@ -53,7 +53,7 @@ allowed_providers:
   enrichment: [apollo, hunter, serpapi, web]  # web: the research agent reading company pages
   observability: [langfuse]
   # postgres: the site's own database for blog posts (M25); ayrshare: social posting (M28)
-  publishing: [postgres, ayrshare]
+  publishing: [postgres, ayrshare, upload_post]
   media: [elevenlabs]  # narration audio (M29)
 
 unknown_region_policy: all_regions

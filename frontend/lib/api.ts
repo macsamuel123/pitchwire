@@ -43,6 +43,8 @@ import type {
   ChatSummary,
   CompanySignal,
   SignalRefreshResult,
+  EngagerImportResult,
+  LinkedInDm,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
 import { mockApi } from "./mocks/api";
@@ -438,6 +440,26 @@ export const liveApi = {
 
     /** Check every signal source now. */
     refresh: (): Promise<SignalRefreshResult> => request("/signals/refresh", { method: "POST" }),
+
+    /** Import people who engaged with a post, from a pasted CSV (a Trigify export or any list). */
+    importEngagers: (text: string, postUrl?: string): Promise<EngagerImportResult> =>
+      request("/signals/engagers", { method: "POST", body: JSON.stringify({ text, post_url: postUrl || null }) }),
+  },
+
+  // ── LinkedIn messages, sent by hand (M51) ───────────────────────────────────
+
+  dms: {
+    /** The lead's LinkedIn message, or null when none has been drafted. */
+    forLead: (leadId: number): Promise<LinkedInDm | null> => request(`/dms/lead/${leadId}`),
+
+    /** Draft (or redraft) the lead's LinkedIn message. A sent one can't be redrafted. */
+    draft: (leadId: number): Promise<LinkedInDm> => request(`/dms/lead/${leadId}`, { method: "POST" }),
+
+    edit: (id: number, text: string): Promise<LinkedInDm> =>
+      request(`/dms/${id}`, { method: "PATCH", body: JSON.stringify({ text }) }),
+
+    /** A person sent it on LinkedIn by hand; this records that. */
+    markSent: (id: number): Promise<LinkedInDm> => request(`/dms/${id}/sent`, { method: "POST" }),
   },
 
   // ── Content assistant (M44) ─────────────────────────────────────────────────

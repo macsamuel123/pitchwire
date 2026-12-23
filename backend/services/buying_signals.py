@@ -20,6 +20,8 @@ without its key is skipped, never an error, and one failing source doesn't stop 
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import logging
 import re
@@ -49,7 +51,16 @@ from services.dedupe import normalise_company
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("job_posting", "funding", "leadership_hire", "tech_adoption", "company_news")
+KINDS = (
+    "job_posting",
+    "funding",
+    "leadership_hire",
+    "tech_adoption",
+    "company_news",
+    "post_engagement",
+)
+ENGAGER_SOURCE = "engagers"
+MAX_ENGAGER_ROWS = 2_000
 NEWS_KINDS = ("funding", "leadership_hire", "company_news")
 NEW, IN_PIPELINE, DISMISSED = "new", "in_pipeline", "dismissed"
 STATUSES = (NEW, IN_PIPELINE, DISMISSED)
@@ -97,6 +108,9 @@ class Event:
     occurred_at: datetime
     domain: str | None = None
     ref: str = ""  # what makes it unique within its source (an accession number, a link)
+    person_name: str | None = None  # post engagement: who engaged
+    person_title: str | None = None
+    person_url: str | None = None
 
 
 @dataclass
@@ -146,6 +160,9 @@ def record(
         source=event.source,
         url=(event.url or None) and event.url[:512],
         occurred_at=_aware(event.occurred_at),
+        person_name=(event.person_name or None) and event.person_name.strip()[:255],
+        person_title=(event.person_title or None) and event.person_title.strip()[:255],
+        person_url=(event.person_url or None) and event.person_url.strip()[:512],
         strength=cfg.kind(event.kind).strength,
         dedupe_key=dedupe,
         status=IN_PIPELINE if lead_id else NEW,
@@ -245,6 +262,9 @@ def describe(db: Session, rows: list[models.CompanySignal]) -> list[dict[str, An
             "lead_id": r.lead_id,
             "status": r.status,
             "company_warmth": warmths.get(r.company_key, Warmth(0, 0, [])).warmth,
+            "person_name": r.person_name,
+            "person_title": r.person_title,
+            "person_url": r.person_url,
         }
         for r in rows
     ]
@@ -306,6 +326,9 @@ def add_to_pipeline(db: Session, signal_id: int) -> Added:
     existing = _lead_ids_by_company(db).get(row.company_key)
     if existing:
         _adopt(db, row.company_key, existing)
+        lead_row = db.get(models.Lead, existing)
+        if lead_row is not None and _take_engager_as_contact(db, lead_row):
+            db.commit()
         db.refresh(row)
         return Added(row, existing, created=False)
     cfg = get_config().signals
@@ -333,12 +356,151 @@ def add_to_pipeline(db: Session, signal_id: int) -> Added:
         status="DRAFT",
     )
     lead.signal_category = signal_detector.classify(f"{row.headline} {evidence}", cfg)
+    _take_engager_as_contact(db, lead, row.company_key)
     db.add(lead)
     db.commit()
     pipeline.init_stages(db, lead, done=("search", "noise_gate"))
     _adopt(db, row.company_key, lead.id)
     db.refresh(row)
     return Added(row, lead.id, created=True)
+
+
+def latest_engager(db: Session, company_key: str) -> models.CompanySignal | None:
+    """The newest person from this company who engaged with a post, if any."""
+    return db.scalars(
+        select(models.CompanySignal)
+        .where(models.CompanySignal.company_key == company_key)
+        .where(models.CompanySignal.kind == "post_engagement")
+        .where(models.CompanySignal.person_name.is_not(None))
+        .order_by(models.CompanySignal.occurred_at.desc(), models.CompanySignal.id.desc())
+        .limit(1)
+    ).first()
+
+
+def _take_engager_as_contact(
+    db: Session, lead: models.Lead, company_key: str | None = None
+) -> bool:
+    """A lead with no contact yet takes the person who engaged. True when it changed."""
+    if lead.contact_name:
+        return False
+    person = latest_engager(db, company_key or normalise_company(lead.company_name))
+    if person is None:
+        return False
+    lead.contact_name = person.person_name
+    lead.contact_title = person.person_title
+    return True
+
+
+# ── Post engagers (M51) ──────────────────────────────────────────────────────
+
+ENGAGER_COLUMNS: dict[str, tuple[str, ...]] = {
+    "name": ("name", "full name", "full_name", "fullname", "person", "person name"),
+    "first": ("first name", "first_name", "firstname"),
+    "last": ("last name", "last_name", "lastname"),
+    "title": ("headline", "title", "job title", "job_title", "position", "occupation"),
+    "company": (
+        "company", "company name", "company_name", "companyname", "organization",
+        "organisation", "current company",
+    ),
+    "url": (
+        "profile url", "profile_url", "profileurl", "linkedin url", "linkedin_url",
+        "linkedin profile", "linkedin", "profile", "url",
+    ),
+    "action": (
+        "engagement", "engagement type", "engagement_type", "reaction", "reaction type",
+        "action", "type", "activity",
+    ),
+    "date": ("date", "engaged at", "engaged_at", "timestamp", "created at", "created_at"),
+}  # fmt: skip
+
+
+@dataclass
+class EngagerImport:
+    rows: int = 0
+    added: int = 0
+    duplicates: int = 0
+    skipped: int = 0
+    skipped_reasons: list[str] = field(default_factory=list)
+
+    def skip(self, reason: str) -> None:
+        self.skipped += 1
+        if len(self.skipped_reasons) < 20:
+            self.skipped_reasons.append(reason)
+
+
+def _verb(action: str) -> str:
+    low = action.lower()
+    if "comment" in low:
+        return "commented on"
+    if "repost" in low or "share" in low:
+        return "reposted"
+    return "liked"
+
+
+def import_engagers(db: Session, text: str, post_url: str | None = None) -> EngagerImport:
+    """People who engaged with a post, from a pasted CSV with a header row (a Trigify export or
+    any list with name and company columns). Each becomes a post-engagement signal."""
+    result = EngagerImport()
+    try:
+        dialect = csv.Sniffer().sniff(text[:4_096], delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel  # type: ignore[assignment]
+    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")), dialect=dialect)
+    names = {(h or "").strip().lower(): h for h in (reader.fieldnames or [])}
+    col = {
+        k: next((names[a] for a in aliases if a in names), None)
+        for k, aliases in ENGAGER_COLUMNS.items()
+    }
+    if not col["name"] and not col["first"]:
+        raise ValueError("The list needs a header row with a name column")
+    if not col["company"]:
+        raise ValueError("The list needs a header row with a company column")
+    leads = _lead_ids_by_company(db)
+    post = (post_url or "").strip() or None
+    for number, raw in enumerate(reader, start=2):
+        if result.rows >= MAX_ENGAGER_ROWS:
+            result.skip(f"row {number} and after: more than {MAX_ENGAGER_ROWS} rows")
+            break
+        result.rows += 1
+
+        def cell(key: str) -> str:
+            column = col[key]
+            return str(raw.get(column) or "").strip() if column else ""
+
+        name = cell("name") or " ".join(p for p in (cell("first"), cell("last")) if p)
+        company = cell("company")
+        if not name:
+            result.skip(f"row {number}: no name")
+            continue
+        if not company:
+            result.skip(f"row {number}: no company")
+            continue
+        url = cell("url")
+        if url and not url.lower().startswith(("http://", "https://")):
+            url = ""
+        title = cell("title")
+        when = _parse_date(cell("date")[:10]) if cell("date") else utcnow()
+        event = Event(
+            company=company,
+            kind="post_engagement",
+            headline=f"{name} {_verb(cell('action'))} your post",
+            summary=f"{title}." if title else "",
+            source=ENGAGER_SOURCE,
+            url=post,
+            occurred_at=when,
+            ref=f"{url or name.lower()}|{post or ''}",
+            person_name=name,
+            person_title=title or None,
+            person_url=url or None,
+        )
+        if record(db, event, leads) is None:
+            if normalise_company(company):
+                result.duplicates += 1
+            else:
+                result.skip(f"row {number}: company name unusable")
+        else:
+            result.added += 1
+    return result
 
 
 def _evidence(db: Session, company_key: str) -> str:

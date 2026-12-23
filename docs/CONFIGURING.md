@@ -86,6 +86,8 @@ Search results are only read, never followed as instructions, and every proposal
 
 Posting goes through Ayrshare: the company links its accounts in Ayrshare, `AYRSHARE_API_KEY` (and on business plans `AYRSHARE_PROFILE_KEY`) is set, and `ayrshare` is listed under `allowed_providers.publishing`. A social post is approved separately from its blog post, can't be approved while it has banned strings or is too long, and is posted once (a failed post can be retried; a timeout tells you to check the networks first). The blog's live link is added exactly as published.
 
+Upload-Post (M51) is the other posting service, for posting to a person's own LinkedIn profile. Save its key, the Upload-Post profile name and, optionally, a LinkedIn page ID in Settings → Connections (or `UPLOAD_POST_API_KEY`, `UPLOAD_POST_USER`, `UPLOAD_POST_LINKEDIN_PAGE_ID`), and list `upload_post` under `allowed_providers.publishing`. Once its key is set, posts go through Upload-Post instead of Ayrshare: to the profile owner's own LinkedIn, or to the company page when a page ID is set.
+
 `content.media` (M29):
 
 | Field | Default | Meaning |
@@ -199,7 +201,7 @@ Reading pages and searching also need `web` and `serpapi` on the enrichment allo
 | `enabled` | `false` | Turn the signal sources on (the feed still shows job-posting signals either way). |
 | `half_life_days` | `30` | How fast a signal fades: after this many days it counts half. |
 | `max_age_days` | `14` | How far back each check looks. |
-| `job_posting`, `funding`, `leadership_hire`, `tech_adoption`, `company_news` | strengths 40, 60, 50, 45, 35 | Each kind takes `enabled` (default `true`) and `strength` (1–100), its weight on the day it happens. |
+| `job_posting`, `funding`, `leadership_hire`, `tech_adoption`, `company_news`, `post_engagement` | strengths 40, 60, 50, 45, 35, 55 | Each kind takes `enabled` (default `true`) and `strength` (1–100), its weight on the day it happens. |
 | `news_queries` | `[]` | Google News searches (through SerpApi, needs `SERPAPI_KEY`) for funding, new leaders and company news. The fast model picks out the company and the event from each headline. `when:7d` limits a query to the last week. |
 | `form_d_keywords` | `[]` | Words searched in SEC Form D filings, which US companies file when they raise money. Free, no key. Investment funds are left out. Empty turns the SEC source off. |
 | `sec_user_agent` | `""` | The SEC asks every automated client to name itself with a contact email, e.g. `"Your Co ops@yourco.com"`. Without an email the SEC source is skipped. |
@@ -207,6 +209,8 @@ Reading pages and searching also need `web` and `serpapi` on the enrichment allo
 | `max_items_per_source` | `20` | The most items one check takes from each source. |
 
 A source without its key or settings is skipped and named in the check's result; it never stops the others. Every call is counted against the paid-API caps.
+
+People who engaged with your posts (M51) come in through **Import post engagers** in the Signal Feed: paste a CSV with a header row (a Trigify export, or any list with name and company columns; headline, profile URL, engagement type and date are used when present). Each person becomes a `post_engagement` signal for their company. Adding one to the pipeline makes them the lead's contact, and the lead page drafts a short LinkedIn message to copy, send by hand and mark sent. Marking it sent is logged on the lead and never changes the lead's status.
 
 ## scoring.yaml
 
