@@ -63,3 +63,23 @@ def noise_gate_log(limit: int = 200, db: Session = Depends(get_db)):
     """Postings kept out by the noise gate, the exclusion list or the competitor list."""
     limit = max(1, min(limit, 1000))
     return db.query(models.NoiseGateLog).order_by(models.NoiseGateLog.id.desc()).limit(limit).all()
+
+
+@log_router.get("/rules")
+def noise_gate_rules() -> dict[str, object]:
+    """The rules from the config's signals.yaml (read-only; edit the file to change them)."""
+    from consultancy.loader import get_config
+
+    signals = get_config().signals
+    gate = signals.noise_gate
+    return {
+        "excluded_companies": list(signals.excluded_companies),
+        "competitors": list(signals.competitors),
+        "staffing_agencies": list(gate.staffing_agencies),
+        "recruiter_terms": list(gate.recruiter_terms),
+        "domain_patterns": list(gate.domain_patterns),
+        "llm_layer": {
+            "enabled": gate.llm_layer.enabled,
+            "min_confidence": gate.llm_layer.min_confidence,
+        },
+    }

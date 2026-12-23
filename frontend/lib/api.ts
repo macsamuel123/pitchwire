@@ -26,6 +26,9 @@ import type {
   ContentEdit,
   ContentPost,
   ContentTopic,
+  OverviewData,
+  NoiseGateRules,
+  BlacklistEntry,
   ContentSlot,
   SlotEdit,
   SocialPost,
@@ -47,6 +50,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const text = await res.text().catch(() => res.statusText);
     throw new Error(`${res.status}: ${text}`);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -187,6 +191,11 @@ export const liveApi = {
 
   noiseGate: {
     log: (): Promise<NoiseGateLogEntry[]> => request("/noise-gate/log"),
+    rules: (): Promise<NoiseGateRules> => request("/noise-gate/rules"),
+  },
+
+  overview: {
+    get: (): Promise<OverviewData> => request("/overview/"),
   },
 
   // ── Outreach ──────────────────────────────────────────────────────────────
@@ -280,8 +289,12 @@ export const liveApi = {
   // ── Blacklist ─────────────────────────────────────────────────────────────
 
   blacklist: {
+    list: (): Promise<BlacklistEntry[]> => request("/blacklist/"),
+
     add: (name: string, type = "company"): Promise<{ id: number; name: string; type: string }> =>
       request("/blacklist/", { method: "POST", body: JSON.stringify({ name, type }) }),
+
+    remove: (id: number): Promise<void> => request(`/blacklist/${id}`, { method: "DELETE" }),
   },
 
   // ── Content (M24) ───────────────────────────────────────────────────────────

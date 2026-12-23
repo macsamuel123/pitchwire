@@ -7,8 +7,11 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
+import type { BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus } from "../types";
 import {
+  MOCK_BLACKLIST,
+  MOCK_NOISE_LOG,
+  MOCK_NOISE_RULES,
   MOCK_CAPABILITIES,
   MOCK_CONTENT,
   MOCK_CONTENT_TOPICS,
@@ -38,6 +41,8 @@ let research: Record<number, ResearchBrief> = structuredClone(MOCK_RESEARCH);
 let content: ContentPost[] = structuredClone(MOCK_CONTENT);
 let topics: ContentTopic[] = structuredClone(MOCK_TOPIC_PROPOSALS);
 let plan: ContentSlot[] = structuredClone(MOCK_PLAN);
+let blacklist: BlacklistEntry[] = structuredClone(MOCK_BLACKLIST);
+const noiseLog: NoiseGateLogEntry[] = structuredClone(MOCK_NOISE_LOG);
 const stopped = new Map<number, string>();
 
 /** Restore every fixture (used by tests). */
@@ -52,6 +57,7 @@ export function resetMocks(): void {
   content = structuredClone(MOCK_CONTENT);
   topics = structuredClone(MOCK_TOPIC_PROPOSALS);
   plan = structuredClone(MOCK_PLAN);
+  blacklist = structuredClone(MOCK_BLACKLIST);
   stopped.clear();
 }
 
@@ -204,6 +210,7 @@ export const mockApi: Api = {
         rejected: leads.filter((l) => l.status === "REJECTED").length,
         sent: leads.filter((l) => l.status === "SENT").length,
         total: leads.length,
+        filtered: noiseLog.length,
       }),
     get: async (id) => {
       const lead = findLead(id);
@@ -351,7 +358,44 @@ export const mockApi: Api = {
   },
 
   noiseGate: {
-    log: async () => resolve([]),
+    log: async () => resolve([...noiseLog]),
+    rules: async () => resolve(MOCK_NOISE_RULES),
+  },
+
+  overview: {
+    get: async () => {
+      const count = (status: string) => leads.filter((l) => l.status === status).length;
+      const known = new Set(MOCK_CONFIG.signals.map((s) => s.key));
+      const bySignal: Record<string, number> = {};
+      for (const lead of leads) {
+        const key = lead.signal_category && known.has(lead.signal_category) ? lead.signal_category : MOCK_CONFIG.fallback_signal;
+        bySignal[key] = (bySignal[key] ?? 0) + 1;
+      }
+      return resolve({
+        stats: {
+          total: leads.length,
+          draft: count("DRAFT"),
+          approved: count("APPROVED"),
+          rejected: count("REJECTED"),
+          sent: count("SENT"),
+          filtered: noiseLog.length,
+        },
+        actions: {
+          drafts_to_review: count("DRAFT"),
+          followups_due: followups.length,
+          unread_replies: replies.filter((r) => HOT.includes(r.category) && !r.read_at).length,
+          filtered: noiseLog.length,
+        },
+        signals: MOCK_CONFIG.signals.map((s) => ({ key: s.key, label: s.label, color: s.color, count: bySignal[s.key] ?? 0 })),
+        system: [
+          { key: "search", label: "Job search", state: "ok", detail: "Runs every 6 hours; last run done" },
+          { key: "noise_gate", label: "Noise gate", state: "ok", detail: "Rules and blacklist, plus the AI check" },
+          { key: "writer", label: "Pitch writer", state: "ok", detail: "Ready" },
+          { key: "email", label: "Email sending", state: "ok", detail: "Ready" },
+          { key: "inbox", label: "Reply inbox", state: "ok", detail: "Checked every 15 minutes" },
+        ],
+      });
+    },
   },
 
   outreach: {
@@ -493,7 +537,21 @@ export const mockApi: Api = {
   },
 
   blacklist: {
-    add: async (name, type = "company") => resolve({ id: Date.now(), name, type }),
+    list: async () => resolve([...blacklist]),
+    add: async (name, type = "company") => {
+      const entry: BlacklistEntry = {
+        id: Math.max(0, ...blacklist.map((b) => b.id)) + 1,
+        name,
+        type: type as BlacklistEntry["type"],
+        added_at: now(),
+      };
+      blacklist.unshift(entry);
+      return resolve({ id: entry.id, name, type });
+    },
+    remove: async (id) => {
+      blacklist = blacklist.filter((b) => b.id !== id);
+      return resolve(undefined);
+    },
   },
 
   capabilities: {

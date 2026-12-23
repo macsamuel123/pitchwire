@@ -509,3 +509,28 @@ test("M29-C10: approve a script, make audio and video, approve the video", async
   await expect(page.getByTestId("media-row").first()).toHaveAttribute("data-status", "draft");
   await expect(page.getByTestId("media-preview")).toHaveCount(0);
 });
+
+test("M30-C5: the Overview shows live numbers and never NaN", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.getByTestId("quick-actions")).toContainText("Drafts to review");
+  await expect(page.getByTestId("pipeline-funnel")).not.toContainText("NaN");
+  await expect(page.getByTestId("funnel-pct").first()).toHaveText("100%");
+  await expect(page.getByTestId("system-line")).toHaveCount(5);
+  await expect(page.getByTestId("signal-breakdown")).toBeVisible();
+});
+
+test("M30-C6: the Noise Gate adds and removes blacklist entries and shows what was filtered", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/noise-gate");
+  const rows = page.getByTestId("blacklist-row");
+  await expect(rows).toHaveCount(5);
+  await page.getByTestId("blacklist-input").fill("Quickhire Agency");
+  await page.getByTestId("blacklist-add").click();
+  await expect(rows).toHaveCount(6);
+  await expect(rows.first()).toContainText("Quickhire Agency");
+  await rows.first().getByTestId("blacklist-remove").click();
+  await expect(rows).toHaveCount(5);
+  await expect(page.getByTestId("noise-log-row")).toHaveCount(7);
+  await expect(page.getByTestId("config-rules")).toContainText("on behalf of our client");
+});

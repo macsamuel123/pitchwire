@@ -49,6 +49,10 @@ const ARGS: Record<string, unknown[]> = {
   "config.get": [],
   "spend.get": [],
   "blacklist.add": ["Example Staffing"],
+  "blacklist.list": [],
+  "blacklist.remove": [1],
+  "noiseGate.rules": [],
+  "overview.get": [],
   "capabilities.list": [],
   "capabilities.create": [
     {

@@ -145,6 +145,8 @@ class PipelineStats(BaseModel):
     rejected: int = 0
     sent: int = 0
     total: int = 0
+    # Postings the noise gate kept out (M30): they never became leads.
+    filtered: int = 0
 
 
 # ── Capability ────────────────────────────────────────────────────────────────

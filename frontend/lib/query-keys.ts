@@ -27,6 +27,9 @@ export const queryKeys = {
   },
   spend: ["spend"] as const,
   content: ["content"] as const,
+  overview: ["overview"] as const,
+  blacklist: ["blacklist"] as const,
+  noiseGateRules: ["noise-gate", "rules"] as const,
   config: ["config", "public"] as const,
   media: {
     decks: (leadId: number) => ["media", "decks", leadId] as const,

@@ -31,12 +31,9 @@ MAX_PAGE_SIZE = 100
 
 @router.get("/stats", response_model=schemas.PipelineStats)
 def get_pipeline_stats(db: Session = Depends(get_db)):
-    from sqlalchemy import func
+    from services import overview
 
-    rows = db.query(models.Lead.status, func.count()).group_by(models.Lead.status).all()
-    counts = {status.value.lower(): count for status, count in rows}
-    total = db.query(func.count(models.Lead.id)).scalar() or 0
-    return schemas.PipelineStats(total=total, **counts)
+    return schemas.PipelineStats(**overview.stats(db))
 
 
 @router.get("/", response_model=schemas.LeadPage)
