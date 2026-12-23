@@ -19,7 +19,7 @@ import { categoryKey, dimensionKey, weightShares } from "@/lib/settings-validati
 import { cn } from "@/lib/utils";
 import { Field, ListEditor, TextArea, TextField, inputClass } from "./fields";
 
-const MAX_LOGO_BYTES = 200_000;
+const MAX_LOGO_BYTES = 1_000_000;
 
 export function BrandMark({ brand, size = "md" }: { brand: BrandSettings; size?: "md" | "lg" }) {
   return <UiBrandMark appName={brand.app_name} logoUrl={brand.logo_url} accent={brand.accent} size={size} />;
@@ -34,7 +34,7 @@ export function BrandForm({ value, onChange, companyName }: {
   function pickLogo(file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith("image/")) return setLogoError("Pick an image file (PNG, SVG or JPG).");
-    if (file.size > MAX_LOGO_BYTES) return setLogoError("Keep the logo under 200 KB.");
+    if (file.size > MAX_LOGO_BYTES) return setLogoError("Keep the logo under 1 MB.");
     setLogoError(null);
     const reader = new FileReader();
     reader.onload = () => onChange({ ...value, logo_url: String(reader.result) });
@@ -52,7 +52,7 @@ export function BrandForm({ value, onChange, companyName }: {
           placeholder="Acme Growth"
           testId="brand-app-name"
         />
-        <Field label="Logo" hint="PNG, SVG or JPG under 200 KB. Without one, the first letter of the app name is used.">
+        <Field label="Logo" hint="PNG, SVG or JPG under 1 MB. Without one, the first letter of the app name is used.">
           <div className="flex items-center gap-3">
             <BrandMark brand={value} size="lg" />
             <button

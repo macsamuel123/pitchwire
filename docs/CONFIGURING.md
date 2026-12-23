@@ -114,7 +114,7 @@ How the dashboard and pitch decks look. Usually set in Settings → Brand or the
 | Key | Meaning |
 |---|---|
 | `app_name` | Product name in the sidebar, browser tab and decks (default `Pitchwire`, 40 characters max) |
-| `logo_url` | A PNG, JPEG, WebP or SVG data URL under about 200 KB, or an https URL; empty for the initial-letter badge |
+| `logo_url` | A PNG, JPEG, WebP or SVG data URL under about 1 MB, or an https URL; empty for the initial-letter badge |
 | `accent` | A colour token from `shared/color-tokens.json` (default `blue`) |
 
 ## Settings saved in the dashboard

@@ -148,7 +148,7 @@ class ContentSettings(Strict):
 
 # A logo is a small image as a data URL (stored with the settings) or an https URL.
 LOGO_PATTERN = r"^(data:image/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|https://\S+)?$"
-MAX_LOGO_CHARS = 280_000  # about 200 KB once base64-encoded
+MAX_LOGO_CHARS = 1_400_000  # about 1 MB once base64-encoded
 
 
 class Brand(Strict):
