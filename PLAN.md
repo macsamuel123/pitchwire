@@ -774,8 +774,8 @@ Owner decisions (Dec 23, 2026): job postings are one signal among many; add fund
 - [ ] M49-C1: A `company_signals` table (per workspace): company, domain, kind (`job_posting | funding | tech_adoption | leadership_hire | company_news`), headline, summary, source, url, occurred_at, strength and a dedupe key, so the same event from two sources or two runs is stored once. Downgrade drops it.
 - [ ] M49-C2: Sources, each behind `paid_api` (counted and capped) and the allow-list: SEC EDGAR Form D filings for US funding (free, no key, a descriptive User-Agent from config), SerpApi Google News for funding, leadership hires and company news (queries from `signals.yaml`, extracted to structured events by the fast model), and TheirStack company search for recent adopters of the technologies in `signals.yaml`. A source without its key is skipped, never an error.
 - [ ] M49-C3: Warmth: each company's signals add up with a half-life (default 30 days, set in `signals.yaml`), weighted by kind; a lead shows its warmth and the signals behind it, newest first. Stacked signals on one company rank above a single one.
-- [ ] M49-C4: A strong enough signal on a company with no lead creates one (source = the signal kind, evidence in place of a job description) that goes through the same noise gate, scoring, contact finding and drafting as a job-posting lead. Nothing is sent without approval, as before.
-- [ ] M49-C5: UI: a "Buying signals" panel on the lead page, a warmth chip and signal filter on the Leads list, and a "Fresh signals" card on the Overview. Mock data first, then live. Desktop and phone screenshots.
+- [ ] M49-C4: A Signal Feed page (`/signals`, in the sidebar and bottom nav) lists new signals newest first, filtered by kind and status (new, in pipeline, dismissed), with "Check for new signals". "Add to pipeline" turns a signal's company into a lead (source = the signal kind, the evidence in place of a job description, or links the lead it already has) that goes through the same noise gate, scoring, contact finding and drafting as a job-posting lead; "Dismiss" hides it. Nothing is sent without approval, as before.
+- [ ] M49-C5: UI: a "Buying signals" panel on the lead page, a warmth chip on lead cards, and a "Fresh signals" card on the Overview that opens the feed. Mock data first, then live. Desktop and phone screenshots.
 
 ## M50: Public tenders
 ui: true
@@ -786,7 +786,8 @@ Public procurement notices are the clearest buying signal a consultancy can get:
 ## M51: Founder LinkedIn posting, engagers become leads
 ui: true
 - [ ] M51-C1: Approved social posts can go to a named person's LinkedIn profile as well as the company page (through the posting service the workspace already connects).
-- [ ] M51-C2: People who comment on or reshare the company's posts within 48 hours become `post_engagement` signals; where LinkedIn's API doesn't expose engagers, a pasted or uploaded list works the same way.
+- [ ] M51-C2: People who comment on, like or reshare the owner's posts become `post_engagement` signals in the feed within 48 hours. LinkedIn's API barely exposes engagers on personal posts, so they come from an engagement-monitoring service the workspace connects (Trigify or similar, owner-approved on Dec 23, 2026), with a pasted or uploaded list as the fallback.
+- [ ] M51-C3: An engager can be added to the pipeline like any signal; the draft is an email or a LinkedIn DM. DMs can't be sent through LinkedIn's API, so a DM draft is copied and sent by hand, and marked sent by a person.
 
 ## M52: CRM sync and booking (built with the owner, step by step)
 ui: true

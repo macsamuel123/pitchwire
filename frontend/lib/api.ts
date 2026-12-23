@@ -420,6 +420,19 @@ export const liveApi = {
     /** The newest signals across all companies, for the Overview. */
     recent: (limit = 8): Promise<CompanySignal[]> => request(`/signals/?limit=${limit}`),
 
+    /** The signal feed: newest first, optionally one kind and one status (new, in_pipeline, dismissed). */
+    feed: (params: { kind?: string; status?: string } = {}): Promise<CompanySignal[]> => {
+      const query = new URLSearchParams({ limit: "100" });
+      if (params.kind) query.set("kind", params.kind);
+      if (params.status) query.set("status", params.status);
+      return request(`/signals/?${query.toString()}`);
+    },
+
+    /** Put a signal's company into the pipeline: creates a lead (or links the existing one). */
+    addToPipeline: (id: number): Promise<CompanySignal> => request(`/signals/${id}/lead`, { method: "POST" }),
+
+    dismiss: (id: number): Promise<CompanySignal> => request(`/signals/${id}/dismiss`, { method: "POST" }),
+
     /** Every signal on a lead's company, newest first. */
     forLead: (leadId: number): Promise<CompanySignal[]> => request(`/signals/lead/${leadId}`),
 

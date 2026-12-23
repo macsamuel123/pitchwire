@@ -10,11 +10,11 @@ export function decayed(strength: number, occurredAt: string, now = Date.UTC(202
   return Math.round(strength * Math.pow(0.5, days / 30));
 }
 
-function signal(s: Omit<CompanySignal, "weight_now">): CompanySignal {
-  return { ...s, weight_now: decayed(s.strength, s.occurred_at) };
+function signal(s: Omit<CompanySignal, "weight_now" | "status" | "company_warmth">): CompanySignal {
+  return { ...s, weight_now: decayed(s.strength, s.occurred_at), status: s.lead_id ? "in_pipeline" : "new", company_warmth: 0 };
 }
 
-export const MOCK_SIGNALS: CompanySignal[] = [
+const RAW: CompanySignal[] = [
   signal({
     id: 1, company_name: "Riverbend Foods Distribution", company_domain: "riverbendfoods.example",
     kind: "funding", headline: "Raised a $14M Series B",
@@ -57,7 +57,25 @@ export const MOCK_SIGNALS: CompanySignal[] = [
     summary: "Form D filed for $6,000,000; no Pitchwire lead yet, so one was created to research.",
     source: "sec_edgar", url: "https://sec.example/form-d/northwind", occurred_at: ago(1), strength: 60, lead_id: null,
   }),
+
+  signal({
+    id: 8, company_name: "Lakeshore Beverage Co", company_domain: "lakeshorebev.example",
+    kind: "leadership_hire", headline: "Hired its first Chief Data Officer",
+    summary: "The new CDO comes from a national retailer and will build out forecasting and BI.",
+    source: "serpapi_news", url: "https://news.example/lakeshore-cdo", occurred_at: ago(4), strength: 50, lead_id: null,
+  }),
+  signal({
+    id: 9, company_name: "Cascade Parts Wholesale", company_domain: "cascadeparts.example",
+    kind: "tech_adoption", headline: "Started using a new warehouse management system",
+    summary: "First seen in their postings 10 days ago; roles mention migrating from spreadsheets.",
+    source: "theirstack", url: null, occurred_at: ago(10), strength: 45, lead_id: null,
+  }),
 ];
+
+export const MOCK_SIGNALS: CompanySignal[] = RAW.map((s) => ({
+  ...s,
+  company_warmth: Math.min(100, RAW.filter((o) => o.company_name === s.company_name).reduce((n, o) => n + o.weight_now, 0)),
+}));
 
 /** Warmth of one company: its signals' decayed weights added up, capped at 100. */
 export function warmthOf(companyName: string): number {

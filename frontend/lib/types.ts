@@ -768,6 +768,10 @@ export interface CompanySignal {
   /** Weight today after the half-life, 0-100. */
   weight_now: number;
   lead_id: number | null;
+  /** new (in the feed), in_pipeline (has a lead) or dismissed. */
+  status: string;
+  /** Warmth of the whole company today, from all its signals. */
+  company_warmth: number;
 }
 
 export interface SignalRefreshResult {

@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ListFilter, Send, PenLine, BookOpen, Settings, Wallet } from "lucide-react";
+import { LayoutDashboard, ListFilter, Send, PenLine, BookOpen, Settings, Wallet, Radar } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUnreadReplies } from "@/lib/use-unread-replies";
 
 const NAV_ITEMS = [
   { href: "/",             label: "Overview",  icon: LayoutDashboard },
+  { href: "/signals",      label: "Signals",   icon: Radar },
   { href: "/leads",        label: "Pipeline",  icon: ListFilter,     badge: 3 },
   { href: "/outreach",     label: "Outreach",  icon: Send,           badge: "replies" as const },
   { href: "/content",      label: "Content",   icon: PenLine },

@@ -12,8 +12,7 @@ import {
   BookOpen,
   ShieldAlert,
   Settings,
-  Wallet,
-} from "lucide-react";
+  Wallet, Radar } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useConfig } from "@/lib/use-config";
 import { useUnreadReplies } from "@/lib/use-unread-replies";
@@ -22,6 +21,7 @@ const NAV_SECTIONS = [
   {
     items: [
       { href: "/",            label: "Overview",       icon: LayoutDashboard },
+      { href: "/signals",     label: "Signal Feed",    icon: Radar },
       { href: "/leads",       label: "Lead Pipeline",  icon: ListFilter,  badge: 3 },
       { href: "/outreach",    label: "Outreach",       icon: Send,        badge: "replies" as const },
       { href: "/content",     label: "Content",        icon: PenLine },

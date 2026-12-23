@@ -24,6 +24,9 @@ export function FreshSignals() {
       <div className="mb-3 flex items-center gap-2">
         <Radar className="h-4 w-4 text-apple-blue" />
         <h3 className="text-sm font-semibold text-apple-ink">Fresh signals</h3>
+        <Link href="/signals" className="text-xs font-medium text-apple-blue" data-testid="fresh-signals-feed">
+          Open feed
+        </Link>
         <button
           type="button"
           onClick={() => refresh.mutate()}
