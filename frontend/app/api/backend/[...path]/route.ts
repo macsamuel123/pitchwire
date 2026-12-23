@@ -7,8 +7,13 @@
  *
  * From M35 a request is forwarded only with a signed-in session; otherwise it gets 401 and the
  * backend is never called.
+ *
+ * From M42 it also sends `X-Workspace-Id`, taken from the signed-in account and never from the
+ * browser, so each person only ever reaches their own workspace. `admin/` paths (creating
+ * workspaces at sign-up) are for the server alone and are never forwarded.
  */
 import { NextRequest } from "next/server";
+import { workspaceOf } from "@/lib/auth/core";
 import { sessionFor } from "@/lib/auth/server";
 
 export const dynamic = "force-dynamic";
@@ -21,8 +26,12 @@ type Context = { params: Promise<{ path: string[] }> };
 
 async function proxy(request: NextRequest, context: Context): Promise<Response> {
   const { path } = await context.params;
-  if (!(await sessionFor(request.headers))) {
+  const session = await sessionFor(request.headers);
+  if (!session) {
     return Response.json({ detail: "Sign in first" }, { status: 401 });
+  }
+  if (path[0] === "admin") {
+    return Response.json({ detail: "Not Found" }, { status: 404 });
   }
   const backend = process.env.BACKEND_URL;
   const token = process.env.API_TOKEN;
@@ -35,7 +44,10 @@ async function proxy(request: NextRequest, context: Context): Promise<Response> 
   if (request.nextUrl.pathname.endsWith("/")) target.pathname += "/";
   target.search = request.nextUrl.search;
 
-  const headers = new Headers({ Authorization: `Bearer ${token}` });
+  const headers = new Headers({
+    Authorization: `Bearer ${token}`,
+    "X-Workspace-Id": String(workspaceOf(session.user as { workspaceId?: unknown })),
+  });
   for (const name of FORWARDED_REQUEST_HEADERS) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);

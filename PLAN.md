@@ -670,6 +670,12 @@ ui: false
 - [x] M41-C1: Job search, follow-ups, inbox reading and content drafting run once per active workspace (workspace 1 always; others once their setup is finished), each with that workspace's settings, keys and spending caps.
 - [x] M41-C2: A failure in one workspace's job is logged with the workspace id and never stops the others. Runs and usage from a job land in its workspace, and interrupted searches are marked in every workspace at startup.
 
+## M42: Open sign-up
+ui: true
+- [x] M42-C1: With `OPEN_SIGNUP=true`, anyone can create an account (email and password, or Google) and gets a new private workspace that they own, created by the backend (`POST /admin/workspaces`, reachable only server to server) and starting in the setup wizard. A new address must be confirmed by an emailed link (Resend) before it can sign in; open sign-up refuses to start without an email sender.
+- [x] M42-C2: The dashboard proxy sends each request's `X-Workspace-Id` from the signed-in account, never from the browser. Accounts made before workspaces belong to workspace 1, the oldest as its owner.
+- [x] M42-C3: Invite links, the team list and adding or removing teammates are per workspace; an invite link joins its own workspace (also through Google, via a short-lived cookie). With open sign-up off, sign-up without an invite link is still refused, so self-hosting works as before.
+
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
 This is BRD M7 (R18). It adds a small labelled lead set and a config-driven script that compares models and prompts on scoring and pitch quality, with results sent to Langfuse.

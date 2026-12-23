@@ -84,4 +84,40 @@ describe("backend proxy", () => {
     expect(response.status).toBe(401);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it("M42-C2: sends the signed-in account's workspace, never one from the browser", async () => {
+    vi.stubEnv("BACKEND_URL", "http://backend.internal:8000");
+    vi.stubEnv("API_TOKEN", TOKEN);
+    session.current = { user: { id: "u2", workspaceId: 7 } };
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([]));
+    const request = new NextRequest("http://localhost:3000/api/backend/leads/", {
+      headers: { "x-workspace-id": "1" },
+    });
+    await GET(request, { params: Promise.resolve({ path: ["leads"] }) });
+    const [, init] = fetchSpy.mock.calls[0] as [URL, RequestInit];
+    expect(new Headers(init.headers).get("x-workspace-id")).toBe("7");
+  });
+
+  it("M42-C2: accounts from before workspaces reach workspace 1", async () => {
+    vi.stubEnv("BACKEND_URL", "http://backend.internal:8000");
+    vi.stubEnv("API_TOKEN", TOKEN);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([]));
+    await GET(new NextRequest("http://localhost:3000/api/backend/leads/"), {
+      params: Promise.resolve({ path: ["leads"] }),
+    });
+    const [, init] = fetchSpy.mock.calls[0] as [URL, RequestInit];
+    expect(new Headers(init.headers).get("x-workspace-id")).toBe("1");
+  });
+
+  it("M42-C1: never forwards admin paths (creating workspaces is for the server alone)", async () => {
+    vi.stubEnv("BACKEND_URL", "http://backend.internal:8000");
+    vi.stubEnv("API_TOKEN", TOKEN);
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const response = await POST(
+      new NextRequest("http://localhost:3000/api/backend/admin/workspaces", { method: "POST", body: "{}" }),
+      { params: Promise.resolve({ path: ["admin", "workspaces"] }) },
+    );
+    expect(response.status).toBe(404);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });

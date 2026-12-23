@@ -180,7 +180,7 @@ test("M37-C2: a new teammate creates their own account with the owner's invite l
   const panel = page.getByTestId("invite-panel");
   await panel.getByTestId("invite-create").click();
   const link = await panel.getByTestId("invite-link").inputValue();
-  expect(link).toMatch(/\/login\?invite=[a-f0-9]+$/);
+  expect(link).toMatch(/\/login\?invite=[a-f0-9]+w1$/);
 
   // Without the link, "Create an account" asks for one.
   const visitor = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });

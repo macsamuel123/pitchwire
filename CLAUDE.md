@@ -61,7 +61,7 @@ backend/
   models.py, schemas.py       SQLAlchemy models; Pydantic API schemas
   consultancy/                schema.py, loader.py (get_config; relative paths resolve against the repo root), check.py, seed.py
   prompts/*.j2                vendor-neutral Jinja2 templates filled from config
-  routers/                    HTTP only: validate, call services, map domain errors to status codes
+  routers/                    HTTP only: validate, call services, map domain errors to status codes (admin.py: workspace creation for sign-up, server only, M42)
   services/
     llm.py                    ONLY importer of anthropic/openai and ONLY constructor of the Langfuse client; masking; usage rows; budget guard
     paid_api.py               ONLY httpx path to job boards, enrichment and posting services; call counting and caps
@@ -161,7 +161,7 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
 - INV-16 [M1]: Nothing that costs money or makes a network call runs at import or startup. The scheduler starts only when `SCHEDULER_ENABLED=true`, and the startup search runs only when `SEARCH_ON_STARTUP=true`. Search runs execute as background tasks.
 - INV-17 [M9]: Prompt templates are rendered with Jinja2 `StrictUndefined`. Lead, job and contact text is passed in as variables and never concatenated into template source.
 - INV-18 [M4]: Every backend route except `GET /health` and `GET /unsubscribe` requires `Authorization: Bearer <API_TOKEN>`, compared with `hmac.compare_digest`. `API_TOKEN` is read only on the server, never through a `NEXT_PUBLIC_*` variable, and never appears in the client bundle. Startup refuses a missing or short token outside dev with fakes. New routes inherit the guard; a test walks `app.routes`.
-- INV-19 [M35]: People sign in with Better Auth (`frontend/lib/auth/`), with accounts in the deployment's own database. The `/api/backend` proxy and `/api/account/*` forward or answer only with a valid session (401 otherwise); the middleware sends pages without a session cookie to `/login`. The first account created from the browser becomes the owner; after that, sign-up through `/api/auth` works only with the workspace's current invite link (one link, made, replaced or revoked by the owner, expiring after 7 days), and only the owner adds or removes teammates or manages the link (M37). `BETTER_AUTH_SECRET` never uses a `NEXT_PUBLIC_*` name. Mock mode skips the page redirect but never the proxy check.
+- INV-19 [M35, M42]: People sign in with Better Auth (`frontend/lib/auth/`), with accounts in the deployment's own database. Every account belongs to one workspace (`workspaceId`, `workspaceRole` on the user), decided only by the user-create hook in `core.ts`, which every way in passes through: the first account owns workspace 1; a valid invite link (header or `pw_invite` cookie; one link per workspace, made, replaced or revoked by its owner, expiring after 7 days) joins its workspace; owners add teammates to their own workspace; with `OPEN_SIGNUP=true` anyone else gets a new workspace from the backend's `POST /admin/workspaces` and owns it; otherwise sign-up is refused. Open sign-up requires email confirmation (Resend). The `/api/backend` proxy and `/api/account/*` forward or answer only with a valid session (401 otherwise), and the proxy sets `X-Workspace-Id` from the session, never from the browser, and never forwards `admin/` paths; `/admin/*` refuses any request carrying `X-Workspace-Id`. The middleware sends pages without a session cookie to `/login`. `BETTER_AUTH_SECRET`, `RESEND_API_KEY` and `GOOGLE_CLIENT_SECRET` never use a `NEXT_PUBLIC_*` name. Mock mode skips the page redirect but never the proxy check.
 - INV-20 [M38]: Provider keys and mailbox settings are read only through `credentials.get(name)` (the current workspace's value saved in Settings → Connections; only workspace 1 falls back to the env var, M40). Saved values are encrypted with `SECRETS_KEY`, never returned to the browser (only whether they're set and the last four characters of secrets), and a saved server (SMTP, IMAP, publish database, Langfuse host) must resolve to a public address.
 - INV-21 [M39]: Every table holding a workspace's data uses the `Tenant` mixin (`workspace_id`), and ORM queries are filtered to the current workspace by `tenancy` automatically. Never bypass it with raw SQL on tenant tables; only code that must see every workspace (the scheduler, migrations) passes `execution_options(all_workspaces=True)`. The backend trusts `X-Workspace-Id` only behind the API token; the proxy derives it from the signed-in session.
 
@@ -201,6 +201,12 @@ Each invariant is enforced from the milestone named in brackets. Before that mil
 - BETTER_AUTH_URL — the dashboard's public URL, for example the Vercel URL (frontend server only, M35)
 - AUTH_DATABASE_URL — where accounts live: the Neon `postgres://` URL in prod; a `file:` SQLite path or empty (`frontend/.auth.db`) for local runs (M35)
 - AUTH_RATE_LIMIT — `off` disables the sign-in attempt limit (e2e only; default on)
+- OPEN_SIGNUP — `true` lets anyone sign up and get their own private workspace (the hosted service, M42; default off: sign-up needs an invite link); needs RESEND_API_KEY and EMAIL_FROM
+- RESEND_API_KEY — Resend key for sign-up confirmation emails (frontend server only, M42); when set, new addresses must be confirmed before sign-in
+- EMAIL_FROM — sender for confirmation emails, on a domain verified in Resend (M42)
+- AUTH_EMAIL_OUTBOX — file path that confirmation emails are written to instead of sent (local runs and e2e only; refused on Vercel production, M42)
+- GOOGLE_CLIENT_ID — Google OAuth client for "Continue with Google" (frontend server only, M42; optional)
+- GOOGLE_CLIENT_SECRET — Google OAuth client secret (frontend server only, M42; optional)
 - LANDING_PAGE — `off` sends signed-out visitors at `/` to `/login` instead of the public landing page (M37; default on)
 - NEXT_PUBLIC_REPO_URL — the GitHub repo the landing page links to (M37; default the upstream Pitchwire repo)
 - PUBLIC_BASE_URL — public backend URL used to build unsubscribe links

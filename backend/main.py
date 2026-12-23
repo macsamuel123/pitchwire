@@ -20,6 +20,9 @@ import runtime
 import tenancy
 from consultancy.loader import get_config
 from routers import (
+    admin as admin_router,
+)
+from routers import (
     capabilities,
     config_public,
     contacts,
@@ -380,6 +383,7 @@ app.include_router(content_router.router)
 app.include_router(overview_router.router)
 app.include_router(settings_router.router)
 app.include_router(connections_router.router)
+app.include_router(admin_router.router)
 app.include_router(config_public.router)
 app.include_router(static_files.router)
 
