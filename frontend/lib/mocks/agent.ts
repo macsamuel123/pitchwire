@@ -76,7 +76,7 @@ export async function mockAgent(
     return { text: `I drafted a social post from **${target.title}**. It's under the post, waiting for your approval.`, steps, refs };
   }
 
-  if (/script|narrat|audio|video/.test(m) && target) {
+  if (/script|narrat|audio/.test(m) && target) {
     const row = await tools.script(target.id);
     refs.media = [row.id];
     refs.posts = [target.id];
