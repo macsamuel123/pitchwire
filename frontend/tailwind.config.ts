@@ -22,8 +22,9 @@ const config: Config = {
           bg: "#F5F5F7",
           ink: "#1D1D1F",
           subtext: "#6E6E73",
-          blue: "#0071E3",
-          "blue-hover": "#0077ED",
+          // The brand accent (M34): set at runtime through --accent-rgb, Apple blue by default.
+          blue: "rgb(var(--accent-rgb) / <alpha-value>)",
+          "blue-hover": "rgb(var(--accent-rgb) / 0.88)",
           green: "#34C759",
           red: "#FF3B30",
           orange: "#FF9F0A",
@@ -59,7 +60,7 @@ const config: Config = {
       boxShadow: {
         "apple-card": "0 2px 12px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.04)",
         "apple-card-hover": "0 8px 30px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.06)",
-        "apple-button": "0 1px 3px rgba(0,113,227,0.4)",
+        "apple-button": "0 1px 3px rgb(var(--accent-rgb) / 0.4)",
       },
       transitionTimingFunction: {
         apple: "cubic-bezier(0.25, 0.46, 0.45, 0.94)",

@@ -11,12 +11,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Sequence
+from html import escape
 from pathlib import Path
 from typing import Any
 
 import runtime
-from consultancy.loader import get_config
+from consultancy.loader import accent_hex, get_config
+from consultancy.schema import Brand
 from services import llm, prompts
 from services.pitch_generator import CaseStudyMatch, LeadContext, template_variables
 
@@ -128,8 +131,28 @@ def generate(lead: Any, matches: Sequence[CaseStudyMatch]) -> tuple[str | None, 
         )
     )
 
+    html = apply_brand(html, get_config().company.brand)
+
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
     safe_name = "".join(c if c.isalnum() else "_" for c in context.company_name.lower())
     filename = f"{safe_name}_{os.urandom(4).hex()}.html"
     (STATIC_DIR / filename).write_text(html, encoding="utf-8")
     return f"/static/decks/{filename}", None
+
+
+# The deck skeleton in deck_html.j2 uses this blue for its accents and a ``logo`` span in the
+# nav; the brand (M34) swaps in the configured accent and logo after generation, so a logo
+# never has to pass through the model.
+SKELETON_ACCENT = re.compile(r"#0071e3", re.IGNORECASE)
+LOGO_SPAN = '<span class="logo">'
+
+
+def apply_brand(html: str, brand: Brand) -> str:
+    html = SKELETON_ACCENT.sub(accent_hex(brand.accent), html)
+    if brand.logo_url and LOGO_SPAN in html:
+        img = (
+            f'<img src="{escape(brand.logo_url, quote=True)}" alt="" '
+            'style="height:20px;width:auto;vertical-align:middle;margin-right:8px">'
+        )
+        html = html.replace(LOGO_SPAN, LOGO_SPAN + img, 1)
+    return html

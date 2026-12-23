@@ -13,7 +13,8 @@ import type {
   ScoringSettings,
   TargetingSettings,
 } from "@/lib/types";
-import { SIGNAL_COLORS, signalColor } from "@/lib/signal-colors";
+import { SIGNAL_COLORS, accentHex } from "@/lib/signal-colors";
+import { BrandMark as UiBrandMark } from "@/components/ui/brand-mark";
 import { categoryKey, dimensionKey, weightShares } from "@/lib/settings-validation";
 import { cn } from "@/lib/utils";
 import { Field, ListEditor, TextArea, TextField, inputClass } from "./fields";
@@ -21,19 +22,7 @@ import { Field, ListEditor, TextArea, TextField, inputClass } from "./fields";
 const MAX_LOGO_BYTES = 200_000;
 
 export function BrandMark({ brand, size = "md" }: { brand: BrandSettings; size?: "md" | "lg" }) {
-  const box = size === "lg" ? "h-12 w-12 text-lg" : "h-8 w-8 text-sm";
-  if (brand.logo_url) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={brand.logo_url} alt="" className={cn(box, "rounded-lg object-contain")} data-testid="brand-logo" />;
-  }
-  return (
-    <span
-      className={cn(box, "flex items-center justify-center rounded-lg font-semibold text-white", signalColor(brand.accent).bar)}
-      data-testid="brand-initial"
-    >
-      {(brand.app_name.trim()[0] ?? "?").toUpperCase()}
-    </span>
-  );
+  return <UiBrandMark appName={brand.app_name} logoUrl={brand.logo_url} accent={brand.accent} size={size} />;
 }
 
 export function BrandForm({ value, onChange, companyName }: {
@@ -100,9 +89,9 @@ export function BrandForm({ value, onChange, companyName }: {
                 aria-checked={value.accent === token}
                 aria-label={token}
                 onClick={() => onChange({ ...value, accent: token })}
+                style={{ backgroundColor: accentHex(token) }}
                 className={cn(
                   "h-8 w-8 rounded-full ring-offset-2 transition-apple",
-                  SIGNAL_COLORS[token].bar,
                   value.accent === token ? "ring-2 ring-apple-ink" : "hover:scale-105",
                 )}
               />
@@ -125,16 +114,14 @@ export function BrandForm({ value, onChange, companyName }: {
             {["Overview", "Lead Pipeline", "Outreach"].map((item, i) => (
               <div
                 key={item}
-                className={cn(
-                  "rounded-lg px-2.5 py-1.5 text-xs",
-                  i === 0 ? cn("text-white", signalColor(value.accent).bar) : "text-apple-subtext",
-                )}
+                style={i === 0 ? { backgroundColor: accentHex(value.accent) } : undefined}
+                className={cn("rounded-lg px-2.5 py-1.5 text-xs", i === 0 ? "text-white" : "text-apple-subtext")}
               >
                 {item}
               </div>
             ))}
           </div>
-          <span className={cn("inline-block rounded-full px-3 py-1 text-xs text-white", signalColor(value.accent).bar)}>
+          <span className="inline-block rounded-full px-3 py-1 text-xs text-white" style={{ backgroundColor: accentHex(value.accent) }}>
             Approve
           </span>
         </div>

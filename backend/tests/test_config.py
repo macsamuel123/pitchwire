@@ -354,7 +354,9 @@ def test_override_was_restored_M6_C9() -> None:
 
 def test_public_config_has_exactly_the_documented_keys_M6_C10(client: TestClient) -> None:
     body = client.get("/config/public").json()
-    assert set(body) == {"company", "signals", "fallback_signal", "scoring", "sources"}
+    # M34 adds the brand (display only: name, logo, accent token and its colour).
+    assert set(body) == {"brand", "company", "signals", "fallback_signal", "scoring", "sources"}
+    assert set(body["brand"]) == {"app_name", "logo_url", "accent", "accent_hex"}
     assert set(body["company"]) == {"name", "tagline", "website", "sender_name", "sender_email"}
     assert all(set(s) == {"key", "label", "color"} for s in body["signals"])
     # M11 adds the pack name and scale so the lead page can draw score bars.

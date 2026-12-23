@@ -227,6 +227,15 @@ def color_tokens() -> set[str]:
         raise ConfigError(f"{COLOR_TOKENS_FILE}: could not read colour tokens: {exc}") from exc
 
 
+def accent_hex(token: str) -> str:
+    """The hex colour for a brand accent token (M34); unknown tokens get the default blue."""
+    try:
+        table = json.loads(COLOR_TOKENS_FILE.read_text(encoding="utf-8")).get("hex", {})
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ConfigError(f"{COLOR_TOKENS_FILE}: could not read colour tokens: {exc}") from exc
+    return str(table.get(token) or table.get("blue") or "#0071E3")
+
+
 def _check_colors(signals: Signals) -> None:
     allowed = color_tokens()
     for i, category in enumerate(signals.categories):

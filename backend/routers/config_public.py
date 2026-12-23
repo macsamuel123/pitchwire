@@ -9,7 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from consultancy.loader import get_config
+from consultancy.loader import accent_hex, get_config
 from services.sources import SOURCES
 
 router = APIRouter(prefix="/config", tags=["config"])
@@ -59,7 +59,15 @@ class PublicSource(BaseModel):
     configured: bool
 
 
+class PublicBrand(BaseModel):
+    app_name: str
+    logo_url: str
+    accent: str
+    accent_hex: str
+
+
 class PublicConfig(BaseModel):
+    brand: PublicBrand
     company: PublicCompany
     signals: list[PublicSignal]
     fallback_signal: str
@@ -73,6 +81,9 @@ def public_config() -> PublicConfig:
     company = config.company
     pack = config.scoring.active()
     return PublicConfig(
+        brand=PublicBrand(
+            **company.brand.model_dump(), accent_hex=accent_hex(company.brand.accent)
+        ),
         company=PublicCompany(
             name=company.name,
             tagline=company.tagline,

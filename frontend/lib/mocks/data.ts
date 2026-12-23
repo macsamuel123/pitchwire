@@ -148,6 +148,7 @@ export const MOCK_SPEND: SpendSummary = {
 // ─── Public config (mirrors config.demo, the Harborline demo) ────────────────
 
 export const MOCK_CONFIG: PublicConfig = {
+  brand: { app_name: "Pitchwire", logo_url: "", accent: "blue", accent_hex: "#0071E3" },
   company: {
     name: "Harborline Analytics",
     tagline: "Operations and supply-chain analytics for distributors and 3PLs",

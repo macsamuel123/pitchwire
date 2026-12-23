@@ -1,4 +1,17 @@
 {
-  "description": "Colour tokens a config may use for signal categories. The frontend maps each token to fixed Tailwind classes in lib/signal-colors.ts.",
-  "tokens": ["blue", "violet", "cyan", "teal", "green", "amber", "orange", "red", "pink", "indigo", "slate"]
+  "description": "Colour tokens a config may use for signal categories and the brand accent. The frontend maps each token to fixed Tailwind classes in lib/signal-colors.ts; hex is the accent colour used for buttons, links and pitch decks (blue keeps the original look).",
+  "tokens": ["blue", "violet", "cyan", "teal", "green", "amber", "orange", "red", "pink", "indigo", "slate"],
+  "hex": {
+    "blue": "#0071E3",
+    "violet": "#7C3AED",
+    "cyan": "#0891B2",
+    "teal": "#0D9488",
+    "green": "#16A34A",
+    "amber": "#D97706",
+    "orange": "#EA580C",
+    "red": "#DC2626",
+    "pink": "#DB2777",
+    "indigo": "#4F46E5",
+    "slate": "#475569"
+  }
 }
