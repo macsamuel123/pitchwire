@@ -177,3 +177,26 @@ def test_m39_c1_migration_keeps_rows_in_workspace_1_and_downgrade_keeps_only_it_
     postgres: sa.Engine,
 ) -> None:
     _roundtrip(str(postgres.url.render_as_string(hide_password=False)))
+
+
+def test_m42_c1_the_dashboard_server_creates_a_workspace_for_a_new_sign_up(
+    client: TestClient, db: Session
+) -> None:
+    res = client.post("/admin/workspaces", json={"name": "  Ready   Co  "})
+    assert res.status_code == 201
+    body = res.json()
+    assert body["name"] == "Ready Co" and body["id"] > 1
+    assert db.get(models.Workspace, body["id"]) is not None
+
+
+def test_m42_c1_workspace_creation_refuses_requests_through_the_proxy(
+    client: TestClient,
+) -> None:
+    # The proxy always names a workspace; a request that does is never served here.
+    res = client.post("/admin/workspaces", json={"name": "x"}, headers={"x-workspace-id": "1"})
+    assert res.status_code == 404
+
+
+def test_m42_c1_workspace_creation_needs_the_api_token(client: TestClient) -> None:
+    res = client.post("/admin/workspaces", json={"name": "x"}, headers={"Authorization": ""})
+    assert res.status_code == 401

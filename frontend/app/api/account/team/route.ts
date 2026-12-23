@@ -21,7 +21,7 @@ function error(e: unknown): Response {
 export async function GET(request: NextRequest): Promise<Response> {
   const user = await signedIn(request);
   if (!user) return Response.json({ detail: "Sign in first" }, { status: 401 });
-  const members = await listMembers(getAuth());
+  const members = await listMembers(getAuth(), user.id);
   return Response.json({ me: user.id, members });
 }
 
