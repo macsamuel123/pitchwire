@@ -22,6 +22,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db import Base
 from db_types import Embedding
+from tenancy import Tenant
 
 # ── Enums ─────────────────────────────────────────────────────────────────────
 
@@ -54,9 +55,19 @@ class OutreachStatus(str, enum.Enum):
 # ── Core tables ───────────────────────────────────────────────────────────────
 
 
-class Lead(Base):
+class Workspace(Base):
+    """One company using Pitchwire (M39). Every tenant row points at one."""
+
+    __tablename__ = "workspaces"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class Lead(Tenant, Base):
     __tablename__ = "leads"
-    __table_args__ = (Index("uq_leads_dedupe_key", "dedupe_key", unique=True),)
+    __table_args__ = (Index("uq_leads_dedupe_key", "workspace_id", "dedupe_key", unique=True),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
 
@@ -118,8 +129,11 @@ class Lead(Base):
     outreach_items: Mapped[list["Outreach"]] = relationship("Outreach", back_populates="lead")
 
 
-class Capability(Base):
+class Capability(Tenant, Base):
     __tablename__ = "capabilities"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "external_id", name="uq_capabilities_external_id"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     asset_name: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -130,7 +144,7 @@ class Capability(Base):
     client_industry: Mapped[str | None] = mapped_column(String(128), nullable=True)
     signal_match: Mapped[Any] = mapped_column(JSON, default=list)
     # Case-study id from case_studies.json; NULL for capabilities added in the UI (M10).
-    external_id: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
+    external_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     outcome: Mapped[str | None] = mapped_column(Text, nullable=True)
     duration_weeks: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
@@ -140,11 +154,14 @@ class Capability(Base):
     created_at: Mapped[datetime | None] = mapped_column(DateTime, default=datetime.utcnow)
 
 
-class OutreachSequence(Base):
+class OutreachSequence(Tenant, Base):
     __tablename__ = "outreach_sequences"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "name", name="uq_outreach_sequences_ws_name"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     # steps: [{day_offset: int, subject_template: str, body_template: str}]
     steps: Mapped[Any] = mapped_column(JSON, default=list)
@@ -153,7 +170,7 @@ class OutreachSequence(Base):
     outreach_items: Mapped[list["Outreach"]] = relationship("Outreach", back_populates="sequence")
 
 
-class Outreach(Base):
+class Outreach(Tenant, Base):
     __tablename__ = "outreach"
     __table_args__ = (
         Index(
@@ -209,7 +226,7 @@ class Outreach(Base):
 # ── Enrichment tables ─────────────────────────────────────────────────────────
 
 
-class ContactIntel(Base):
+class ContactIntel(Tenant, Base):
     __tablename__ = "contact_intel"
     __table_args__ = (UniqueConstraint("lead_id"),)
 
@@ -242,7 +259,7 @@ class ContactIntel(Base):
 # ── Media tables ──────────────────────────────────────────────────────────────
 
 
-class PitchDeck(Base):
+class PitchDeck(Tenant, Base):
     __tablename__ = "pitch_decks"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -267,7 +284,7 @@ class PitchDeck(Base):
 # ── Blacklist ─────────────────────────────────────────────────────────────────
 
 
-class Blacklist(Base):
+class Blacklist(Tenant, Base):
     __tablename__ = "blacklist"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -281,7 +298,7 @@ class Blacklist(Base):
 # ── Scoring (M11) ─────────────────────────────────────────────────────────────
 
 
-class LeadScore(Base):
+class LeadScore(Tenant, Base):
     """A lead's score under one scoring pack from scoring.yaml. Dimension keys come from config."""
 
     __tablename__ = "lead_scores"
@@ -298,7 +315,7 @@ class LeadScore(Base):
     scored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class LeadStage(Base):
+class LeadStage(Tenant, Base):
     """Progress of one pipeline stage for one lead (scoring from M11; the rest from M14)."""
 
     __tablename__ = "lead_stages"
@@ -317,7 +334,7 @@ class LeadStage(Base):
 # ── Cost tracking (M2) ────────────────────────────────────────────────────────
 
 
-class Run(Base):
+class Run(Tenant, Base):
     """One user action (``api:<endpoint>``) or scheduled job (``cron:<job>``)."""
 
     __tablename__ = "runs"
@@ -331,7 +348,7 @@ class Run(Base):
     summary: Mapped[Any] = mapped_column(JSON, nullable=True)  # search-run counts (M12)
 
 
-class LlmUsage(Base):
+class LlmUsage(Tenant, Base):
     """One LLM or embedding call. Cost is integer micro-dollars."""
 
     __tablename__ = "llm_usage"
@@ -346,7 +363,7 @@ class LlmUsage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class ApiUsage(Base):
+class ApiUsage(Tenant, Base):
     """One job-board, enrichment or other non-LLM HTTP call."""
 
     __tablename__ = "api_usage"
@@ -358,7 +375,7 @@ class ApiUsage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class LeadCaseStudyMatch(Base):
+class LeadCaseStudyMatch(Tenant, Base):
     """A case study matched to a lead by services/matcher.py, best first (rank 1)."""
 
     __tablename__ = "lead_case_study_matches"
@@ -381,7 +398,7 @@ class LeadCaseStudyMatch(Base):
 # ── Search (M12) ──────────────────────────────────────────────────────────────
 
 
-class SearchQueryOverride(Base):
+class SearchQueryOverride(Tenant, Base):
     """Operator search queries; when any exist they replace the queries built from config."""
 
     __tablename__ = "search_query_overrides"
@@ -392,7 +409,7 @@ class SearchQueryOverride(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class NoiseGateLog(Base):
+class NoiseGateLog(Tenant, Base):
     """A posting that never became a lead: gated, excluded or a competitor, with the reason."""
 
     __tablename__ = "noise_gate_log"
@@ -409,7 +426,7 @@ class NoiseGateLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class LeadEvent(Base):
+class LeadEvent(Tenant, Base):
     """Every status change and draft reset of a lead (M14)."""
 
     __tablename__ = "lead_events"
@@ -428,11 +445,13 @@ class LeadEvent(Base):
 # ── Compliance (M15) ──────────────────────────────────────────────────────────
 
 
-class Suppression(Base):
+class Suppression(Tenant, Base):
     """An address or a whole domain that is never sent to (unsubscribes and manual entries)."""
 
     __tablename__ = "suppressions"
-    __table_args__ = (UniqueConstraint("email", "domain", name="uq_suppressions_email_domain"),)
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "email", "domain", name="uq_suppressions_email_domain"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     email: Mapped[str | None] = mapped_column(String(320), nullable=True, index=True)
@@ -442,7 +461,7 @@ class Suppression(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class ComplianceAudit(Base):
+class ComplianceAudit(Tenant, Base):
     """One row per rule per send attempt, passed or blocked (INV-10)."""
 
     __tablename__ = "compliance_audit"
@@ -461,11 +480,13 @@ class ComplianceAudit(Base):
     )
 
 
-class EmailVerification(Base):
+class EmailVerification(Tenant, Base):
     """The latest check of one address (M20). Status: valid | accept_all | invalid | unknown."""
 
     __tablename__ = "email_verifications"
-    __table_args__ = (UniqueConstraint("email", name="uq_email_verifications_email"),)
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "email", name="uq_email_verifications_email"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     email: Mapped[str] = mapped_column(String(320), nullable=False)  # stored lower case
@@ -474,11 +495,13 @@ class EmailVerification(Base):
     verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class InboxMessage(Base):
+class InboxMessage(Tenant, Base):
     """A message read from the sending mailbox (M22). Unmatched ones have no lead."""
 
     __tablename__ = "inbox_messages"
-    __table_args__ = (UniqueConstraint("message_id", name="uq_inbox_messages_message_id"),)
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "message_id", name="uq_inbox_messages_message_id"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     message_id: Mapped[str] = mapped_column(String(512), nullable=False)
@@ -504,7 +527,7 @@ class InboxMessage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class ResearchBrief(Base):
+class ResearchBrief(Tenant, Base):
     """One research agent run for a lead (M23). Only an approved brief reaches the pitch."""
 
     __tablename__ = "research_briefs"
@@ -526,17 +549,18 @@ class ResearchBrief(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
-class ContentPost(Base):
+class ContentPost(Tenant, Base):
     """A drafted piece of content (M24). Only a person moves it from draft to approved."""
 
     __tablename__ = "content_posts"
+    __table_args__ = (UniqueConstraint("workspace_id", "slug", name="uq_content_posts_slug"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)  # blog
     status: Mapped[str] = mapped_column(String(16), nullable=False)  # draft|approved|rejected
     topic: Mapped[str] = mapped_column(Text, nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
-    slug: Mapped[str] = mapped_column(String(200), nullable=False, unique=True)
+    slug: Mapped[str] = mapped_column(String(200), nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
     body_markdown: Mapped[str] = mapped_column(Text, nullable=False)
     warnings: Mapped[list[str]] = mapped_column(JSON, nullable=False)
@@ -552,7 +576,7 @@ class ContentPost(Base):
     checks: Mapped[list[dict[str, str]] | None] = mapped_column(JSON, nullable=True)
 
 
-class ContentTopic(Base):
+class ContentTopic(Tenant, Base):
     """A topic proposed from web research (M26). Accepted topics join the rotation."""
 
     __tablename__ = "content_topics"
@@ -566,7 +590,7 @@ class ContentTopic(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
-class ContentSlot(Base):
+class ContentSlot(Tenant, Base):
     """A planned post (M27): a date, a topic and a headline a person approves before writing."""
 
     __tablename__ = "content_slots"
@@ -587,7 +611,7 @@ class ContentSlot(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
-class SocialPost(Base):
+class SocialPost(Tenant, Base):
     """A social post made from an approved blog post (M28), approved again before posting."""
 
     __tablename__ = "social_posts"
@@ -609,7 +633,7 @@ class SocialPost(Base):
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
-class ContentMedia(Base):
+class ContentMedia(Tenant, Base):
     """Narration and video for an approved blog post (M29).
 
     The script is approved before any audio is paid for; editing it clears the audio and the

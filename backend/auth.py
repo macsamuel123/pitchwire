@@ -61,3 +61,8 @@ async def require_token(request: Request) -> None:
             detail="Missing or invalid API token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    # M39: only after the token checks out, confirm the requested workspace exists.
+    import tenancy
+
+    if request.headers.get(tenancy.HEADER) and not tenancy.workspace_exists(tenancy.current()):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such workspace")

@@ -8,6 +8,7 @@ every flag that would start background work is off.
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -130,6 +131,17 @@ def config_override(monkeypatch: pytest.MonkeyPatch) -> Iterator:  # type: ignor
     loader.reset_cache()
 
 
+_TEMPLATE_DB = _TMP_DIR / "migrated_template.db"
+
+
+def _migrated_template() -> Path:
+    """A SQLite file migrated to head once per test session; each test gets a copy, which is
+    much faster than running every migration per test."""
+    if not _TEMPLATE_DB.exists():
+        migrate(f"sqlite:///{_TEMPLATE_DB}")
+    return _TEMPLATE_DB
+
+
 @pytest.fixture
 def db_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
     """A fresh SQLite database, migrated with ``alembic upgrade head``, one per test.
@@ -139,8 +151,9 @@ def db_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engin
     """
     import db as app_db
 
-    url = f"sqlite:///{tmp_path / 'test.db'}"
-    migrate(url)
+    target = tmp_path / "test.db"
+    shutil.copyfile(_migrated_template(), target)
+    url = f"sqlite:///{target}"
     engine = create_engine(url)
     monkeypatch.setattr(app_db, "SessionLocal", sessionmaker(bind=engine, autoflush=False))
     yield engine
