@@ -112,6 +112,11 @@ const ARGS: Record<string, unknown[]> = {
   "content.rejectNarration": [2],
   "content.produceMedia": [1],
   "content.approveVideo": [1],
+  "chats.start": ["Draft a post on the next topic", null],
+  "chats.send": [1, "Make it shorter", null],
+  "chats.get": [1],
+  "chats.list": [],
+  "chats.remove": [1],
 };
 
 describe("api in mock mode", () => {

@@ -656,6 +656,34 @@ class ContentMedia(Tenant, Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class ContentChat(Tenant, Base):
+    """One conversation with the content assistant (M44)."""
+
+    __tablename__ = "content_chats"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class ContentChatMessage(Tenant, Base):
+    """A message in a content-assistant chat (M44). An assistant message keeps the agent's
+    steps (thought, tool, input, observation) and what it created (``refs``)."""
+
+    __tablename__ = "content_chat_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chat_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("content_chats.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)  # user | assistant
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    steps: Mapped[Any] = mapped_column(JSON, nullable=False, default=list)
+    refs: Mapped[Any] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class WorkspaceSetting(Tenant, Base):
     """One section of the settings saved in the dashboard (M33): brand, company, targeting,
     scoring, or setup. The value is JSON laid over the config files when they load."""

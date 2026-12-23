@@ -701,3 +701,43 @@ export interface ConnectionTest {
   ok: boolean;
   message: string;
 }
+
+// ── Content assistant (M44) ──────────────────────────────────────────────────
+
+/** One reason → act → observe step the agent took on its way to a reply. */
+export interface AgentStep {
+  thought: string;
+  /** Tool name, e.g. "draft_post". */
+  tool: string;
+  input: Record<string, unknown>;
+  /** What the tool returned, in short. */
+  observation: string;
+}
+
+/** Things a reply created or changed, so the page can open them. */
+export interface ChatRefs {
+  posts: number[];
+  topics: number[];
+  slots: number[];
+  social: number[];
+  media: number[];
+}
+
+export interface ChatMessage {
+  id: number;
+  role: "user" | "assistant";
+  text: string;
+  steps: AgentStep[];
+  refs: ChatRefs;
+  created_at: string;
+}
+
+export interface ChatSummary {
+  id: number;
+  title: string;
+  updated_at: string;
+}
+
+export interface Chat extends ChatSummary {
+  messages: ChatMessage[];
+}

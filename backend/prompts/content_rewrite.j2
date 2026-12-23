@@ -1,0 +1,22 @@
+Revise a blog post for {{ company.name }} as the person asks. Change only what they ask for and keep everything else, including facts and headings, unless the request is to change them.
+{% if company.tone %}Tone: {{ company.tone }}
+{% endif %}
+Don't invent customers, results, numbers, quotes or studies. If the request needs a fact you don't have, leave a clear [placeholder] for the person to fill in.
+
+== What to change ==
+<<<DATA
+{{ instructions }}
+DATA>>>
+
+== The post now ==
+TITLE: {{ title }}
+SUMMARY: {{ summary }}
+---
+{{ body }}
+
+== Output format ==
+Reply with the whole revised post in exactly this shape, with nothing before or after it:
+TITLE: <the post title, under 90 characters>
+SUMMARY: <one or two sentences>
+---
+<the post body in Markdown, without the title>

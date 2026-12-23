@@ -394,12 +394,13 @@ test("M23-C8: a research brief can be edited and approved, with every claim link
 test("M24-C5: draft, edit and approve a post on mock data", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/content");
-  await expect(page.getByRole("heading", { name: "Content" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Content", exact: true })).toBeVisible();
   const editor = page.getByTestId("post-editor");
   await expect(editor).toHaveAttribute("data-status", "draft");
-  await page.getByTestId("draft-topic").selectOption({ index: 1 });
-  await page.getByTestId("draft-button").click();
+  // From M44 a post is drafted through the content assistant.
+  await page.getByTestId("chat-suggestion").filter({ hasText: "Draft a post" }).click();
   await expect(page.getByTestId("post-row")).toHaveCount(3);
+  await page.getByTestId("chat-open-post").click();
   await page.getByTestId("post-title").fill("An edited title");
   await expect(page.getByTestId("post-approve")).toBeDisabled(); // unsaved edits block approval
   await page.getByTestId("post-save").click();
@@ -407,6 +408,57 @@ test("M24-C5: draft, edit and approve a post on mock data", async ({ page }) => 
   await page.getByTestId("post-approve").click();
   await expect(editor).toHaveAttribute("data-status", "approved");
   await expect(page.getByTestId("post-status")).toHaveText("Approved");
+});
+
+test("M44-C1: the content assistant drafts, edits the open post and shows its steps (mock)", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/content");
+  const chat = page.getByTestId("content-chat");
+  await expect(chat.getByTestId("chat-suggestion")).toHaveCount(4);
+
+  // First message starts a chat; the reply links the new draft and shows how it got there.
+  await chat.getByTestId("chat-input").fill("Write a post about cutting stockouts before the holidays");
+  await chat.getByTestId("chat-send").click();
+  const reply = chat.getByTestId("chat-message-assistant").last();
+  await expect(reply).toContainText("I drafted");
+  await reply.getByTestId("agent-steps-toggle").click();
+  await expect(reply.getByTestId("agent-step")).toHaveCount(1);
+  await expect(reply.getByTestId("agent-step")).toContainText("Drafted a post");
+  await reply.getByTestId("chat-open-post").click();
+  await expect(page.getByTestId("post-title")).toHaveValue(/cutting stockouts/i);
+  await expect(chat.getByTestId("chat-context")).toContainText("cutting stockouts");
+
+  // A follow-up in the same chat edits the post that's open (multi-turn).
+  await chat.getByTestId("chat-input").fill("Make this post shorter");
+  await chat.getByTestId("chat-input").press("Enter");
+  await expect(chat.getByTestId("chat-message-assistant")).toHaveCount(2);
+  await expect(chat.getByTestId("chat-message-assistant").last()).toContainText("I updated");
+  await chat.getByTestId("chat-message-assistant").last().getByTestId("agent-steps-toggle").click();
+  await expect(chat.getByTestId("chat-message-assistant").last().getByTestId("agent-step")).toHaveCount(2);
+  await expect(chat.getByTestId("chat-row")).toHaveCount(1);
+  await page.screenshot({ path: `${SHOTS}/content-chat-desktop.png`, fullPage: true });
+
+  // A second chat; the first is still in the list and comes back with its history.
+  await chat.getByTestId("chat-new").click();
+  await expect(chat.getByTestId("chat-suggestion")).toHaveCount(4);
+  await chat.getByTestId("chat-suggestion").filter({ hasText: "Suggest 3 new topics" }).click();
+  await expect(chat.getByTestId("chat-see-topics")).toBeVisible();
+  await expect(chat.getByTestId("chat-row")).toHaveCount(2);
+  await chat.getByTestId("chat-row").filter({ hasText: "cutting stockouts" }).click();
+  await expect(chat.getByTestId("chat-message-user")).toHaveCount(2);
+  const stockouts = chat.getByTestId("chat-list").locator("li", { hasText: "cutting stockouts" });
+  await stockouts.hover();
+  await stockouts.getByTestId("chat-delete").click();
+  await expect(chat.getByTestId("chat-row")).toHaveCount(1);
+  await expect(chat.getByTestId("chat-row")).toContainText("Suggest 3 new topics");
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/content");
+  await phonePage.getByTestId("chat-suggestion").filter({ hasText: "Plan the next 4 weeks" }).click();
+  await expect(phonePage.getByTestId("chat-see-plan")).toBeVisible();
+  await phonePage.getByTestId("content-chat").screenshot({ path: `${SHOTS}/content-chat-phone.png` });
+  await phone.close();
 });
 
 test("M24-C5: the sidebar has a Content link", async ({ page }) => {
@@ -436,7 +488,6 @@ test("M26-C8: accept a suggested topic and re-check an edited draft", async ({ p
   await expect(page.getByTestId("topic-row")).toHaveCount(2);
   await page.getByTestId("topic-accept").first().click();
   await expect(page.getByTestId("topic-row")).toHaveCount(1);
-  await expect(page.getByTestId("draft-topic").locator("option", { hasText: "January wave" })).toHaveCount(1);
   await page.getByTestId("suggest-topics").click();
   await expect(page.getByTestId("topic-row")).toHaveCount(2);
 

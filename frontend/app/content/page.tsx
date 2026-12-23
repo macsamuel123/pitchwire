@@ -1,29 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, CheckCircle, FileText, Globe, PenLine, Sparkles } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { CalendarClock, CheckCircle, FileText, Globe, PenLine } from "lucide-react";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { cn, formatDate } from "@/lib/utils";
 import { PostEditor, POST_STATUS } from "@/components/content/post-editor";
 import { TopicProposals } from "@/components/content/topic-proposals";
 import { PlanCard } from "@/components/content/plan-card";
+import { ContentChat } from "@/components/content/content-chat";
 
-/** The content calendar (M24): AI-drafted blog posts that a person edits and approves. */
+/**
+ * The content calendar (M24): AI-drafted blog posts that a person edits and approves. From M44
+ * the content assistant (a chat with a tool-using agent) replaces the one-click draft bar.
+ */
 export default function ContentPage() {
-  const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: queryKeys.content, queryFn: api.content.calendar });
   const [selected, setSelected] = useState<number | null>(null);
-  const [topic, setTopic] = useState("");
-
-  const draft = useMutation({
-    mutationFn: () => api.content.draft(topic || undefined),
-    onSuccess: (post) => {
-      setSelected(post.id);
-      qc.invalidateQueries({ queryKey: queryKeys.content });
-    },
-  });
 
   const posts = data?.posts ?? [];
   const current = posts.find((p) => p.id === selected) ?? posts.find((p) => p.status === "draft") ?? posts[0];
@@ -76,37 +70,19 @@ export default function ContentPage() {
         </div>
       )}
 
-      {data?.enabled && (
-        <div className="apple-card p-5 flex flex-col sm:flex-row gap-3 sm:items-center" data-testid="draft-post">
-          <Sparkles className="h-4 w-4 text-apple-blue hidden sm:block" />
-          <select
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            className="flex-1 rounded-apple-input bg-apple-bg border border-apple-divider px-3 py-2 text-sm text-apple-ink"
-            data-testid="draft-topic"
-          >
-            <option value="">Next topic in the calendar</option>
-            {data.topics.map((t) => (
-              <option key={t} value={t}>{t}</option>
-            ))}
-          </select>
-          <button
-            onClick={() => draft.mutate()}
-            disabled={draft.isPending}
-            data-testid="draft-button"
-            className="flex items-center justify-center gap-1.5 px-4 py-2 bg-apple-blue text-white text-xs font-medium rounded-apple-input shadow-apple-button disabled:opacity-50 min-h-[44px] sm:min-h-0"
-          >
-            {draft.isPending ? "Writing…" : "Draft a post"}
-          </button>
-          {draft.error && <p className="text-xs text-apple-red">{(draft.error as Error).message}</p>}
+      {data?.enabled && <ContentChat openPost={current} onOpenPost={setSelected} />}
+
+      {data?.enabled && data.plan_approval && (
+        <div id="content-plan" className="scroll-mt-4">
+          <PlanCard plan={data.plan} onWritten={(post) => setSelected(post.id)} />
         </div>
       )}
 
-      {data?.enabled && data.plan_approval && (
-        <PlanCard plan={data.plan} onWritten={(post) => setSelected(post.id)} />
+      {data?.enabled && data.research_enabled && (
+        <div id="topic-proposals" className="scroll-mt-4">
+          <TopicProposals proposals={data.proposals} />
+        </div>
       )}
-
-      {data?.enabled && data.research_enabled && <TopicProposals proposals={data.proposals} />}
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-4">
         <div className="apple-card overflow-hidden" data-testid="post-list">

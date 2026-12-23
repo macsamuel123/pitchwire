@@ -39,6 +39,8 @@ import type {
   ConnectionTest,
   EditableSettings,
   SettingsSectionKey,
+  Chat,
+  ChatSummary,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
 import { mockApi } from "./mocks/api";
@@ -408,6 +410,29 @@ export const liveApi = {
 
     approveVideo: (id: number): Promise<ContentMedia> =>
       request(`/content/media/${id}/final`, { method: "POST" }),
+  },
+
+  // ── Content assistant (M44) ─────────────────────────────────────────────────
+
+  chats: {
+    list: (): Promise<ChatSummary[]> => request("/content/chats/"),
+
+    get: (id: number): Promise<Chat> => request(`/content/chats/${id}`),
+
+    /**
+     * Starts a new chat with its first message and returns it with the agent's reply.
+     * `postId` is the post open in the editor, so "this post" means that one.
+     */
+    start: (message: string, postId?: number | null): Promise<Chat> =>
+      request("/content/chats/", { method: "POST", body: JSON.stringify({ message, post_id: postId ?? null }) }),
+
+    send: (id: number, message: string, postId?: number | null): Promise<Chat> =>
+      request(`/content/chats/${id}/messages`, {
+        method: "POST",
+        body: JSON.stringify({ message, post_id: postId ?? null }),
+      }),
+
+    remove: (id: number): Promise<void> => request(`/content/chats/${id}`, { method: "DELETE" }),
   },
 
   // ── Capabilities ────────────────────────────────────────────────────────────
