@@ -1,0 +1,290 @@
+{
+  "_about": "Fictional demo data for `python -m cli.demo seed` (M31). Every company, person and domain is invented.",
+  "blacklist": [
+    {
+      "name": "Example Staffing Group",
+      "type": "company"
+    },
+    {
+      "name": "Brightpath Recruiting",
+      "type": "company"
+    },
+    {
+      "name": "Northgate Contract Labour",
+      "type": "company"
+    },
+    {
+      "name": "hireflow.example",
+      "type": "domain"
+    }
+  ],
+  "leads": [
+    {
+      "company": "Alder Medical Supply",
+      "domain": "aldermedical.example",
+      "contact": "Priya Raman",
+      "title": "Director of Operations",
+      "country": "CA",
+      "job_title": "Inventory Analyst",
+      "signal": "INVENTORY_OPTIMIZATION",
+      "notes": "Hospital supply distributor; stockouts on fast movers; Excel reorder points",
+      "why": "fast movers keep running out while reorder points live in a spreadsheet"
+    },
+    {
+      "company": "Pacific Crossdock 3PL",
+      "domain": "pacificcrossdock.example",
+      "contact": "Marcus Bell",
+      "title": "VP Operations",
+      "country": "CA",
+      "job_title": "Logistics Data Analyst",
+      "signal": "TRANSPORT_VISIBILITY",
+      "notes": "3PL with four docks; carriers report ETAs by email; no live view",
+      "why": "nobody can see where a load is without emailing the carrier"
+    },
+    {
+      "company": "Granite Hardware Supply",
+      "domain": "granitehardware.example",
+      "contact": "Elena Ortiz",
+      "title": "Supply Chain Manager",
+      "country": "US",
+      "job_title": "Demand Planner",
+      "signal": "DEMAND_FORECASTING",
+      "notes": "Seasonal demand; forecasts rebuilt by hand every month",
+      "why": "every month's forecast is rebuilt by hand"
+    },
+    {
+      "company": "Northwind Provisions",
+      "domain": "northwindprov.example",
+      "contact": "Sam Whitaker",
+      "title": "Warehouse Manager",
+      "country": "CA",
+      "job_title": "Warehouse Systems Analyst",
+      "signal": "WAREHOUSE_ANALYTICS",
+      "notes": "Food distributor; pick errors on night shift; WMS exports only",
+      "why": "pick errors creep in on the night shift and only show up as returns"
+    },
+    {
+      "company": "Cedar Coast Beverages",
+      "domain": "cedarcoast.example",
+      "contact": "Hannah Liu",
+      "title": "Head of Planning",
+      "country": "CA",
+      "job_title": "Supply Planner",
+      "signal": "DEMAND_FORECASTING",
+      "notes": "Promotions drive spikes; post-promo dip read as a trend",
+      "why": "promotions make the following weeks look like a slump"
+    },
+    {
+      "company": "Bluewater Marine Parts",
+      "domain": "bluewatermarine.example",
+      "contact": "Tomasz Nowak",
+      "title": "Operations Lead",
+      "country": "US",
+      "job_title": "Inventory Control Specialist",
+      "signal": "INVENTORY_OPTIMIZATION",
+      "notes": "Slow movers tie up cash; no ABC analysis",
+      "why": "slow movers are quietly tying up cash"
+    },
+    {
+      "company": "Summit Office Direct",
+      "domain": "summitoffice.example",
+      "contact": "Grace Adeyemi",
+      "title": "COO",
+      "country": "CA",
+      "job_title": "BI Developer",
+      "signal": "REPORTING_MODERNIZATION",
+      "notes": "Monthly reporting takes five days; three source systems",
+      "why": "the monthly report takes five days across three systems"
+    },
+    {
+      "company": "Harbourline Cold Storage",
+      "domain": "harbourcold.example",
+      "contact": "Daniel Park",
+      "title": "Director, Logistics",
+      "country": "CA",
+      "job_title": "Transportation Analyst",
+      "signal": "TRANSPORT_VISIBILITY",
+      "notes": "Reefer loads tracked on a whiteboard; detention fees rising",
+      "why": "loads are tracked on a whiteboard and detention fees keep rising"
+    },
+    {
+      "company": "Kestrel Auto Parts",
+      "domain": "kestrelauto.example",
+      "contact": "Olivia Grant",
+      "title": "Purchasing Manager",
+      "country": "US",
+      "job_title": "Purchasing Analyst",
+      "signal": "INVENTORY_OPTIMIZATION",
+      "notes": "Vendor lead times vary; safety stock set once a year",
+      "why": "vendor lead times change but safety stock is set once a year"
+    },
+    {
+      "company": "Riverbend Pet Supply",
+      "domain": "riverbendpet.example",
+      "contact": "Arjun Mehta",
+      "title": "Operations Manager",
+      "country": "CA",
+      "job_title": "Operations Analyst",
+      "signal": "WAREHOUSE_ANALYTICS",
+      "notes": "Growing e-commerce orders; warehouse slotting never revisited",
+      "why": "online orders grew but the warehouse layout didn't"
+    },
+    {
+      "company": "Silverline Electrical",
+      "domain": "silverline.example",
+      "contact": "Fatima Hassan",
+      "title": "Supply Chain Director",
+      "country": "CA",
+      "job_title": "Demand Planning Analyst",
+      "signal": "DEMAND_FORECASTING",
+      "notes": "Project-based demand; forecasts miss large orders",
+      "why": "big project orders keep surprising the forecast"
+    },
+    {
+      "company": "Tidewater Paper Co",
+      "domain": "tidewaterpaper.example",
+      "contact": "Ben Carter",
+      "title": "Plant Logistics Lead",
+      "country": "US",
+      "job_title": "Reporting Analyst",
+      "signal": "REPORTING_MODERNIZATION",
+      "notes": "KPI pack built in spreadsheets each Monday",
+      "why": "the Monday KPI pack is rebuilt in spreadsheets every week"
+    },
+    {
+      "company": "Evergreen Garden Wholesale",
+      "domain": "evergreengarden.example",
+      "contact": "Laura Chen",
+      "title": "General Manager",
+      "country": "CA",
+      "job_title": "Inventory Planner",
+      "signal": "DEMAND_FORECASTING",
+      "notes": "Spring season stock decisions made in January from last year's sales",
+      "why": "spring stock is bought in January from last year's sales"
+    },
+    {
+      "company": "Ironbridge Fasteners",
+      "domain": "ironbridge.example",
+      "contact": "Kwame Asante",
+      "title": "VP Supply Chain",
+      "country": "US",
+      "job_title": "Supply Chain Analyst",
+      "signal": "GENERAL_OPERATIONS",
+      "notes": "Two ERPs after an acquisition; no single inventory view",
+      "why": "two ERPs after an acquisition mean there's no single view of stock"
+    }
+  ],
+  "pitch": "Hi {first},\n\nI saw {company} is hiring a {job}. When a team adds that role, it's usually because {pain}.\n\nWe help distributors put that in one place: a daily view built on the data you already have, so the new hire spends their week deciding instead of rebuilding spreadsheets. At a regional food distributor, that cut mis-picks by 38% in a quarter.\n\nWould a 20-minute look at how that would work for {company} be useful?\n\n{sender}",
+  "subject": "A daily operations view for {company}",
+  "reject_reason": "Too small for now",
+  "followup": "Hi {first},\n\nOne more thought on {company}: the quickest win we usually find is a single weekly exception list, so the team only looks at the items that moved. Happy to send an example if that's useful.\n\n{sender}",
+  "replies": [
+    {
+      "subject": "Re: A daily operations view for {company}",
+      "body": "Hi {sender}, timing is good. We're trying to fix stockouts before spring. Could you do Thursday afternoon?\n\n{first}",
+      "category": "interested",
+      "reason": "Asks to meet on Thursday."
+    },
+    {
+      "subject": "Automatic reply: out of office",
+      "body": "I'm away until January 6 with limited access to email.",
+      "category": "out_of_office",
+      "reason": "Away until January 6."
+    }
+  ],
+  "plan": [
+    {
+      "headline": "Your forecast didn't fail after the promotion. It read the dip as a trend.",
+      "angle": "Explains the post-promotion dip and the one flag that stops it skewing the next order."
+    },
+    {
+      "headline": "The Monday planning meeting that takes 15 minutes, not two hours",
+      "angle": "The three numbers to agree on before the meeting, so the meeting is about decisions."
+    },
+    {
+      "headline": "Slotting your top 50 SKUs: an afternoon's work that pays back every shift",
+      "angle": "A simple way to find fast movers sitting in slow locations, using a WMS export."
+    },
+    {
+      "headline": "Safety stock is a policy, not a number",
+      "angle": "Why one safety-stock figure per SKU breaks, and how to set it by service level."
+    }
+  ],
+  "blog": "TITLE: Your forecast didn't fail after the promotion. It read the dip as a trend.\nSUMMARY: A promotion doesn't only lift sales, it borrows them from the weeks after. Forecasts that miss that keep over-ordering.\n---\nA promotion doesn't only lift sales. It pulls them forward.\n\n## What goes wrong\n\nCustomers stock up during the promotion, so the following weeks look weak. A forecast that treats every week the same reads that quiet stretch as a trend, and the next order is cut too far, or the promotion's spike is treated as the new normal.\n\n## The one flag that fixes most of it\n\nMark promotion weeks in your sales history, and the weeks right after them. Forecast the baseline from the unmarked weeks, then add the promotion lift and the dip back in as separate effects.\n\n## Where to start\n\nTake your last three promotions and look at the four weeks after each one. If sales dipped below the baseline, your forecast has been learning the wrong lesson.\n\nIf you'd like a second pair of eyes on it, Harborline does this kind of review for distributors.",
+  "blog_check": {
+    "issues": [
+      {
+        "kind": "unsupported_claim",
+        "quote": "customers stock up during the promotion",
+        "note": "True in general, but say it's typical rather than certain."
+      }
+    ]
+  },
+  "social": "A promotion doesn't only lift sales. It borrows them from the weeks after.\n\nIf your forecast reads that quiet stretch as a trend, you over-order twice: once for the spike, once for the dip.",
+  "narration": "A promotion doesn't only lift sales. It borrows them from the weeks after. If your forecast reads that quiet stretch as a trend, you'll over-order twice. The fix is simple: flag your promotion weeks and the weeks after them, and forecast the baseline without them. The full post is on our blog.",
+  "topics": {
+    "topics": [
+      {
+        "topic": "Peak-season returns: planning for the January wave",
+        "reason": "Logistics outlets are covering post-holiday returns this month, and few write for mid-size distributors.",
+        "source_url": "https://news.example/returns-wave"
+      },
+      {
+        "topic": "Cycle counts that planners actually trust",
+        "reason": "Several competitor posts cover counting, none cover how planners use the results.",
+        "source_url": null
+      }
+    ]
+  },
+  "filtered": [
+    {
+      "source": "adzuna",
+      "company": "Brightpath Recruiting",
+      "job_title": "Supply Chain Analyst (contract)",
+      "reason_code": "blacklist",
+      "reason": "Matched blacklist company: 'Brightpath Recruiting'"
+    },
+    {
+      "source": "theirstack",
+      "company": "Confidential",
+      "job_title": "Demand Planner",
+      "reason_code": "recruiter_term",
+      "reason": "Matched recruiter term: 'on behalf of our client'"
+    },
+    {
+      "source": "jsearch",
+      "company": "Example Data Partners",
+      "job_title": "Analytics Consultant",
+      "reason_code": "competitor",
+      "reason": "Competitor: 'Example Data Partners'"
+    },
+    {
+      "source": "adzuna",
+      "company": "Example Talent Partners",
+      "job_title": "Inventory Analyst",
+      "reason_code": "staffing_agency",
+      "reason": "Matched staffing agency: 'Example Talent Partners'"
+    },
+    {
+      "source": "serpapi",
+      "company": "Northgate Contract Labour",
+      "job_title": "Warehouse Data Coordinator",
+      "reason_code": "blacklist",
+      "reason": "Matched blacklist company: 'Northgate Contract Labour'"
+    },
+    {
+      "source": "adzuna",
+      "company": "TalentBridge Staffing",
+      "job_title": "BI Analyst",
+      "reason_code": "domain_pattern",
+      "reason": "Matched domain pattern: '*staffing*'"
+    },
+    {
+      "source": "theirstack",
+      "company": "Pinewood Holdings",
+      "job_title": "Operations Analyst",
+      "reason_code": "llm_low_confidence",
+      "reason": "LLM confidence 0.42 below 0.70 (reads like a recruiter post)"
+    }
+  ]
+}
