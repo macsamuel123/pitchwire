@@ -9,6 +9,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MessageCircle, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
+import { EngagerWebhook } from "./engager-webhook";
 
 const EXAMPLE = "name,headline,company,profile url,engagement\nAlex Rivera,Head of Ops,Example Freight,https://…,comment";
 
@@ -79,6 +80,7 @@ export function ImportEngagers({ onClose }: { onClose: () => void }) {
           )}
         </div>
       )}
+      <EngagerWebhook />
     </div>
   );
 }

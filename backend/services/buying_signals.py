@@ -394,24 +394,40 @@ def _take_engager_as_contact(
 # ── Post engagers (M51) ──────────────────────────────────────────────────────
 
 ENGAGER_COLUMNS: dict[str, tuple[str, ...]] = {
-    "name": ("name", "full name", "full_name", "fullname", "person", "person name"),
-    "first": ("first name", "first_name", "firstname"),
-    "last": ("last name", "last_name", "lastname"),
-    "title": ("headline", "title", "job title", "job_title", "position", "occupation"),
+    "name": (
+        "name", "full name", "fullname", "person", "person name", "profile name",
+        "engager name", "author name", "profile full name", "person full name",
+    ),
+    "first": ("first name", "firstname", "profile first name", "person first name"),
+    "last": ("last name", "lastname", "profile last name", "person last name"),
+    "title": (
+        "headline", "title", "job title", "position", "occupation", "profile headline",
+        "profile title", "person headline", "person title", "current title",
+    ),
     "company": (
-        "company", "company name", "company_name", "companyname", "organization",
-        "organisation", "current company",
+        "company", "company name", "companyname", "organization", "organisation",
+        "current company", "organization name", "profile company", "profile company name",
+        "person company", "person company name",
     ),
     "url": (
-        "profile url", "profile_url", "profileurl", "linkedin url", "linkedin_url",
-        "linkedin profile", "linkedin", "profile", "url",
+        "profile url", "profileurl", "linkedin url", "linkedin profile", "linkedin",
+        "profile", "url", "profile link", "linkedin profile url", "profile linkedin url",
+        "person linkedin url", "person url",
     ),
     "action": (
-        "engagement", "engagement type", "engagement_type", "reaction", "reaction type",
-        "action", "type", "activity",
+        "engagement", "engagement type", "reaction", "reaction type", "action", "type",
+        "activity", "interaction", "interaction type",
     ),
-    "date": ("date", "engaged at", "engaged_at", "timestamp", "created at", "created_at"),
+    "date": ("date", "engaged at", "timestamp", "created at", "reacted at", "commented at"),
+    "post": ("post url", "post link", "post", "post linkedin url", "content url"),
 }  # fmt: skip
+# Person fields may also be matched by the end of a nested key ("data profile full name"),
+# but never inside a company object.
+_PERSON_FIELDS = ("name", "first", "last", "title", "url")
+
+
+def _norm(key: str) -> str:
+    return " ".join(re.sub(r"[_\-.]+", " ", key.strip().lower()).split())
 
 
 @dataclass
@@ -437,70 +453,121 @@ def _verb(action: str) -> str:
     return "liked"
 
 
-def import_engagers(db: Session, text: str, post_url: str | None = None) -> EngagerImport:
-    """People who engaged with a post, from a pasted CSV with a header row (a Trigify export or
-    any list with name and company columns). Each becomes a post-engagement signal."""
+def _pick(record: dict[str, str], field_name: str) -> str:
+    aliases = ENGAGER_COLUMNS[field_name]
+    for alias in aliases:
+        value = record.get(alias)
+        if value:
+            return value
+    if field_name in _PERSON_FIELDS:
+        for key, value in record.items():
+            if value and not key.startswith(("company", "organization", "organisation")):
+                if any(key.endswith(" " + a) for a in aliases if " " in a or a == "headline"):
+                    return value
+    return ""
+
+
+def flatten(item: Any, prefix: str = "") -> dict[str, str]:
+    """A JSON object as normalised keys: ``{"profile": {"full_name": "A"}}`` gives
+    ``{"profile full name": "A"}``. Lists keep their first item."""
+    out: dict[str, str] = {}
+    if isinstance(item, dict):
+        for key, value in item.items():
+            out.update(flatten(value, f"{prefix} {_norm(str(key))}".strip()))
+    elif isinstance(item, list):
+        if item:
+            out.update(flatten(item[0], prefix))
+    elif item is not None and prefix:
+        out[prefix] = str(item).strip()
+    return out
+
+
+def import_engager_records(
+    db: Session, records: list[dict[str, str]], post_url: str | None = None, first_row: int = 2
+) -> EngagerImport:
+    """Each record (normalised keys) with a name and a company becomes a post-engagement signal.
+    Repeats are counted, not stored twice; rows without a name or company are skipped."""
     result = EngagerImport()
-    try:
-        dialect = csv.Sniffer().sniff(text[:4_096], delimiters=",;\t")
-    except csv.Error:
-        dialect = csv.excel  # type: ignore[assignment]
-    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")), dialect=dialect)
-    names = {(h or "").strip().lower(): h for h in (reader.fieldnames or [])}
-    col = {
-        k: next((names[a] for a in aliases if a in names), None)
-        for k, aliases in ENGAGER_COLUMNS.items()
-    }
-    if not col["name"] and not col["first"]:
-        raise ValueError("The list needs a header row with a name column")
-    if not col["company"]:
-        raise ValueError("The list needs a header row with a company column")
     leads = _lead_ids_by_company(db)
-    post = (post_url or "").strip() or None
-    for number, raw in enumerate(reader, start=2):
+    default_post = (post_url or "").strip() or None
+    for number, item in enumerate(records, start=first_row):
         if result.rows >= MAX_ENGAGER_ROWS:
             result.skip(f"row {number} and after: more than {MAX_ENGAGER_ROWS} rows")
             break
         result.rows += 1
-
-        def cell(key: str) -> str:
-            column = col[key]
-            return str(raw.get(column) or "").strip() if column else ""
-
-        name = cell("name") or " ".join(p for p in (cell("first"), cell("last")) if p)
-        company = cell("company")
+        name = _pick(item, "name") or " ".join(
+            p for p in (_pick(item, "first"), _pick(item, "last")) if p
+        )
+        company = _pick(item, "company")
         if not name:
             result.skip(f"row {number}: no name")
             continue
         if not company:
             result.skip(f"row {number}: no company")
             continue
-        url = cell("url")
+        url = _pick(item, "url")
         if url and not url.lower().startswith(("http://", "https://")):
             url = ""
-        title = cell("title")
-        when = _parse_date(cell("date")[:10]) if cell("date") else utcnow()
+        given = _pick(item, "post")
+        post = given if given.lower().startswith(("http://", "https://")) else default_post
+        title = _pick(item, "title")
+        date = _pick(item, "date")
         event = Event(
             company=company,
             kind="post_engagement",
-            headline=f"{name} {_verb(cell('action'))} your post",
+            headline=f"{name} {_verb(_pick(item, 'action'))} your post",
             summary=f"{title}." if title else "",
             source=ENGAGER_SOURCE,
             url=post,
-            occurred_at=when,
+            occurred_at=_parse_date(date[:19] if "T" in date else date[:10]) if date else utcnow(),
             ref=f"{url or name.lower()}|{post or ''}",
             person_name=name,
             person_title=title or None,
             person_url=url or None,
         )
-        if record(db, event, leads) is None:
-            if normalise_company(company):
-                result.duplicates += 1
-            else:
-                result.skip(f"row {number}: company name unusable")
-        else:
+        if record(db, event, leads) is not None:
             result.added += 1
+        elif normalise_company(company):
+            result.duplicates += 1
+        else:
+            result.skip(f"row {number}: company name unusable")
     return result
+
+
+def import_engagers(db: Session, text: str, post_url: str | None = None) -> EngagerImport:
+    """People who engaged with a post, from a pasted CSV with a header row (a Trigify export or
+    any list with name and company columns). Each becomes a post-engagement signal."""
+    try:
+        dialect = csv.Sniffer().sniff(text[:4_096], delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel  # type: ignore[assignment]
+    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")), dialect=dialect)
+    headers = {_norm(h or "") for h in (reader.fieldnames or [])}
+    has = {k: any(a in headers for a in v) for k, v in ENGAGER_COLUMNS.items()}
+    if not has["name"] and not has["first"]:
+        raise ValueError("The list needs a header row with a name column")
+    if not has["company"]:
+        raise ValueError("The list needs a header row with a company column")
+    records = [
+        {_norm(k or ""): str(v or "").strip() for k, v in row.items() if k} for row in reader
+    ]
+    return import_engager_records(db, records, post_url)
+
+
+def engager_records_from_json(payload: Any) -> list[dict[str, str]]:
+    """Records from a webhook body: one object, a list of objects, or a list under a key such
+    as ``data``, ``engagers``, ``engagements``, ``results`` or ``items``."""
+    items: Any = payload
+    if isinstance(payload, dict):
+        for key in ("data", "engagers", "engagements", "results", "items", "records", "leads"):
+            if isinstance(payload.get(key), list):
+                items = payload[key]
+                break
+        else:
+            items = [payload]
+    if not isinstance(items, list):
+        raise ValueError("Send a JSON object or a list of objects")
+    return [flatten(item) for item in items if isinstance(item, dict)]
 
 
 def _evidence(db: Session, company_key: str) -> str:

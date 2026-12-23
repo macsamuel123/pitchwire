@@ -304,6 +304,7 @@ def _seeded_roundtrip_029(url: str) -> None:
         insp = inspect(engine)
         assert "person_name" not in {c["name"] for c in insp.get_columns("company_signals")}
         assert "linkedin_dms" not in insp.get_table_names()
+        assert "webhook_tokens" not in insp.get_table_names()
         with engine.begin() as conn:
             assert conn.execute(text("SELECT count(*) FROM company_signals")).scalar() == 1
         migrate(url)

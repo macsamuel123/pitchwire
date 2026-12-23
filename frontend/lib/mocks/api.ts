@@ -7,7 +7,7 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { LinkedInDm, Chat, CompanySignal, BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus, WorkspaceSettings, EditableSettings, SettingsSectionKey, Connection } from "../types";
+import type { EngagerWebhook, LinkedInDm, Chat, CompanySignal, BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus, WorkspaceSettings, EditableSettings, SettingsSectionKey, Connection } from "../types";
 import {
   MOCK_BLACKLIST,
   MOCK_NOISE_LOG,
@@ -49,6 +49,8 @@ function withSignals(list: Lead[]): Lead[] {
 let leads: Lead[] = withSignals(structuredClone(MOCK_LEADS));
 let signals: CompanySignal[] = structuredClone(MOCK_SIGNALS);
 let dms: LinkedInDm[] = [];
+const NO_WEBHOOK: EngagerWebhook = { enabled: false, hint: null, created_at: null, last_used_at: null, url: null };
+let engagerWebhook: EngagerWebhook = { ...NO_WEBHOOK };
 let capabilities: Capability[] = structuredClone(MOCK_CAPABILITIES);
 let queries: string[] = [...MOCK_QUERIES];
 const decks: PitchDeck[] = [];
@@ -70,6 +72,7 @@ export function resetMocks(): void {
   leads = withSignals(structuredClone(MOCK_LEADS));
   signals = structuredClone(MOCK_SIGNALS);
   dms = [];
+  engagerWebhook = { ...NO_WEBHOOK };
   capabilities = structuredClone(MOCK_CAPABILITIES);
   queries = [...MOCK_QUERIES];
   decks.length = 0;
@@ -967,6 +970,16 @@ export const mockApi: Api = {
     },
     dismiss: async (id) => resolve(Object.assign(findSignal(id), { status: "dismissed" })),
     refresh: async () => resolve({ found: signals.length, new: 0, leads_created: 0, skipped_sources: [] }),
+    engagerWebhook: async () => resolve({ ...engagerWebhook, url: null }),
+    createEngagerWebhook: async () => {
+      const secret = Math.random().toString(36).slice(2, 14) + Math.random().toString(36).slice(2, 14);
+      engagerWebhook = { enabled: true, hint: secret.slice(-4), created_at: now(), last_used_at: null, url: null };
+      return resolve({ ...engagerWebhook, url: `https://api.pitchwire.example/hooks/engagers/${secret}` });
+    },
+    removeEngagerWebhook: async () => {
+      engagerWebhook = { ...NO_WEBHOOK };
+      return resolve(engagerWebhook);
+    },
     importEngagers: async (text, postUrl) => {
       const { engagers, result } = parseEngagers(text);
       let added = 0;

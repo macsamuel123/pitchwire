@@ -788,6 +788,17 @@ export interface EngagerImportResult {
   skipped_reasons: string[];
 }
 
+/** The workspace's engager webhook (M51), for Trigify or a similar service. */
+export interface EngagerWebhook {
+  enabled: boolean;
+  /** Last four characters of the secret. */
+  hint: string | null;
+  created_at: string | null;
+  last_used_at: string | null;
+  /** The full link, only in the answer that made it. */
+  url: string | null;
+}
+
 /** A LinkedIn message drafted for a lead's contact, sent by hand (M51). */
 export interface LinkedInDm {
   id: number;

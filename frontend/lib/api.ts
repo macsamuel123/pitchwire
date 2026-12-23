@@ -44,6 +44,7 @@ import type {
   CompanySignal,
   SignalRefreshResult,
   EngagerImportResult,
+  EngagerWebhook,
   LinkedInDm,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
@@ -444,6 +445,14 @@ export const liveApi = {
     /** Import people who engaged with a post, from a pasted CSV (a Trigify export or any list). */
     importEngagers: (text: string, postUrl?: string): Promise<EngagerImportResult> =>
       request("/signals/engagers", { method: "POST", body: JSON.stringify({ text, post_url: postUrl || null }) }),
+
+    /** Whether the engager webhook is on; never the secret. */
+    engagerWebhook: (): Promise<EngagerWebhook> => request("/signals/engagers/webhook"),
+
+    /** Make or replace the engager webhook. The link comes back this once only. */
+    createEngagerWebhook: (): Promise<EngagerWebhook> => request("/signals/engagers/webhook", { method: "POST" }),
+
+    removeEngagerWebhook: (): Promise<EngagerWebhook> => request("/signals/engagers/webhook", { method: "DELETE" }),
   },
 
   // ── LinkedIn messages, sent by hand (M51) ───────────────────────────────────

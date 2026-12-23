@@ -8,8 +8,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 import tenancy
+from consultancy.loader import ConfigError
 from db import get_db
-from services import budget, buying_signals, llm
+from services import budget, buying_signals, llm, webhooks
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +72,44 @@ def import_engagers(body: EngagerList, db: Session = Depends(get_db)) -> dict[st
         "skipped": result.skipped,
         "skipped_reasons": result.skipped_reasons,
     }
+
+
+@router.get("/engagers/webhook")
+def engager_webhook(db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Whether this workspace has an engager webhook; never the secret itself."""
+    row = webhooks.status(db, webhooks.ENGAGERS)
+    return {
+        "enabled": row is not None,
+        "hint": row.hint if row else None,
+        "created_at": row.created_at if row else None,
+        "last_used_at": row.last_used_at if row else None,
+        "url": None,
+    }
+
+
+@router.post("/engagers/webhook")
+def create_engager_webhook(db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Make or replace the engager webhook. The link is returned this once only."""
+    try:
+        url = webhooks.create(db, webhooks.ENGAGERS)
+    except ConfigError as exc:
+        logger.error("Engager webhook: %s", exc)
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    row = webhooks.status(db, webhooks.ENGAGERS)
+    assert row is not None
+    return {
+        "enabled": True,
+        "hint": row.hint,
+        "created_at": row.created_at,
+        "last_used_at": None,
+        "url": url,
+    }
+
+
+@router.delete("/engagers/webhook")
+def remove_engager_webhook(db: Session = Depends(get_db)) -> dict[str, Any]:
+    webhooks.remove(db, webhooks.ENGAGERS)
+    return {"enabled": False, "hint": None, "created_at": None, "last_used_at": None, "url": None}
 
 
 @router.post("/{signal_id}/lead")

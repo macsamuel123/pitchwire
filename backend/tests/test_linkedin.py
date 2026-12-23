@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -276,3 +277,107 @@ def test_m51_c3_a_lead_without_an_engager_still_gets_a_message(
     dm = client.post(f"/dms/lead/{lead.id}").json()
     assert dm["text"].startswith("Hi Robin, Saw your team") and dm["profile_url"] is None
     assert client.get("/dms/lead/999999").status_code == 404
+
+
+# ── M51-C2: the engager webhook (Trigify or similar) ─────────────────────────
+
+
+def _hook_path(url: str) -> str:
+    return url.split("8000", 1)[1]
+
+
+def test_m51_c2_a_webhook_link_is_shown_once_and_only_its_hash_is_stored(
+    client: TestClient, db: Session
+) -> None:
+    assert client.get("/signals/engagers/webhook").json()["enabled"] is False
+    made = client.post("/signals/engagers/webhook").json()
+    assert made["url"].startswith("http://localhost:8000/hooks/engagers/")
+    secret = made["url"].rsplit("/", 1)[1]
+    status = client.get("/signals/engagers/webhook").json()
+    assert status["enabled"] is True and status["url"] is None and status["hint"] == secret[-4:]
+    (row,) = db.query(models.WebhookToken).all()
+    assert secret not in row.token_hash and len(row.token_hash) == 64
+
+
+def test_m51_c2_the_webhook_needs_no_api_token_and_adds_engagers(
+    client: TestClient, db: Session
+) -> None:
+    path = _hook_path(client.post("/signals/engagers/webhook").json()["url"])
+    anonymous = TestClient(client.app)
+    body = {
+        "data": [
+            {
+                "profile": {
+                    "full_name": "Alex Rivera",
+                    "headline": "Head of Operations",
+                    "linkedin_url": "https://social.example/in/alex-rivera",
+                },
+                "company": {"name": "Harbourline Freight Example"},
+                "reaction_type": "COMMENT",
+                "post": {"url": "https://social.example/posts/9"},
+            },
+            {"profile": {"full_name": "No Company"}},
+        ]
+    }
+    result = anonymous.post(path, json=body).json()
+    assert result["added"] == 1 and result["skipped_reasons"] == ["row 2: no company"]
+    row = db.query(models.CompanySignal).one()
+    assert row.person_name == "Alex Rivera" and row.company_name == "Harbourline Freight Example"
+    assert row.person_title == "Head of Operations"
+    assert row.person_url == "https://social.example/in/alex-rivera"
+    assert row.url == "https://social.example/posts/9"
+    assert row.headline == "Alex Rivera commented on your post"
+    assert row.workspace_id == 1
+    # Sending the same engager again stores nothing new.
+    assert anonymous.post(path, json=body["data"][0]).json()["duplicates"] == 1
+    assert client.get("/signals/engagers/webhook").json()["last_used_at"] is not None
+
+
+def test_m51_c2_a_wrong_or_replaced_secret_is_a_404(client: TestClient) -> None:
+    anonymous = TestClient(client.app)
+    assert anonymous.post("/hooks/engagers/not-a-secret", json={}).status_code == 404
+    old = _hook_path(client.post("/signals/engagers/webhook").json()["url"])
+    new = _hook_path(client.post("/signals/engagers/webhook").json()["url"])
+    assert anonymous.post(old, json=[]).status_code == 404
+    assert anonymous.post(new, json=[]).status_code == 200
+    client.delete("/signals/engagers/webhook")
+    assert anonymous.post(new, json=[]).status_code == 404
+
+
+def test_m51_c2_a_secret_lands_in_its_own_workspace_and_ignores_a_workspace_header(
+    client: TestClient, db: Session
+) -> None:
+    import tenancy
+
+    second = models.Workspace(name="Second Co", created_at=datetime.now(timezone.utc))
+    db.add(second)
+    db.commit()
+    headers = {tenancy.HEADER: str(second.id)}
+    path = _hook_path(client.post("/signals/engagers/webhook", headers=headers).json()["url"])
+    anonymous = TestClient(client.app)
+    item = {"name": "Mara Quinn", "company": "Example Docks"}
+    assert anonymous.post(path, json=item, headers={tenancy.HEADER: "1"}).status_code == 400
+    assert anonymous.post(path, json=item).json()["added"] == 1
+    assert client.get("/signals/").json() == []  # workspace 1 sees nothing
+    theirs = client.get("/signals/", headers=headers).json()
+    assert [s["person_name"] for s in theirs] == ["Mara Quinn"]
+
+
+def test_m51_c2_the_webhook_is_rate_limited_and_size_capped(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from services import webhooks
+
+    monkeypatch.setattr(webhooks, "RATE_PER_MINUTE", 2)
+    monkeypatch.setattr(
+        webhooks, "_calls", __import__("collections").defaultdict(__import__("collections").deque)
+    )
+    path = _hook_path(client.post("/signals/engagers/webhook").json()["url"])
+    anonymous = TestClient(client.app)
+    assert anonymous.post(path, json=[]).status_code == 200
+    assert anonymous.post(path, json=[]).status_code == 200
+    assert anonymous.post(path, json=[]).status_code == 429
+    monkeypatch.setattr(webhooks, "RATE_PER_MINUTE", 100)
+    big = anonymous.post(path, content=b"[" + b" " * 1_000_001 + b"]")
+    assert big.status_code == 413
+    assert anonymous.post(path, content=b"not json").status_code == 422

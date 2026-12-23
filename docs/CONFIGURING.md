@@ -212,6 +212,8 @@ A source without its key or settings is skipped and named in the check's result;
 
 People who engaged with your posts (M51) come in through **Import post engagers** in the Signal Feed: paste a CSV with a header row (a Trigify export, or any list with name and company columns; headline, profile URL, engagement type and date are used when present). Each person becomes a `post_engagement` signal for their company. Adding one to the pipeline makes them the lead's contact, and the lead page drafts a short LinkedIn message to copy, send by hand and mark sent. Marking it sent is logged on the lead and never changes the lead's status.
 
+To automate the import, open **Import post engagers → Automate it with Trigify** and create a webhook link, then add a "send to webhook" step to your Trigify workflow with that link. Trigify (or any service that can POST JSON) sends one engager, a list, or a list under `data`; nested fields such as `profile.full_name`, `profile.headline`, `profile.linkedin_url`, `company.name`, `reaction_type` and `post.url` are recognised. The link carries a secret, needs no API token, is shown once, is limited to 60 calls a minute and 1 MB a call, and stops working as soon as you replace it or turn it off. It needs `PUBLIC_BASE_URL` set to the backend's public address.
+
 ## scoring.yaml
 
 | Field | Meaning |

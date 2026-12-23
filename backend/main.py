@@ -45,6 +45,9 @@ from routers import (
     content_chat as content_chat_router,
 )
 from routers import (
+    hooks as hooks_router,
+)
+from routers import (
     linkedin_dm as linkedin_dm_router,
 )
 from routers import (
@@ -332,7 +335,8 @@ class UTF8JSONResponse(JSONResponse):
 app = FastAPI(
     lifespan=lifespan,
     default_response_class=UTF8JSONResponse,
-    # Every route requires the API token except GET /health and GET /unsubscribe (auth.EXEMPT).
+    # Every route requires the API token except GET /health, GET /unsubscribe (auth.EXEMPT) and
+    # the inbound webhooks under /hooks/, which carry their own secret (auth.HOOK_PREFIXES).
     dependencies=[Depends(auth.require_token)],
     title="Pitchwire API",
     description="Lead intelligence and pitch drafting for consultancies.",
@@ -413,6 +417,7 @@ app.include_router(suppressions.unsubscribe_router)
 app.include_router(spend.router)
 app.include_router(signals_router.router)
 app.include_router(linkedin_dm_router.router)
+app.include_router(hooks_router.router)
 app.include_router(content_chat_router.router)
 app.include_router(content_router.router)
 app.include_router(overview_router.router)

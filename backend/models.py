@@ -653,6 +653,21 @@ class LinkedInDm(Tenant, Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class WebhookToken(Tenant, Base):
+    """A workspace's secret for an inbound webhook (M51: post engagers from Trigify or similar).
+    Only the SHA-256 of the secret is stored; the secret is shown once, when it is made."""
+
+    __tablename__ = "webhook_tokens"
+    __table_args__ = (UniqueConstraint("workspace_id", "kind", name="uq_webhook_tokens_kind"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)  # engagers
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    hint: Mapped[str] = mapped_column(String(8), nullable=False)  # last four characters
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class ContentMedia(Tenant, Base):
     """Narration and video for an approved blog post (M29).
 

@@ -501,6 +501,18 @@ test("M51-C2: post engagers are imported from a pasted list and show in the feed
   await expect(alex).toContainText("Alex Rivera commented on your post");
   await expect(alex.getByTestId("feed-person")).toContainText("Head of Operations");
   await page.screenshot({ path: `${SHOTS}/signals-engagers-desktop.png`, fullPage: true });
+
+  // Automate it: a webhook link, shown once.
+  const hook = page.getByTestId("engager-webhook");
+  await expect(hook.getByTestId("webhook-state")).toHaveText("Off");
+  await hook.getByTestId("webhook-create").click();
+  await expect(hook.getByTestId("webhook-url")).toContainText("/hooks/engagers/");
+  await expect(hook.getByTestId("webhook-state")).toContainText("On (link ends …");
+  await expect(hook.getByTestId("webhook-create")).toHaveText("Replace link");
+  await hook.scrollIntoViewIfNeeded();
+  await page.getByTestId("engagers-import").screenshot({ path: `${SHOTS}/signals-engager-webhook-desktop.png` });
+  await hook.getByTestId("webhook-remove").click();
+  await expect(hook.getByTestId("webhook-state")).toHaveText("Off");
 });
 
 test("M51-C3: a LinkedIn message is drafted, edited, copied and marked sent by hand (mock)", async ({ page, browser, baseURL }) => {
