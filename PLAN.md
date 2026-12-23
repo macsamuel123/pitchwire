@@ -712,6 +712,45 @@ Builds on M12 and M16; independent of M17 and M18. The noise gate learns to clas
 
 - [ ] M19-C10: A posting gated in the last `noise_gate.relog_days` days (config, default 7) is not logged or checked again: the run counts it as `already_gated` and makes no LLM call for it (test with two runs).
 
+## Running cheaply at scale (M45–M48)
+Owner decisions (Dec 23): run Pitchwire on open models to keep AI costs low and learn how; no AWS (Fly, Vercel and Neon stay, the cheapest stack that already works); each workspace gets its own schedule instead of one shared timetable; web search becomes a pluggable provider; agents get workspace memory (the target customer, who was already contacted, what replies came back). Order: M18's eval harness first, because every model swap is checked against it.
+
+## M45: Open models through one OpenAI-compatible provider
+ui: true
+Open models (Qwen, Llama, DeepSeek and others) are reached through hosted providers that speak the OpenAI API (OpenRouter, Groq, Together, DeepInfra), paid per use. No self-hosting: a GPU only pays off once volume keeps it busy.
+- [ ] M45-C1: `llm.py` gains a completion provider `openai_compatible` (base URL, key and model per tier), still the only module that imports `openai`. `LLM_PROVIDER` (`anthropic` default, or `openai_compatible`), `LLM_BASE_URL` and `LLM_API_KEY` are read through `credentials.get`, so each workspace can choose its own; empty values in `.env.example`.
+- [ ] M45-C2: Routing by difficulty: the `fast` tier (noise gate, classification, scoring, research summaries) and the `default` tier (pitch, deck, blog drafts) each name their own model, so a small cheap model sorts and a bigger one writes. Model IDs live only in `llm.py` and `pricing.py`.
+- [ ] M45-C3: `pricing.py` holds integer micro-dollar prices for at least one small and one large open model; an unknown model is still priced at the most expensive entry, so caps never loosen (INV-6, INV-8).
+- [ ] M45-C4: The provider must be listed in `compliance.yaml` `allowed_providers.llm` (e.g. `openrouter`); a call to an unlisted one raises `ProviderNotAllowed` before any network I/O (respx test). Masking, truncation, tracing and caps apply exactly as for Claude.
+- [ ] M45-C5: A reply that isn't the JSON a stage expects is retried once with a stricter instruction, then treated as that stage's existing failure path; open models are less reliable at JSON, and nothing raises to the caller (tests with a fake that returns prose).
+- [ ] M45-C6: Settings → Connections gets an "AI provider" choice (Claude, or an OpenAI-compatible provider with base URL, key and the two model names) and Test makes one free or cheapest call. Desktop and phone screenshots.
+- [ ] M45-C7: `make eval --models` (M18) can compare Claude against open models on the same labelled leads and prints accuracy and cost per lead for each, so a cheaper model is only switched on when its numbers hold (test with fakes).
+
+## M46: Web search as a pluggable provider
+ui: false
+- [ ] M46-C1: `services/web_search.py` offers one `search(query, limit)` returning `{title, url, snippet}` and works with SerpApi, Brave Search or Tavily, chosen by `WEB_SEARCH_PROVIDER`; keys through `credentials.get`; every call goes through `paid_api` (counted and capped).
+- [ ] M46-C2: A new provider kind `search` in `allowed_providers`; a provider not listed is refused before any request (respx test). `config.demo/`, `acme_legal_ops`, the schema and `docs/CONFIGURING.md` are updated.
+- [ ] M46-C3: Topic research (M26) and the account research agent (M23) use `web_search` instead of calling SerpApi directly, and keep working with no search key (they say research is off, as now).
+- [ ] M46-C4: The same query in the same workspace within `WEB_SEARCH_CACHE_HOURS` (default 24) is answered from a cache table with no paid call (test with two calls, one request).
+
+## M47: Per-workspace schedules and a Postgres job queue
+ui: true
+Today every workspace runs on one shared timetable inside the app, one after another. Each workspace now sets its own, and the work goes through a queue in the database it already has (Neon), so no queue service or AWS is needed. Inngest or Trigger.dev stay an option if this outgrows Postgres.
+- [ ] M47-C1: Settings → Schedule lets each workspace turn each job (search, follow-ups, inbox, content) on or off, pick how often (every 1, 6, 12 or 24 hours) and pause everything. Saved per workspace; defaults match today's timings. Desktop and phone screenshots.
+- [ ] M47-C2: A migration adds `jobs` (workspace, kind, status `queued|running|done|failed`, attempts, run_after, error) with a working downgrade. One ticker, every few minutes, queues a job for each workspace whose job is due, never twice for the same slot.
+- [ ] M47-C3: Workers claim jobs with `FOR UPDATE SKIP LOCKED`, so two workers never run the same job (Postgres test). A failed job retries with backoff up to 3 times, then stays `failed` with its error; a budget trip is never retried (INV-6).
+- [ ] M47-C4: Fairness: at most one running job per workspace, and a per-workspace daily job limit (`MAX_JOBS_PER_WORKSPACE_PER_DAY`, default 48), so one heavy account can't hold up the others.
+- [ ] M47-C5: Settings → Schedule shows each job's last run, next run and last error. A "Run now" button queues one job, counted against the same limits.
+- [ ] M47-C6: `docs/DEPLOY_YOUR_OWN.md` gains a cost section: the free or cheapest tier of Fly, Vercel and Neon, what the AI and search calls cost per lead with Claude and with an open model, and a $5-a-month single-server option for self-hosters.
+
+## M48: Workspace memory and a context assembler for the agents
+ui: false
+Context engineering: decide what each agent call sees, within a budget, and keep what matters for later.
+- [ ] M48-C1: A migration adds `workspace_memory` (workspace, kind `fact|preference|outcome`, text, source, created_at, last_used_at) with a working downgrade. Facts come from the workspace's settings (target customer, offer, tone); outcomes from events (contacted, replied, opted out, post approved or rejected with the reason).
+- [ ] M48-C2: `services/context.py` builds each agent call's context from ranked pieces (memory, the open lead or post, recent chat turns, tool results), trims to a token budget per feature, and records which pieces were used. Plain code, no LLM call; test asserts the budget is never exceeded and the highest-ranked pieces survive.
+- [ ] M48-C3: The content assistant (M44) and the account research agent (M23) use it: a company already contacted is never proposed again as new, and a rejected post's reason is seen by the next draft (tests with fakes).
+- [ ] M48-C4: Old chat turns past the budget are summarised once by the `fast` model and the summary is reused, not regenerated (test counts LLM calls). Memory stays inside its workspace (isolation test as in M39-C3) and passes through masking before any call.
+
 ## Out of scope
 - **Real authentication and multi-user access.** M4 adds only a shared backend token behind a server-side proxy, and one deployment serves one consultancy. Protect the frontend with Vercel password protection. Per-user logins are the next priority after this plan.
 - **Multi-tenant SaaS and billing** (BRD).
