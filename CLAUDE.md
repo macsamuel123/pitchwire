@@ -74,6 +74,7 @@ backend/
     content_plan.py           calendar slots: dates and headlines approved before writing (M27)
     social.py                 social posts from approved blog posts, posted through one service (M28)
     media.py                  narration audio and a title-card video from approved scripts (M29)
+    content_agent.py          the content assistant (M44): multi-turn chats with a ReAct agent whose tools only create or edit drafts
     lead_status.py            status state machine
     signal_detector.py, noise_gate.py, scorer.py, matcher.py
     pitch_generator.py, deck_generator.py, compliance.py, email_sender.py

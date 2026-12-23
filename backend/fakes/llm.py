@@ -76,11 +76,49 @@ class FakeLLM:
             text = _research_reply(prompt)
         elif feature == "content_plan":
             text = _plan_reply(prompt)
+        elif feature == "content_agent":
+            text = _agent_reply(prompt)
+        elif feature == "content_rewrite":
+            text = _rewrite_reply(prompt)
         else:
             text = CANNED.get(feature, f"Fake {feature} response.")
         input_tokens = math.ceil((len(system or "") + len(prompt)) / 4)
         output_tokens = min(max_tokens, math.ceil(len(text) / 4))
         return text, input_tokens, output_tokens
+
+
+def _agent_reply(prompt: str) -> str:
+    """The content assistant (M44): pick one tool from the words in the new message, then reply
+    with what it returned. A message with no matching words gets a direct answer."""
+    found = re.search(r"== The person's new message ==\n<<<DATA\n(.*?)\nDATA>>>", prompt, re.S)
+    message = (found.group(1) if found else "").lower()
+    open_post = re.search(r"^Post #(\d+):", prompt, re.M)
+    if "STEP[1]" in prompt:
+        observation = re.findall(r"<<<DATA\n(.*?)\nDATA>>>", prompt, re.S)[-1]
+        return json.dumps({"thought": "That worked.", "reply": f"Done. {observation[:200]}"})
+    post_id = int(open_post.group(1)) if open_post else None
+    if "topic" in message and not message.startswith(("draft", "write")):
+        call: dict[str, Any] = {"tool": "research_topics", "args": {}}
+    elif "plan" in message or "calendar" in message:
+        call = {"tool": "plan_calendar", "args": {"count": 3}}
+    elif ("linkedin" in message or "social" in message) and post_id:
+        call = {"tool": "draft_social", "args": {"post_id": post_id}}
+    elif "script" in message and post_id:
+        call = {"tool": "draft_script", "args": {"post_id": post_id}}
+    elif ("shorter" in message or "rewrite" in message) and post_id:
+        call = {"tool": "rewrite_post", "args": {"post_id": post_id, "instructions": message}}
+    elif message.startswith(("draft", "write")):
+        call = {"tool": "draft_post", "args": {}}
+    else:
+        return json.dumps({"thought": "I can answer this directly.", "reply": "Fake answer."})
+    return json.dumps({"thought": f"Fake thought: use {call['tool']}.", **call})
+
+
+def _rewrite_reply(prompt: str) -> str:
+    """Keep the title, shorten the rest."""
+    title = re.search(r"^TITLE: (.+)$", prompt.split("== The post now ==")[-1], re.M)
+    name = title.group(1) if title else "Fake title"
+    return f"TITLE: {name}\nSUMMARY: Fake revised summary.\n---\nFake revised body."
 
 
 def _plan_reply(prompt: str) -> str:

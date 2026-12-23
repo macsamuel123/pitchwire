@@ -7,7 +7,7 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus, WorkspaceSettings, EditableSettings, SettingsSectionKey, Connection } from "../types";
+import type { Chat, BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus, WorkspaceSettings, EditableSettings, SettingsSectionKey, Connection } from "../types";
 import {
   MOCK_BLACKLIST,
   MOCK_NOISE_LOG,
@@ -31,6 +31,7 @@ import {
 } from "./data";
 import { mockStages } from "./leads";
 import { accentHex } from "../signal-colors";
+import { emptyRefs, mockAgent } from "./agent";
 
 const MOCK_QUERIES = ["supply chain analyst", "demand planner", "warehouse operations analyst"];
 
@@ -42,6 +43,7 @@ let followups: FollowupDraft[] = structuredClone(MOCK_FOLLOWUPS);
 let replies: Reply[] = structuredClone(MOCK_REPLIES);
 let research: Record<number, ResearchBrief> = structuredClone(MOCK_RESEARCH);
 let content: ContentPost[] = structuredClone(MOCK_CONTENT);
+let chats: Chat[] = [];
 let topics: ContentTopic[] = structuredClone(MOCK_TOPIC_PROPOSALS);
 let plan: ContentSlot[] = structuredClone(MOCK_PLAN);
 let blacklist: BlacklistEntry[] = structuredClone(MOCK_BLACKLIST);
@@ -60,6 +62,7 @@ export function resetMocks(): void {
   replies = structuredClone(MOCK_REPLIES);
   research = structuredClone(MOCK_RESEARCH);
   content = structuredClone(MOCK_CONTENT);
+  chats = [];
   topics = structuredClone(MOCK_TOPIC_PROPOSALS);
   plan = structuredClone(MOCK_PLAN);
   blacklist = structuredClone(MOCK_BLACKLIST);
@@ -869,7 +872,66 @@ export const mockApi: Api = {
       return resolve(post);
     },
   },
+  chats: {
+    // start comes first so a chat exists for the others (lib/api.test.ts calls them in order)
+    start: async (message, postId) => {
+      const chat: Chat = {
+        id: Math.max(0, ...chats.map((c) => c.id)) + 1,
+        title: message.slice(0, 60),
+        updated_at: now(),
+        messages: [],
+      };
+      chats.push(chat);
+      await mockTurn(chat, message, postId ?? null);
+      return resolve(chat);
+    },
+    send: async (id, message, postId) => {
+      const chat = findChat(id);
+      await mockTurn(chat, message, postId ?? null);
+      return resolve(chat);
+    },
+    list: async () =>
+      resolve(
+        [...chats]
+          .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+          .map(({ id, title, updated_at }) => ({ id, title, updated_at })),
+      ),
+    get: async (id) => resolve(findChat(id)),
+    remove: async (id) => {
+      chats = chats.filter((c) => c.id !== id);
+    },
+  },
 };
+
+function findChat(id: number): Chat {
+  const chat = chats.find((c) => c.id === id);
+  if (!chat) throw new Error(`404: chat ${id} not found`);
+  return chat;
+}
+
+async function mockTurn(chat: Chat, message: string, postId: number | null): Promise<void> {
+  const nextId = () => Math.max(0, ...chats.flatMap((c) => c.messages.map((m) => m.id))) + 1;
+  chat.messages.push({ id: nextId(), role: "user", text: message, steps: [], refs: emptyRefs(), created_at: now() });
+  const reply = await mockAgent(message, postId, {
+    latestPost: () => [...content].sort((a, b) => b.id - a.id)[0],
+    post: (id) => content.find((p) => p.id === id),
+    draft: (topic) => mockApi.content.draft(topic),
+    rewrite: (id, instructions) => {
+      const post = findPost(id);
+      const shorter = /shorter|cut|trim/i.test(instructions);
+      const body = shorter
+        ? post.body_markdown.split("\n\n").slice(0, 3).join("\n\n")
+        : `${post.body_markdown}\n\n_Edited by the assistant: ${instructions}_`;
+      return mockApi.content.update(id, { title: post.title, summary: post.summary, body_markdown: body });
+    },
+    proposeTopics: () => mockApi.content.proposeTopics(),
+    plan: (count) => mockApi.content.plan(count),
+    social: (id) => mockApi.content.draftSocial(id),
+    script: (id) => mockApi.content.draftNarration(id),
+  });
+  chat.messages.push({ id: nextId(), role: "assistant", created_at: now(), ...reply });
+  chat.updated_at = now();
+}
 
 function findMedia(id: number): ContentMedia {
   const row = content.flatMap((p) => p.media).find((m) => m.id === id);

@@ -258,3 +258,20 @@ test("M38-C2: a key saved in Settings survives a reload and is never sent back",
   await mailbox.getByTestId("connection-save").click();
   await expect(mailbox.getByTestId("connection-error")).toContainText("port");
 });
+
+test("M44-C1: the content assistant drafts a post through the real backend", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/content");
+  const chat = page.getByTestId("content-chat");
+  await chat.getByTestId("chat-input").fill("Draft a post on the next topic");
+  await chat.getByTestId("chat-send").click();
+  const reply = chat.getByTestId("chat-message-assistant");
+  await expect(reply).toContainText("Done.");
+  await reply.getByTestId("agent-steps-toggle").click();
+  await expect(reply.getByTestId("agent-step")).toContainText("Drafted a post");
+  await reply.getByTestId("chat-open-post").click();
+  await expect(page.getByTestId("post-editor")).toHaveAttribute("data-status", "draft");
+  // The chat is saved: it is still there after a reload.
+  await page.reload();
+  await expect(page.getByTestId("chat-row")).toHaveCount(1);
+});

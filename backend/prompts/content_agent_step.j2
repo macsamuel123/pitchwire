@@ -1,0 +1,35 @@
+{% if history %}
+== The chat so far ==
+{% for message in history %}
+{{ message.role | upper }}:
+<<<DATA
+{{ message.text }}
+DATA>>>
+{% endfor %}
+
+{% endif %}
+{% if open_post %}
+== Open in the editor ==
+Post #{{ open_post.id }}: "{{ open_post.title }}" ({{ open_post.status }})
+
+{% endif %}
+== The person's new message ==
+<<<DATA
+{{ message }}
+DATA>>>
+
+STEP {{ step }} OF {{ max_steps }}{% if step == max_steps %} (the last step: give your final reply now, no more tools){% endif %}
+
+== Your steps so far ==
+{% if not steps %}
+(none yet)
+{% endif %}
+{% for s in steps %}
+STEP[{{ loop.index }}] thought: {{ s.thought }}
+tool: {{ s.tool }} {{ s.args_json }}
+<<<DATA
+{{ s.observation }}
+DATA>>>
+
+{% endfor %}
+Your next step, as JSON only:

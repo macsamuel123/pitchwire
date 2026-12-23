@@ -681,6 +681,15 @@ ui: true
 - [x] M43-C1: `docs/HOSTED_LAUNCH.md` takes an existing deployment to open sign-up: Resend, Google, legal pages, `OPEN_SIGNUP`, the scheduler, a test plan that checks workspace isolation and that no workspace falls back to the server's keys, what each customer brings, and how to delete a workspace or close sign-up again. The self-hosting guide links to it.
 - [x] M43-C2: Public `/privacy` and `/terms` pages, linked from the landing page and the sign-up form ("By creating an account you agree…"). They are a template matching what the software does, filled from `LEGAL_OPERATOR_NAME` and `LEGAL_CONTACT_EMAIL`, and carry a "starting template, not legal advice" notice until `LEGAL_REVIEWED=true`.
 
+## M44: Content assistant
+ui: true
+Owner decisions: the agent can research topics, draft and rewrite posts, plan the calendar, and draft social posts and scripts; chats are saved in a list per workspace; the chat replaces the one-click draft bar on the Content page. Built after looking at how Jasper, HubSpot Breeze and ChatGPT Canvas do it: grounded in the brand, drafts land in the real system with an "Open" link, the agent knows which post is open, its steps are shown collapsed, and it stops at a human for anything consequential.
+- [x] M44-C1: A message runs a ReAct loop (one LLM call per step: a thought, then one tool call or the final reply; the tool's result feeds the next step) under one `api:content_chat` run scope, and the reply links what it created.
+- [x] M44-C2: Multi-turn: every step sees the chat's recent messages and the post open in the editor, so "make this post shorter" rewrites that post (back to draft for review).
+- [x] M44-C3: The tools only create or edit drafts (list/read posts, draft, rewrite, research topics, plan calendar, draft social, draft script); there is no tool to approve, publish, post or send. An unknown tool or a domain error (a feature off, a post not approved) comes back as an observation the agent explains.
+- [x] M44-C4: At most 6 steps per message (the last step must reply); a reply that isn't JSON is used as the answer; a budget trip stops the turn with 402 and saves nothing; chat text reaches the model only as data.
+- [x] M44-C5: Chats are saved per workspace: listed newest first, reopened with their history, deleted; another workspace can't see them.
+
 ## M18: Eval harness (optional; the owner may stop the loop before this milestone)
 ui: false
 This is BRD M7 (R18). It adds a small labelled lead set and a config-driven script that compares models and prompts on scoring and pitch quality, with results sent to Langfuse.

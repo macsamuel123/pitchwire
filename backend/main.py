@@ -42,6 +42,9 @@ from routers import (
     content as content_router,
 )
 from routers import (
+    content_chat as content_chat_router,
+)
+from routers import (
     overview as overview_router,
 )
 from routers import (
@@ -379,6 +382,7 @@ app.include_router(noise_gate.log_router)
 app.include_router(suppressions.router)
 app.include_router(suppressions.unsubscribe_router)
 app.include_router(spend.router)
+app.include_router(content_chat_router.router)
 app.include_router(content_router.router)
 app.include_router(overview_router.router)
 app.include_router(settings_router.router)

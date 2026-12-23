@@ -27,6 +27,8 @@ export const queryKeys = {
   },
   spend: ["spend"] as const,
   content: ["content"] as const,
+  chats: ["content", "chats"] as const,
+  chat: (id: number) => ["content", "chats", id] as const,
   overview: ["overview"] as const,
   blacklist: ["blacklist"] as const,
   noiseGateRules: ["noise-gate", "rules"] as const,
