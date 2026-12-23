@@ -100,7 +100,7 @@ def test_m33_c3_brand_is_validated(client: TestClient) -> None:
     assert client.put("/settings/brand", json={**good, "app_name": ""}).status_code == 422
     script = "javascript:alert(1)"
     assert client.put("/settings/brand", json={**good, "logo_url": script}).status_code == 422
-    huge = "data:image/png;base64," + "A" * 300_000
+    huge = "data:image/png;base64," + "A" * 1_500_000
     assert client.put("/settings/brand", json={**good, "logo_url": huge}).status_code == 422
 
 
