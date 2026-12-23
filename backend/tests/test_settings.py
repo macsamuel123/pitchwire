@@ -132,7 +132,7 @@ def test_m33_c1_saved_settings_that_no_longer_fit_fail_loudly(
     assert (
         client.put("/settings/company", json={**data["company"], "region": "CA"}).status_code == 200
     )
-    row = db.get(models.WorkspaceSetting, "company")
+    row = db.get(models.WorkspaceSetting, (1, "company"))
     assert row is not None
     row.value = '{"company.yaml": {"region": "ZZ"}}'
     db.commit()

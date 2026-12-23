@@ -23,7 +23,9 @@ git clone https://github.com/<you>/pitchwire.git
 cd pitchwire
 ```
 
-You can start from the demo config. The setup wizard replaces the company, sender, brand and
+You can start from the demo config (`config.demo`), or from the neutral template
+`config.starter` (placeholder company, broad categories, no case studies), which is what a hosted
+service with many workspaces should use. The setup wizard replaces the company, sender, brand and
 targeting with yours, and everything else can be changed later in Settings. To keep your own
 copy of the config files (recommended once you're happy with them), see step 6.
 

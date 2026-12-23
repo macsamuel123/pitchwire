@@ -30,7 +30,7 @@ def _enable(monkeypatch: pytest.MonkeyPatch, **settings: Any) -> None:
         update={"enabled": True, "goal": "Why would they need us now?", **settings}
     )
     signals = config.signals.model_copy(update={"research": research})
-    monkeypatch.setattr(loader, "_cached", replace(config, signals=signals))
+    monkeypatch.setattr(loader, "_cached", {1: replace(config, signals=signals)})
 
 
 def _lead(db: Session, **fields: Any) -> models.Lead:
@@ -274,10 +274,12 @@ def test_a_disallowed_web_provider_turns_fetches_into_refusals_M23_C3(
     monkeypatch.setattr(
         loader,
         "_cached",
-        replace(
-            config,
-            compliance=config.compliance.model_copy(update={"allowed_providers": allowed}),
-        ),
+        {
+            1: replace(
+                config,
+                compliance=config.compliance.model_copy(update={"allowed_providers": allowed}),
+            )
+        },
     )
     _enable(monkeypatch)
     lead = _lead(db)
@@ -452,7 +454,7 @@ def test_research_actions_are_refused_on_a_final_lead_or_with_research_off_M23_C
     assert client.post(f"/leads/{lead.id}/research/reject").status_code == 409
     other = _lead(db, contact_email=None)
     assert client.post(f"/leads/{other.id}/research/approve", json={}).status_code == 404
-    monkeypatch.setattr(loader, "_cached", None)
+    monkeypatch.setattr(loader, "_cached", {})
     loader.reset_cache()
     assert client.post(f"/leads/{other.id}/research/rerun").status_code == 409
     assert client.get(f"/leads/{other.id}/research").json() == {"brief": None}

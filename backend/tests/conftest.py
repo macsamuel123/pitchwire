@@ -258,9 +258,9 @@ def _no_saved_settings() -> Iterator[None]:
     """Each test starts and ends with no dashboard settings laid over the config (M33)."""
     from consultancy import loader
 
-    loader.set_overrides({})
+    loader.set_provider(None)
     yield
-    loader.set_overrides({})
+    loader.set_provider(None)
 
 
 @pytest.fixture(autouse=True)

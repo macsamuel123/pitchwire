@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 import models
 import runtime
+import tenancy
 
 logger = logging.getLogger(__name__)
 
@@ -167,8 +168,8 @@ CATALOG: tuple[Connection, ...] = (
 BY_KEY = {c.key: c for c in CATALOG}
 FIELD_NAMES = {f.name for c in CATALOG for f in c.fields}
 
-# Saved values, decrypted, loaded at startup and refreshed on every save.
-_saved: dict[str, str] = {}
+# Saved values per workspace (M40), decrypted, loaded on first use and refreshed on every save.
+_saved: dict[int, dict[str, str]] = {}
 
 
 class CredentialsError(Exception):
@@ -182,17 +183,37 @@ class UnknownConnection(Exception):
 # ── reading ───────────────────────────────────────────────────────────────────
 
 
-def get(name: str) -> str:
-    """The value for an env-var name: saved in Settings first, then the environment."""
-    if name in _saved:
-        return _saved[name]
+def _for_workspace() -> dict[str, str]:
+    workspace_id = tenancy.current()
+    if workspace_id not in _saved:
+        import db as app_db
+
+        with app_db.SessionLocal() as session:
+            load(session)
+    return _saved.get(workspace_id, {})
+
+
+def _env(name: str) -> str:
+    """Env vars are the deployment's own keys: only workspace 1 (self-hosting) falls back to
+    them. Every other workspace brings its own (M40)."""
+    if tenancy.current() != tenancy.DEFAULT_WORKSPACE:
+        return ""
     return os.environ.get(name, "").strip()
 
 
+def get(name: str) -> str:
+    """The value for an env-var name: saved in this workspace's Settings first, then (for
+    workspace 1 only) the environment."""
+    saved = _for_workspace()
+    if name in saved:
+        return saved[name]
+    return _env(name)
+
+
 def source(name: str) -> str:
-    if name in _saved:
+    if name in _for_workspace():
         return "saved"
-    return "server" if os.environ.get(name, "").strip() else "none"
+    return "server" if _env(name) else "none"
 
 
 def configured(connection: Connection) -> bool:
@@ -235,14 +256,15 @@ def _decrypt(token: str) -> str:
 
 
 def load(db: Session) -> None:
-    """Load saved values at startup. A database without the table yet has nothing saved."""
-    global _saved
+    """Load the current workspace's saved values. A database without the table yet has
+    nothing saved."""
+    workspace_id = tenancy.current()
     try:
         rows = db.query(models.Credential).all()
     except (OperationalError, ProgrammingError):
         db.rollback()
         logger.warning("credentials table is missing; run the migrations to save keys in Settings")
-        _saved = {}
+        _saved[workspace_id] = {}
         return
     values: dict[str, str] = {}
     for row in rows:
@@ -252,14 +274,13 @@ def load(db: Session) -> None:
             logger.error(
                 "Saved value for %s can't be decrypted (was SECRETS_KEY changed?)", row.name
             )
-    _saved = values
+    _saved[workspace_id] = values
     _after_change()
 
 
 def reset_memory() -> None:
-    """Forget loaded values (tests)."""
-    global _saved
-    _saved = {}
+    """Forget loaded values for every workspace; they are read again on next use."""
+    _saved.clear()
     _after_change()
 
 
@@ -288,7 +309,7 @@ def save(db: Session, key: str, values: dict[str, Any]) -> None:
         cleaned[name] = value
     now = datetime.now(timezone.utc)
     for name, value in cleaned.items():
-        row = db.get(models.Credential, name)
+        row = db.get(models.Credential, (tenancy.current(), name))
         if not value:
             if row is not None:
                 db.delete(row)

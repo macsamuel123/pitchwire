@@ -1,0 +1,29 @@
+# Starter config for a new workspace (M40). Hosted Pitchwire points CONSULTANCY_CONFIG here, and
+# each new workspace's setup wizard replaces the placeholders below with its own details.
+# Everything here can be changed in Settings; compliance.yaml only in the file.
+name: Your company
+tagline: ""
+website: ""
+sender:
+  name: Your name
+  email: you@yourcompany.example
+  postal_address: Add your postal address in Settings
+services: []
+tone: Plain, specific and friendly. Lead with the problem you solve, not the product.
+call_to_action: ""
+region: US
+banned_strings: []
+matching:
+  top_n: 3
+outreach:
+  followups:
+    - after_business_days: 3
+    - after_business_days: 5
+  require_approval: true
+  out_of_office_delay_business_days: 5
+content:
+  enabled: false
+brand:
+  app_name: Pitchwire
+  logo_url: ""
+  accent: blue

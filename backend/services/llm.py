@@ -102,34 +102,39 @@ def set_langfuse_client(client: Any) -> None:
 def reset_langfuse_client() -> None:
     global _langfuse
     _langfuse = _UNSET
+    _langfuse_by_key.clear()
+
+
+# Real tracing clients, one per Langfuse key (M40): each workspace traces to its own project.
+_langfuse_by_key: dict[tuple[str, str, str], Any] = {}
 
 
 def _get_langfuse() -> Any:
-    global _langfuse
-    if _langfuse is not _UNSET:
+    if _langfuse is not _UNSET:  # set by tests
         return _langfuse
     try:
         providers.ensure_allowed(TRACING_PROVIDER, "observability", quiet=True)
     except providers.ProviderNotAllowed:
-        _langfuse = None  # reported once at startup by tracing_status()
-        return None
+        return None  # reported once at startup by tracing_status()
     public_key = credentials.get("LANGFUSE_PUBLIC_KEY")
     secret_key = credentials.get("LANGFUSE_SECRET_KEY")
     if not public_key or not secret_key:
-        _langfuse = None
         return None
-    try:
-        _langfuse = langfuse_factory(
-            public_key=public_key,
-            secret_key=secret_key,
-            host=credentials.get("LANGFUSE_HOST") or "https://cloud.langfuse.com",
-            environment=runtime.environment(),
-            mask=_langfuse_mask,
-        )
-    except Exception:
-        logger.warning("Langfuse client could not be created; tracing is off", exc_info=True)
-        _langfuse = None
-    return _langfuse
+    host = credentials.get("LANGFUSE_HOST") or "https://cloud.langfuse.com"
+    key = (public_key, secret_key, host)
+    if key not in _langfuse_by_key:
+        try:
+            _langfuse_by_key[key] = langfuse_factory(
+                public_key=public_key,
+                secret_key=secret_key,
+                host=host,
+                environment=runtime.environment(),
+                mask=_langfuse_mask,
+            )
+        except Exception:
+            logger.warning("Langfuse client could not be created; tracing is off", exc_info=True)
+            _langfuse_by_key[key] = None
+    return _langfuse_by_key[key]
 
 
 def tracing_status() -> None:
@@ -194,24 +199,23 @@ def _trace(
 
 def flush() -> None:
     """Send buffered traces. Call at shutdown and at the end of every CLI."""
-    client = _get_langfuse()
-    if client is not None:
-        _safe(client.flush)
+    clients = [_langfuse] if _langfuse is not _UNSET else list(_langfuse_by_key.values())
+    for client in clients:
+        if client is not None:
+            _safe(client.flush)
 
 
 # ── real providers ────────────────────────────────────────────────────────────
 
-_anthropic_client: Any = None
-_openai_client: Any = None
+# One client per key (M40): workspaces bring their own keys.
+_anthropic_clients: dict[str, Any] = {}
+_openai_clients: dict[str, Any] = {}
 
 
 def reset_clients() -> None:
     """Rebuild provider clients on next use, after a key is saved in Settings (M38)."""
-    global _anthropic_client, _openai_client, _langfuse
-    _anthropic_client = None
-    _openai_client = None
-    if _langfuse is None:
-        _langfuse = _UNSET  # a key may have just been added
+    _anthropic_clients.clear()
+    _openai_clients.clear()
 
 
 def check_key(provider: str) -> tuple[bool, str]:
@@ -234,21 +238,21 @@ def check_key(provider: str) -> tuple[bool, str]:
 
 
 def _anthropic() -> Any:
-    global _anthropic_client
-    if _anthropic_client is None:
+    key = credentials.get("ANTHROPIC_API_KEY")
+    if key not in _anthropic_clients:
         import anthropic
 
-        _anthropic_client = anthropic.Anthropic(api_key=credentials.get("ANTHROPIC_API_KEY"))
-    return _anthropic_client
+        _anthropic_clients[key] = anthropic.Anthropic(api_key=key)
+    return _anthropic_clients[key]
 
 
 def _openai() -> Any:
-    global _openai_client
-    if _openai_client is None:
+    key = credentials.get("OPENAI_API_KEY")
+    if key not in _openai_clients:
         import openai
 
-        _openai_client = openai.OpenAI(api_key=credentials.get("OPENAI_API_KEY"))
-    return _openai_client
+        _openai_clients[key] = openai.OpenAI(api_key=key)
+    return _openai_clients[key]
 
 
 def _anthropic_complete(

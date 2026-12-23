@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeVar
@@ -20,6 +21,7 @@ import yaml
 from jinja2 import Environment, TemplateSyntaxError, meta
 from pydantic import BaseModel, ValidationError
 
+import tenancy
 from consultancy.schema import CaseStudies, CaseStudy, Company, Compliance, Pack, Scoring, Signals
 
 logger = logging.getLogger(__name__)
@@ -56,37 +58,60 @@ class ConsultancyConfig:
 
 M = TypeVar("M", bound=BaseModel)
 
-_cached: ConsultancyConfig | None = None
-# Settings saved in the dashboard (M33), keyed by config file, laid over the YAML on load.
-_overrides: dict[str, dict[str, Any]] = {}
+# Per workspace (M40): the validated config, and the settings saved in its dashboard (keyed by
+# config file) that are laid over the shared YAML. A workspace's saved settings are fetched
+# once from the database through ``_provider`` (registered by services.workspace at startup).
+_cached: dict[int, ConsultancyConfig] = {}
+_overrides: dict[int, dict[str, dict[str, Any]]] = {}
+_provider: Callable[[int], dict[str, dict[str, Any]]] | None = None
 
 
 # ── public API ────────────────────────────────────────────────────────────────
 
 
 def get_config() -> ConsultancyConfig:
-    """The loaded config, read from CONSULTANCY_CONFIG on first use and cached."""
-    global _cached
-    if _cached is None:
-        _cached = load_config(config_path(), _overrides)
-    return _cached
+    """The current workspace's config: the folder in CONSULTANCY_CONFIG with that workspace's
+    saved settings laid over it, loaded on first use and cached."""
+    workspace_id = tenancy.current()
+    cached = _cached.get(workspace_id)
+    if cached is not None:
+        return cached
+    if workspace_id not in _overrides:
+        _overrides[workspace_id] = _provider(workspace_id) if _provider else {}
+    config = load_config(config_path(), _overrides[workspace_id])
+    _cached[workspace_id] = config
+    return config
 
 
 def reset_cache() -> None:
-    global _cached
-    _cached = None
+    """Re-read the config files on next use (every workspace)."""
+    _cached.clear()
+
+
+def forget_overrides() -> None:
+    """Drop every workspace's saved-settings layer; it is fetched again on next use."""
+    _overrides.clear()
+    _cached.clear()
+
+
+def set_provider(provider: Callable[[int], dict[str, dict[str, Any]]] | None) -> None:
+    global _provider
+    _provider = provider
+    forget_overrides()
 
 
 def set_overrides(overrides: dict[str, dict[str, Any]]) -> None:
-    """Replace the saved-settings layer (M33) and reload on next use. Validate first with
-    ``load_config(config_path(), overrides)`` so a bad layer never reaches the cache."""
-    global _overrides
-    _overrides = {name: dict(value) for name, value in overrides.items()}
-    reset_cache()
+    """Replace the current workspace's saved-settings layer (M33) and reload it on next use.
+    Validate first with ``load_config(config_path(), overrides)`` so a bad layer never reaches
+    the cache."""
+    workspace_id = tenancy.current()
+    _overrides[workspace_id] = {name: dict(value) for name, value in overrides.items()}
+    _cached.pop(workspace_id, None)
 
 
 def current_overrides() -> dict[str, dict[str, Any]]:
-    return {name: dict(value) for name, value in _overrides.items()}
+    get_config()
+    return {name: dict(value) for name, value in _overrides.get(tenancy.current(), {}).items()}
 
 
 def config_path() -> Path:

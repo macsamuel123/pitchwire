@@ -35,7 +35,7 @@ def test_m38_c2_a_saved_key_wins_over_the_env_and_is_encrypted_at_rest(
     field = _by_key(response.json())["hunter"]["fields"][0]
     assert field["source"] == "saved" and field["preview"] == "••••9876"
     assert credentials.get("HUNTER_API_KEY") == "saved-hunter-key-9876"
-    row = db.get(models.Credential, "HUNTER_API_KEY")
+    row = db.get(models.Credential, (1, "HUNTER_API_KEY"))
     assert row is not None and "saved-hunter-key" not in row.value_encrypted
     assert "saved-hunter-key-9876" not in response.text
 
@@ -55,9 +55,8 @@ def test_m38_c2_saving_empty_forgets_the_value_and_the_env_applies_again(
 
 def test_m38_c2_saved_keys_survive_a_restart(client: TestClient, db: Session) -> None:
     client.put("/connections/adzuna", json={"ADZUNA_APP_ID": "app-1", "ADZUNA_APP_KEY": "key-1"})
-    credentials.reset_memory()
-    assert credentials.get("ADZUNA_APP_ID") == ""
-    credentials.load(db)  # what startup does
+    credentials.reset_memory()  # what a fresh process starts with
+    # Read back from the database on first use (M40: per workspace, lazily).
     assert credentials.get("ADZUNA_APP_KEY") == "key-1"
     # The job sources see it straight away.
     assert next(s for s in sources.SOURCES if s.key == "adzuna").configured()

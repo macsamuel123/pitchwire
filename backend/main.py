@@ -147,6 +147,11 @@ def _mark_interrupted_runs() -> None:
 
 def _apply_saved_settings() -> None:
     import db as app_db
+    from consultancy import loader
+
+    # Each workspace's saved settings load on its first request (M40); workspace 1's are
+    # checked here so a problem stops startup with a clear message.
+    loader.set_provider(workspace.overrides_for)
 
     session = app_db.SessionLocal()
     try:
