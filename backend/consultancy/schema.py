@@ -278,6 +278,9 @@ class Research(Strict):
         min_length=1,
     )
     max_steps: int = Field(default=6, ge=1, le=10)
+    # Research runs on tap: only when a person presses "Research this company". Set this to
+    # also research, by itself, any lead whose buying-signal warmth reaches this number.
+    auto_min_warmth: int | None = Field(default=None, ge=1, le=100)
 
     @model_validator(mode="after")
     def _goal_when_enabled(self) -> Research:

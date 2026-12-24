@@ -205,6 +205,15 @@ export interface ResearchStep {
   refused: boolean;
 }
 
+/** A lead's research state: the latest brief, and whether research can run here (on tap). */
+export interface LeadResearch {
+  brief: ResearchBrief | null;
+  /** Research is turned on in this deployment, so "Research this company" works. */
+  available?: boolean;
+  /** Leads at or above this warmth are researched by themselves; null means on tap only. */
+  auto_min_warmth?: number | null;
+}
+
 /** The account research brief for a lead, waiting for or past human review (M23-C8). */
 export interface ResearchBrief {
   id: number;

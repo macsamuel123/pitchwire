@@ -123,6 +123,7 @@ const ARGS: Record<string, unknown[]> = {
   "guard.list": [],
   "guard.allow": [3],
   "guard.block": [2],
+  "leads.runResearch": [2],
   "dms.forLead": [1],
   "dms.draft": [1],
   "dms.edit": [1, "Hi there"],

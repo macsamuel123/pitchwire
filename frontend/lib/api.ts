@@ -46,6 +46,7 @@ import type {
   EngagerImportResult,
   EngagerWebhook,
   GuardEvent,
+  LeadResearch,
   LinkedInDm,
 } from "./types";
 import { LEADS_PAGE_SIZE } from "./paging";
@@ -109,8 +110,12 @@ export const liveApi = {
       return res.json();
     },
 
-    research: (id: number): Promise<{ brief: ResearchBrief | null }> =>
+    research: (id: number): Promise<LeadResearch> =>
       request(`/leads/${id}/research`),
+
+    /** Research this company now (on tap). The brief waits for review before the pitch uses it. */
+    runResearch: (id: number): Promise<LeadResearch> =>
+      request(`/leads/${id}/research/run`, { method: "POST" }),
 
     approveResearch: (id: number, edits: ResearchApproval): Promise<ResearchBrief> =>
       request(`/leads/${id}/research/approve`, { method: "POST", body: JSON.stringify(edits) }),

@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Check, ExternalLink, RotateCw, X } from "lucide-react";
+import { BookOpen, Check, ExternalLink, RotateCw, Search, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn, formatDate } from "@/lib/utils";
-import type { ResearchBrief } from "@/lib/types";
+import type { LeadResearch, ResearchBrief } from "@/lib/types";
 
 const STATUS = {
   draft: { label: "Needs review", className: "text-apple-orange bg-apple-orange/10" },
@@ -41,8 +41,10 @@ export function ResearchPanel({ leadId }: { leadId: number }) {
     setAngle(brief?.angle ?? "");
   }, [brief?.id, brief?.angle]);
 
-  const done = (updated: ResearchBrief | { brief: ResearchBrief | null }) => {
-    qc.setQueryData(["research", leadId], "status" in updated ? { brief: updated } : updated);
+  const done = (updated: ResearchBrief | LeadResearch) => {
+    qc.setQueryData<LeadResearch>(["research", leadId], (old) =>
+      "status" in updated ? { ...old, brief: updated } : { ...old, ...updated },
+    );
     qc.invalidateQueries({ queryKey: ["leads", leadId] });
   };
   const approve = useMutation({
@@ -55,9 +57,36 @@ export function ResearchPanel({ leadId }: { leadId: number }) {
   });
   const reject = useMutation({ mutationFn: () => api.leads.rejectResearch(leadId), onSuccess: done });
   const rerun = useMutation({ mutationFn: () => api.leads.rerunResearch(leadId), onSuccess: done });
-  const error = (approve.error ?? reject.error ?? rerun.error) as Error | null;
+  const start = useMutation({ mutationFn: () => api.leads.runResearch(leadId), onSuccess: done });
+  const error = (approve.error ?? reject.error ?? rerun.error ?? start.error) as Error | null;
 
-  if (!brief) return null;
+  if (!brief) {
+    if (!data?.available) return null;
+    return (
+      <div className="apple-card p-5" data-testid="research-start">
+        <div className="flex flex-wrap items-center gap-3">
+          <BookOpen className="h-4 w-4 text-apple-blue" />
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold text-apple-ink">Research this company</h3>
+            <p className="text-xs text-apple-subtext">
+              An agent reads their site, their postings and the web, then writes a brief where every claim links to its
+              source. You review it before the pitch uses it. Nothing runs until you press the button.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => start.mutate()}
+            disabled={start.isPending}
+            data-testid="research-run"
+            className="flex items-center gap-1.5 rounded-apple-pill bg-apple-blue px-4 py-2 text-xs font-medium text-white shadow-apple-button disabled:opacity-50"
+          >
+            <Search className="h-3.5 w-3.5" /> {start.isPending ? "Researching…" : "Research this company"}
+          </button>
+        </div>
+        {error && <p className="mt-2 text-xs text-apple-red">{error.message}</p>}
+      </div>
+    );
+  }
   const draft = brief.status === "draft";
   const style = STATUS[brief.status];
 

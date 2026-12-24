@@ -275,7 +275,32 @@ export const mockApi: Api = {
       return resolve(lead);
     },
     importCsv: async (file) => resolve(importRows(parseCsv(await readText(file)))),
-    research: async (id) => resolve({ brief: research[id] ?? null }),
+    research: async (id) => resolve({ brief: research[id] ?? null, available: true, auto_min_warmth: null }),
+    runResearch: async (id) => {
+      const lead = findLead(id);
+      if (lead.status === "SENT" || lead.status === "REJECTED") throw new Error(`409: This lead is ${lead.status.toLowerCase()}; its pitch is final`);
+      const site = `https://${(lead.company_domain ?? "company.example").replace(/^https?:\/\//, "")}`;
+      research[id] = {
+        ...structuredClone(MOCK_RESEARCH[1]),
+        id: 400 + id,
+        lead_id: id,
+        status: "draft",
+        summary: `${lead.company_name}: ${lead.job_title}. Their site and recent postings point to growing operations with reporting done by hand.`,
+        angle: `Start where ${lead.company_name}'s new hire will feel it first: one trusted view of stock and orders.`,
+        claims: [
+          { text: `Hiring for ${lead.job_title}.`, source_url: `${site}/careers` },
+          { text: "Describes several warehouses on its about page.", source_url: `${site}/about` },
+        ],
+        steps: [
+          { tool: "fetch_company_page", argument: `${site}/about`, result_chars: 1840, refused: false },
+          { tool: "company_postings", argument: "", result_chars: 520, refused: false },
+          { tool: "fetch_company_page", argument: `${site}/careers`, result_chars: 1610, refused: false },
+        ],
+        created_at: now(),
+        reviewed_at: null,
+      };
+      return resolve({ brief: research[id], available: true, auto_min_warmth: null });
+    },
     approveResearch: async (id, edits) => {
       const brief = research[id];
       if (!brief) throw new Error("404: No research brief for this lead");

@@ -39,8 +39,11 @@ def test_the_acme_legal_ops_config_drives_the_whole_pipeline_M17_C3(
     assert lead["signal_category"] == "CONTRACT_BACKLOG"
     assert lead["score"]["pack_name"] == "Legal operations maturity"
 
-    # acme turns research on, so the pitch waits for a person
+    # acme turns research on; it runs on tap, and then the pitch waits for a person
     stages = {s["stage"]: s["status"] for s in lead["stages"]}
+    assert stages["research"] == "skipped"
+    assert client.post(f"/leads/{lead_id}/research/run").status_code == 200
+    stages = {s["stage"]: s["status"] for s in client.get(f"/leads/{lead_id}").json()["stages"]}
     assert (stages["research"], stages["pitch"]) == ("done", "waiting_review")
     approved = client.post(f"/leads/{lead_id}/research/approve", json={"removed_claims": []})
     assert approved.status_code == 200, approved.text

@@ -565,6 +565,28 @@ test("M55-C1/C2: the Spend page shows routing and the security screen, and a per
   await phone.close();
 });
 
+test("Research on tap: a lead is researched only when a person presses the button, then reviewed (mock)", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/leads/2");
+  const start = page.getByTestId("research-start");
+  await expect(start).toContainText("Nothing runs until you press the button");
+  await start.scrollIntoViewIfNeeded();
+  await start.screenshot({ path: `${SHOTS}/research-on-tap-desktop.png` });
+  await start.getByTestId("research-run").click();
+  const panel = page.getByTestId("research-panel");
+  await expect(panel).toHaveAttribute("data-status", "draft");
+  await expect(page.getByTestId("research-start")).toHaveCount(0);
+  await panel.getByRole("button", { name: /Approve/ }).click();
+  await expect(panel).toHaveAttribute("data-status", "approved");
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/leads/2");
+  await phonePage.getByTestId("research-start").scrollIntoViewIfNeeded();
+  await phonePage.getByTestId("research-start").screenshot({ path: `${SHOTS}/research-on-tap-phone.png` });
+  await phone.close();
+});
+
 test("M44-C1: the content assistant drafts, edits the open post and shows its steps (mock)", async ({ page, browser, baseURL }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/content");
