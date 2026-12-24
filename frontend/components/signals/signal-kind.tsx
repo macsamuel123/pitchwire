@@ -28,6 +28,12 @@ export function sourceLabel(source: string): string {
   return SOURCES[source] ?? source;
 }
 
+/** Where a lead came from, in words: a signal kind ("New tech"), a job board, or the raw value. */
+export function leadSourceLabel(source: string): string {
+  if (KINDS[source]) return `${KINDS[source].label} signal`;
+  return SOURCES[source] ?? source.replace(/_/g, " ");
+}
+
 export function daysAgo(iso: string, now = Date.now()): string {
   const days = Math.floor((now - Date.parse(iso)) / 86_400_000);
   if (days <= 0) return "today";

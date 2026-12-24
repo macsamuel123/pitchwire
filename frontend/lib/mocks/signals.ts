@@ -78,7 +78,7 @@ const RAW: CompanySignal[] = [
     person_name: "Dana Ortiz", person_title: "VP of Operations", person_url: "https://social.example/in/dana-ortiz",
   }),
   signal({
-    id: 11, company_name: "Lakeshore Beverage Example", company_domain: null,
+    id: 11, company_name: "Lakeshore Beverage Co", company_domain: "lakeshorebev.example",
     kind: "post_engagement", headline: "Priya Raman liked your post",
     summary: "Head of Data. Liked your post about forecasting stock-outs.",
     source: "engagers", url: "https://social.example/posts/forecasting", occurred_at: ago(2), strength: 55, lead_id: null,

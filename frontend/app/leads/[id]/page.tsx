@@ -16,6 +16,7 @@ import { SequenceTimeline } from "@/components/leads/sequence-timeline";
 import { BuyingSignals } from "@/components/signals/buying-signals";
 import { ResearchPanel } from "@/components/leads/research-panel";
 import { LinkedInDmPanel } from "@/components/leads/linkedin-dm";
+import { leadSourceLabel } from "@/components/signals/signal-kind";
 import { CompliancePanel } from "@/components/leads/compliance-panel";
 import { VerificationBadge } from "@/components/leads/verification-badge";
 import { SignalBadge } from "@/components/leads/signal-badge";
@@ -186,8 +187,8 @@ export default function LeadDetailPage() {
               <StatusDot status={lead.status} />
               <SignalBadge category={lead.signal_category} />
               {lead.source && (
-                <span className="text-xs text-apple-subtext capitalize px-2 py-0.5 bg-apple-bg rounded-full">
-                  via {lead.source}
+                <span className="text-xs text-apple-subtext px-2 py-0.5 bg-apple-bg rounded-full">
+                  via {leadSourceLabel(lead.source)}
                 </span>
               )}
             </div>
