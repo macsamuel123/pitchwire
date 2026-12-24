@@ -1,5 +1,6 @@
 "use client";
 
+import { leadSourceLabel } from "@/components/signals/signal-kind";
 import { motion } from "framer-motion";
 import { Check, X, ExternalLink, ChevronDown, UserSearch, Mail, Briefcase, Send, Ban } from "lucide-react";
 import { useState } from "react";
@@ -73,7 +74,7 @@ export function LeadCard({ lead, onApprove, onReject, isLoading }: LeadCardProps
             <WarmthChip warmth={lead.warmth} signals={lead.signal_count} />
           )}
           {lead.source && (
-            <span className="text-xs text-apple-subtext capitalize">via {lead.source}</span>
+            <span className="text-xs text-apple-subtext">via {leadSourceLabel(lead.source)}</span>
           )}
         </div>
         <span className="text-xs text-apple-subtext tabular-nums">
