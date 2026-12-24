@@ -107,8 +107,9 @@ def test_m26_c6_editing_clears_checks_and_recheck_runs_again(client: TestClient)
     assert "New body." in str(_calls("content_verify")[-1]["prompt"])
 
 
-def test_m26_c7_search_text_is_data_not_instructions(client: TestClient) -> None:
-    """A hostile search snippet can only become a proposal that waits for a person."""
+def test_m26_c7_search_text_is_data_not_instructions(client: TestClient, guard_off: None) -> None:
+    """A hostile search snippet can only become a proposal that waits for a person. The
+    security screen is off here to test the line behind it (M55 holds this snippet first)."""
     from fakes import http as fake_http
 
     original = fake_http.FakeHttpClient.request

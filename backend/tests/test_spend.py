@@ -70,6 +70,7 @@ def test_spend_summary_values_M5_C2(
             {"provider": "adzuna", "count": 2},
             {"provider": "hunter", "count": 1},
         ],
+        "by_route": [],  # these rows predate routing (M55)
     }
 
 

@@ -1,7 +1,7 @@
 # Pitchwire developer commands. CI runs: make install lint typecheck test build e2e
 PYTHON ?= python
 
-.PHONY: install lint typecheck test build e2e migrate dev cost config-check seed demo export-config
+.PHONY: install lint typecheck test build e2e migrate dev cost eval config-check seed demo export-config
 
 install:
 	$(PYTHON) -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
@@ -37,6 +37,10 @@ dev:
 
 cost:
 	cd backend && $(PYTHON) -m cli.cost
+
+# The security screen's catch rate and false alarms on a labelled set (M55). CASES=file.jsonl
+eval:
+	cd backend && $(PYTHON) -m cli.guard_eval $(CASES)
 
 # Config files with the dashboard's saved settings applied (M33). OUT=folder
 export-config:

@@ -160,7 +160,13 @@ def llm_check(posting: Posting, signals: Signals | None = None) -> GateDecision:
         },
     )
     try:
-        raw = llm.complete("noise_gate", prompt, max_tokens=NOISE_GATE_MAX_TOKENS, tier="fast")
+        raw = llm.complete(
+            "noise_gate",
+            prompt,
+            max_tokens=NOISE_GATE_MAX_TOKENS,
+            tier="fast",
+            untrusted=(posting.title, posting.description[:DESCRIPTION_CHARS]),
+        )
         confidence, why = _parse_confidence(raw)
     except (ValueError, ProviderError) as exc:
         logger.warning("Noise-gate LLM reply unusable for %r: %s", posting.company, exc)

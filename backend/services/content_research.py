@@ -151,7 +151,13 @@ def propose(db: Session) -> list[models.ContentTopic]:
         count=cfg.proposals_per_run,
     )
     db.commit()
-    text = llm.complete("content_topics", prompt, max_tokens=1200, tier="fast")
+    text = llm.complete(
+        "content_topics",
+        prompt,
+        max_tokens=1200,
+        tier="fast",
+        untrusted=[" ".join(str(v) for v in r.values()) for r in results],
+    )
     try:
         items = _json(text).get("topics", [])
         if not isinstance(items, list):

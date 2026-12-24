@@ -111,7 +111,13 @@ def classify(raw: inbox.RawMessage) -> tuple[str, str, bool]:
         return by_rule, "rule", False
     text = reply_text(raw.body) or raw.body
     prompt = prompts.render("reply_classifier.j2", reply_text=text[:PROMPT_CHARS])
-    answer = llm.complete("reply_classifier", prompt, max_tokens=CLASSIFIER_MAX_TOKENS, tier="fast")
+    answer = llm.complete(
+        "reply_classifier",
+        prompt,
+        max_tokens=CLASSIFIER_MAX_TOKENS,
+        tier="fast",
+        untrusted=(text[:PROMPT_CHARS],),
+    )
     category = parse_category(answer)
     if category is None:
         return "other", "ai", True

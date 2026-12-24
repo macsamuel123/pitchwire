@@ -323,3 +323,53 @@ def test_029_seeded_roundtrip_postgres_M51_C2(postgres: Engine) -> None:
     url = postgres.url.render_as_string(hide_password=False)
     downgrade(url)
     _seeded_roundtrip_029(url)
+
+
+# ── M55: 030 adds routing columns and guard_events; downgrade drops only those ──
+
+
+def _seeded_roundtrip_030(url: str) -> None:
+    from sqlalchemy import text
+
+    migrate(url)
+    engine = create_engine(url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO runs (workspace_id, name, session_id, status, created_at)"
+                    " VALUES (1, 'api:test', 's1', 'ok', '2026-12-01 00:00:00+00:00')"
+                )
+            )
+            run_id = conn.execute(text("SELECT id FROM runs")).scalar()
+            conn.execute(
+                text(
+                    "INSERT INTO llm_usage (workspace_id, run_id, feature, model, input_tokens,"
+                    " output_tokens, cost_micros, created_at, tier, route_reason) VALUES"
+                    " (1, :run, 'pitch', 'm', 1, 1, 5, '2026-12-01 00:00:00+00:00',"
+                    " 'default', 'writes text a person sends')"
+                ),
+                {"run": run_id},
+            )
+        downgrade(url, "029")
+        insp = inspect(engine)
+        assert "tier" not in {c["name"] for c in insp.get_columns("llm_usage")}
+        assert "guard_events" not in insp.get_table_names()
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT count(*) FROM llm_usage")).scalar() == 1
+        migrate(url)
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT tier FROM llm_usage")).scalar() is None
+    finally:
+        engine.dispose()
+
+
+def test_030_seeded_roundtrip_sqlite_M55_C1(tmp_path: Path) -> None:
+    _seeded_roundtrip_030(f"sqlite:///{tmp_path / 'seeded.db'}")
+
+
+@pytest.mark.postgres
+def test_030_seeded_roundtrip_postgres_M55_C1(postgres: Engine) -> None:
+    url = postgres.url.render_as_string(hide_password=False)
+    downgrade(url)
+    _seeded_roundtrip_030(url)

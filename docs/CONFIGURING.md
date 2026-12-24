@@ -214,6 +214,18 @@ People who engaged with your posts (M51) come in through **Import post engagers*
 
 To automate the import, open **Import post engagers → Automate it with Trigify** and create a webhook link, then add a "send to webhook" step to your Trigify workflow with that link. Trigify (or any service that can POST JSON) sends one engager, a list, or a list under `data`; nested fields such as `profile.full_name`, `profile.headline`, `profile.linkedin_url`, `company.name`, `reaction_type` and `post.url` are recognised. The link carries a secret, needs no API token, is shown once, is limited to 60 calls a minute and 1 MB a call, and stops working as soon as you replace it or turn it off. It needs `PUBLIC_BASE_URL` set to the backend's public address.
 
+`routing` (optional, M55, in company.yaml): which model tier each call uses, and the security screen in front of every model.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `long_input_chars` | `24000` | A call that asks for the fast tier but whose prompt is longer than this goes to the default tier. |
+| `person_facing` | `[pitch, followup, linkedin_dm, deck_html]` | Features whose output a person will send; they always use the default tier. |
+| `features` | `{}` | Pin a feature to a tier, e.g. `{scoring: fast, research: default}`. Config names tiers, never models; models are set with `LLM_MODEL_FAST` and `LLM_MODEL_DEFAULT`. |
+| `guard` → `enabled` | `true` | Screen untrusted text (job posts, replies, news, web pages, engager lists, and every data block in a prompt) for prompt-injection attempts before any model sees it. |
+| `guard` → `block_score` | `3` | The score at which text is held. Each known pattern adds 2 or 3 (asking to ignore instructions, asking for the system prompt, role markers, breaking out of the data block, hidden characters, exfiltration links, jailbreak phrases). |
+
+Held text never reaches a model: the step shows as failed with the reason, and the item waits on the Spend page under **Security screen**, where a person lets that exact text through or keeps it out. The Spend page also shows how calls were routed. `make eval` prints the screen's catch rate and false alarms on a labelled set.
+
 ## scoring.yaml
 
 | Field | Meaning |

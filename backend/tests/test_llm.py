@@ -83,7 +83,8 @@ def test_generation_is_traced_with_tags_session_usage_and_cost_M2_C2(
     fake = FakeLangfuse()
     llm.set_langfuse_client(fake)
     with budget.run_scope("api:generate_pitch") as run:
-        llm.complete("pitch", "write a pitch", max_tokens=100, tier="fast")
+        # "scoring" asks for the fast tier and isn't person-facing, so the router keeps it (M55).
+        llm.complete("scoring", "score this", max_tokens=100, tier="fast")
 
     assert len(fake.generations) == 1
     generation = fake.generations[0]
@@ -92,7 +93,7 @@ def test_generation_is_traced_with_tags_session_usage_and_cost_M2_C2(
         {
             "name": "api:generate_pitch",
             "session_id": run.session_id,
-            "tags": ["project=pitchwire", "feature=pitch", "environment=dev"],
+            "tags": ["project=pitchwire", "feature=scoring", "environment=dev"],
         }
     ]
     update = generation.updates[0]

@@ -271,3 +271,12 @@ def _no_saved_credentials() -> Iterator[None]:
     credentials.reset_memory()
     yield
     credentials.reset_memory()
+
+
+@pytest.fixture
+def guard_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Turn the M55 security screen off, to test the defences behind it on their own."""
+    from services import guard
+
+    real = guard._settings
+    monkeypatch.setattr(guard, "_settings", lambda: real().model_copy(update={"enabled": False}))

@@ -7,7 +7,7 @@
  */
 import type { Api } from "../api";
 import { LEADS_PAGE_SIZE } from "../paging";
-import type { EngagerWebhook, LinkedInDm, Chat, CompanySignal, BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus, WorkspaceSettings, EditableSettings, SettingsSectionKey, Connection } from "../types";
+import type { GuardEvent, EngagerWebhook, LinkedInDm, Chat, CompanySignal, BlacklistEntry, NoiseGateLogEntry, Capability, ContentMedia, ContentPost, ContentTopic, ContentSlot, SocialPost, ComplianceResult, FollowupDraft, Reply, ResearchBrief, ImportResult, Lead, PitchDeck, VerificationStatus, WorkspaceSettings, EditableSettings, SettingsSectionKey, Connection } from "../types";
 import {
   MOCK_BLACKLIST,
   MOCK_NOISE_LOG,
@@ -25,6 +25,7 @@ import {
   MOCK_RESEARCH,
   MOCK_SCORE,
   MOCK_SPEND,
+  MOCK_GUARD_EVENTS,
   MOCK_SETTINGS,
   MOCK_CONNECTIONS,
   mockSequence,
@@ -49,6 +50,7 @@ function withSignals(list: Lead[]): Lead[] {
 let leads: Lead[] = withSignals(structuredClone(MOCK_LEADS));
 let signals: CompanySignal[] = structuredClone(MOCK_SIGNALS);
 let dms: LinkedInDm[] = [];
+let guardEvents: GuardEvent[] = structuredClone(MOCK_GUARD_EVENTS);
 const NO_WEBHOOK: EngagerWebhook = { enabled: false, hint: null, created_at: null, last_used_at: null, url: null };
 let engagerWebhook: EngagerWebhook = { ...NO_WEBHOOK };
 let capabilities: Capability[] = structuredClone(MOCK_CAPABILITIES);
@@ -72,6 +74,7 @@ export function resetMocks(): void {
   leads = withSignals(structuredClone(MOCK_LEADS));
   signals = structuredClone(MOCK_SIGNALS);
   dms = [];
+  guardEvents = structuredClone(MOCK_GUARD_EVENTS);
   engagerWebhook = { ...NO_WEBHOOK };
   capabilities = structuredClone(MOCK_CAPABILITIES);
   queries = [...MOCK_QUERIES];
@@ -624,6 +627,12 @@ export const mockApi: Api = {
     get: async () => resolve(MOCK_SPEND),
   },
 
+  guard: {
+    list: async (status) => resolve(guardEvents.filter((g) => !status || g.status === status)),
+    allow: async (id) => resolve(reviewGuard(id, "allowed")),
+    block: async (id) => resolve(reviewGuard(id, "blocked")),
+  },
+
   blacklist: {
     list: async () => resolve([...blacklist]),
     add: async (name, type = "company") => {
@@ -1041,6 +1050,13 @@ export const mockApi: Api = {
     },
   },
 };
+
+function reviewGuard(id: number, status: "allowed" | "blocked"): GuardEvent {
+  const event = guardEvents.find((g) => g.id === id);
+  if (!event) throw new Error(`404: item ${id} not found`);
+  if (event.status !== "held") throw new Error("409: this item was already reviewed");
+  return Object.assign(event, { status, reviewed_at: now() });
+}
 
 function engagerFor(leadId: number): CompanySignal | undefined {
   const lead = findLead(leadId);

@@ -151,6 +151,28 @@ LOGO_PATTERN = r"^(data:image/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|ht
 MAX_LOGO_CHARS = 1_400_000  # about 1 MB once base64-encoded
 
 
+ModelTierName = Literal["fast", "default"]
+
+
+class GuardSettings(Strict):
+    # M55: untrusted text (postings, replies, news, web pages, engager lists) is screened for
+    # prompt-injection attempts before any model sees it. A score at or over block_score holds
+    # the call for a person.
+    enabled: bool = True
+    block_score: int = Field(default=3, ge=1, le=20)
+
+
+class Routing(Strict):
+    # M55: which model tier each call uses. Text a person will send always gets the default
+    # tier; a fast call with a very long prompt is moved up; features can be pinned.
+    long_input_chars: int = Field(default=24_000, ge=1_000)
+    person_facing: list[NonEmpty] = Field(
+        default_factory=lambda: ["pitch", "followup", "linkedin_dm", "deck_html"]
+    )
+    features: dict[NonEmpty, ModelTierName] = {}
+    guard: GuardSettings = Field(default_factory=lambda: GuardSettings())
+
+
 class Brand(Strict):
     """How the dashboard and pitch decks look (M33): product name, logo and accent token."""
 
@@ -179,6 +201,7 @@ class Company(Strict):
     outreach: OutreachSettings = OutreachSettings()
     content: ContentSettings = Field(default_factory=lambda: ContentSettings())
     brand: Brand = Field(default_factory=lambda: Brand())
+    routing: Routing = Field(default_factory=lambda: Routing())
 
 
 # ── case_studies.json ─────────────────────────────────────────────────────────

@@ -81,3 +81,12 @@ brand:
   app_name: Pitchwire
   logo_url: ""
   accent: blue
+
+# Which model tier each call uses, and the security screen in front of every model (M55).
+routing:
+  long_input_chars: 24000
+  person_facing: [pitch, followup, linkedin_dm, deck_html]
+  features: {}
+  guard:
+    enabled: true
+    block_score: 3

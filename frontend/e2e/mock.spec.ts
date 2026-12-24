@@ -542,6 +542,29 @@ test("M51-C3: a LinkedIn message is drafted, edited, copied and marked sent by h
   await phone.close();
 });
 
+test("M55-C1/C2: the Spend page shows routing and the security screen, and a person reviews held text (mock)", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByTestId("sidebar").getByRole("link", { name: "Spend" }).click();
+  await expect(page.getByTestId("spend-by-route")).toContainText("writes text a person sends");
+  const screenCard = page.getByTestId("security-screen");
+  await expect(screenCard.getByTestId("guard-summary")).toHaveText("2 waiting for you");
+  const reply = screenCard.getByTestId("guard-item").filter({ hasText: "reply_classifier" });
+  await expect(reply.getByTestId("guard-reasons")).toContainText("asks to ignore earlier instructions");
+  await page.screenshot({ path: `${SHOTS}/spend-security-desktop.png`, fullPage: true });
+  await reply.getByTestId("guard-block").click();
+  await expect(screenCard.getByTestId("guard-summary")).toHaveText("1 waiting for you");
+  await screenCard.getByTestId("guard-item").filter({ hasText: "noise_gate" }).getByTestId("guard-allow").click();
+  await expect(screenCard.getByTestId("guard-summary")).toHaveText("Nothing waiting");
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/spend");
+  await phonePage.getByTestId("security-screen").scrollIntoViewIfNeeded();
+  await phonePage.getByTestId("security-screen").screenshot({ path: `${SHOTS}/spend-security-phone.png` });
+  await phone.close();
+});
+
 test("M44-C1: the content assistant drafts, edits the open post and shows its steps (mock)", async ({ page, browser, baseURL }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/content");
