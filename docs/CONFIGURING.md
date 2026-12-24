@@ -187,10 +187,11 @@ The operator's blacklist (Settings) always applies on top of these.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `enabled` | `false` | Turn the agent on. While on, every pitch waits until a person approves or rejects the brief. |
+| `enabled` | `false` | Turn the agent on. A brief, once run, waits for a person to approve or reject it before the pitch uses it. |
 | `goal` | | The question each brief answers, in your words ("Why would this company need X right now?"). Required when enabled. |
 | `tools` | all four | Which read-only tools the agent may use: `fetch_company_page` (the company's own site, or pages its search found), `search_web` (needs `SERPAPI_KEY`), `company_postings` (their postings already in the database), `case_studies` (yours). |
 | `max_steps` | `6` | The most tool calls per brief (1–10). At the limit the brief is marked partial. |
+| `auto_min_warmth` | none | Research runs on tap: only when someone presses **Research this company** on a lead. Set a number (1–100) to also research, by itself, any lead whose buying-signal warmth reaches it. |
 
 Reading pages and searching also need `web` and `serpapi` on the enrichment allow-list in `compliance.yaml`. Every claim in a brief must cite a page the agent read; anything else is dropped.
 

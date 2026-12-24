@@ -366,9 +366,11 @@ def test_a_page_that_tries_to_take_over_the_agent_changes_nothing_M23_C5(
 def test_with_research_on_the_pitch_waits_for_review_M23_C7(
     db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Research is on tap: once a person runs it, the pitch waits for the brief's review."""
     _enable(monkeypatch)
     lead = _lead(db)
     with budget.run_scope("api:test"):
+        asyncio.run(pipeline.research_on_tap(db, lead))
         result = asyncio.run(pipeline.run_pipeline(db, lead))
     assert result["research"] == "done"
     assert result["pitch"] == "waiting_review"
@@ -400,7 +402,7 @@ def _researched(db: Session, monkeypatch: pytest.MonkeyPatch) -> models.Lead:
         ),
     )
     with budget.run_scope("api:test"):
-        asyncio.run(pipeline.run_pipeline(db, lead))
+        asyncio.run(pipeline.research_on_tap(db, lead))
     return lead
 
 
@@ -458,4 +460,76 @@ def test_research_actions_are_refused_on_a_final_lead_or_with_research_off_M23_C
     monkeypatch.setattr(loader, "_cached", {})
     loader.reset_cache()
     assert client.post(f"/leads/{other.id}/research/rerun").status_code == 409
-    assert client.get(f"/leads/{other.id}/research").json() == {"brief": None}
+    assert client.get(f"/leads/{other.id}/research").json() == {
+        "brief": None,
+        "available": False,
+        "auto_min_warmth": None,
+    }
+    assert client.post(f"/leads/{other.id}/research/run").status_code == 409
+
+
+# ── Research on tap ──────────────────────────────────────────────────────────
+
+
+def test_research_on_tap_never_runs_by_itself_and_the_pitch_does_not_wait(
+    db: Session, monkeypatch: pytest.MonkeyPatch, client: TestClient
+) -> None:
+    _enable(monkeypatch)
+    lead = _lead(db)
+    assert client.get(f"/leads/{lead.id}/research").json()["available"] is True
+    with budget.run_scope("api:test"):
+        result = asyncio.run(pipeline.run_pipeline(db, lead))
+    assert (result["research"], result["pitch"]) == ("skipped", "done")
+    assert [c for c in fake_llm.calls if c["feature"] == "research"] == []
+    stages = {s["stage"]: s for s in client.get(f"/leads/{lead.id}").json()["stages"]}
+    assert stages["research"]["error"] == pipeline.RESEARCH_ON_TAP
+
+
+def test_pressing_research_runs_it_and_the_brief_waits_for_review(
+    db: Session, monkeypatch: pytest.MonkeyPatch, client: TestClient
+) -> None:
+    _enable(monkeypatch)
+    lead = _lead(db)
+    _script(
+        {"tool": "fetch_company_page", "args": {"url": f"{SITE}/about"}},
+        _brief([{"text": "Guards 12 sites.", "source_url": f"{SITE}/about"}]),
+    )
+    body = client.post(f"/leads/{lead.id}/research/run").json()
+    assert body["brief"]["status"] == "draft" and body["available"] is True
+    assert _stage(db, lead.id, "research") == "done"
+    assert _stage(db, lead.id, "pitch") == "waiting_review"
+    approved = client.post(f"/leads/{lead.id}/research/approve", json={"removed_claims": []})
+    assert approved.status_code == 200
+    assert _stage(db, lead.id, "pitch") == "done"
+
+
+def test_auto_min_warmth_researches_warm_leads_by_themselves(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import datetime, timezone
+
+    from services import buying_signals
+
+    _enable(monkeypatch, auto_min_warmth=40)
+    cold, warm = _lead(db), _lead(db)
+    warm.company_name = "Harbour Guard Example"
+    db.commit()
+    buying_signals.record(
+        db,
+        buying_signals.Event(
+            company="Harbour Guard Example",
+            kind="funding",
+            headline="Raised a round",
+            summary="",
+            source="test",
+            url=None,
+            occurred_at=datetime.now(timezone.utc),
+            ref="r1",
+        ),
+    )
+    _script(_brief([]))
+    with budget.run_scope("api:test"):
+        cold_result = asyncio.run(pipeline.run_pipeline(db, cold))
+        warm_result = asyncio.run(pipeline.run_pipeline(db, warm))
+    assert cold_result["research"] == "skipped"
+    assert warm_result["research"] == "done" and warm_result["pitch"] == "waiting_review"

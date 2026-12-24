@@ -31,6 +31,7 @@ from services import (
     research_agent,
     scorer,
 )
+from services.dedupe import normalise_company
 from services.errors import ProviderError
 
 logger = logging.getLogger(__name__)
@@ -40,6 +41,7 @@ RETRYABLE = ("scoring", "contact", "research", "pitch")
 # waiting_review: the pitch waits for a human to approve or reject the research brief (M23)
 STATUSES = ("pending", "done", "skipped", "failed", "waiting_review")
 RESEARCH_OFF = "Research is off in this deployment's config"
+RESEARCH_ON_TAP = "On tap: press Research this company to run it"
 WAITING_FOR_REVIEW = "Waiting for the research brief to be approved or rejected"
 
 
@@ -59,6 +61,8 @@ def init_stages(db: Session, lead: models.Lead, done: tuple[str, ...] = ()) -> N
             set_stage(db, lead.id, stage, "done")
         elif stage == "research" and research_off:
             set_stage(db, lead.id, stage, "skipped", RESEARCH_OFF)
+        elif stage == "research" and not _auto_research(db, lead):
+            set_stage(db, lead.id, stage, "skipped", RESEARCH_ON_TAP)
         else:
             set_stage(db, lead.id, stage, "pending")
 
@@ -151,9 +155,30 @@ async def _contact(db: Session, lead: models.Lead) -> None:
     set_stage(db, lead.id, "contact", "done")
 
 
-async def _research(db: Session, lead: models.Lead) -> None:
+def _auto_research(db: Session, lead: models.Lead) -> bool:
+    """Research by itself only when auto_min_warmth is set and the company is that warm."""
+    threshold = research_agent.settings().auto_min_warmth
+    if threshold is None:
+        return False
+    from services import buying_signals  # it imports this module
+
+    key = normalise_company(lead.company_name)
+    warmth = buying_signals.warmth_for(db, {key}).get(key)
+    return bool(warmth and warmth.warmth >= threshold)
+
+
+async def research_on_tap(db: Session, lead: models.Lead) -> str:
+    """A person pressed "Research this company": run it now. Needs a run scope."""
+    return await run_stage(db, lead, "research", on_tap=True)
+
+
+async def _research(db: Session, lead: models.Lead, on_tap: bool = False) -> None:
     if not research_agent.enabled():
         set_stage(db, lead.id, "research", "skipped", RESEARCH_OFF)
+        return
+    if not on_tap and not _auto_research(db, lead):
+        if research_agent.latest(db, lead.id) is None:  # keep a brief someone already ran
+            set_stage(db, lead.id, "research", "skipped", RESEARCH_ON_TAP)
         return
     brief = await research_agent.run(db, lead)
     note = "Stopped at the step limit" if brief.partial else None
@@ -164,11 +189,13 @@ async def _research(db: Session, lead: models.Lead) -> None:
 def _pitch(db: Session, lead: models.Lead) -> None:
     research = None
     if research_agent.enabled():
+        # Only a brief that exists waits for review; with none (research is on tap and
+        # nobody pressed it) the pitch is written without one.
         latest = research_agent.latest(db, lead.id)
-        if latest is None or latest.status == "draft":
+        if latest is not None and latest.status == "draft":
             set_stage(db, lead.id, "pitch", "waiting_review", WAITING_FOR_REVIEW)
             return
-        research = research_agent.for_pitch(db, lead.id)  # None when rejected
+        research = research_agent.for_pitch(db, lead.id)  # None when rejected or absent
     matches = [m.for_prompt() for m in matcher.match(db, lead)]
     db.commit()
     try:
@@ -199,8 +226,9 @@ def _pitch(db: Session, lead: models.Lead) -> None:
         set_stage(db, lead.id, "pitch", "failed", f"Deck: {deck_error}")
 
 
-async def run_stage(db: Session, lead: models.Lead, stage: str) -> str:
-    """Run one retryable stage and return its new status. Needs a run scope."""
+async def run_stage(db: Session, lead: models.Lead, stage: str, on_tap: bool = False) -> str:
+    """Run one retryable stage and return its new status. Needs a run scope. ``on_tap``
+    runs research even when it wouldn't run by itself."""
     if stage not in RETRYABLE:
         raise ValueError(f"{stage!r} can't be run on its own")
     try:
@@ -209,7 +237,7 @@ async def run_stage(db: Session, lead: models.Lead, stage: str) -> str:
         elif stage == "contact":
             await _contact(db, lead)
         elif stage == "research":
-            await _research(db, lead)
+            await _research(db, lead, on_tap=on_tap)
         else:
             _pitch(db, lead)
     except budget.BudgetExceeded as exc:

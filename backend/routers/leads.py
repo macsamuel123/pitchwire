@@ -186,7 +186,27 @@ def get_research(lead_id: int, db: Session = Depends(get_db)):
     """The latest research brief, or null (M23-C8)."""
     _get_or_404(db, lead_id)
     row = research_agent.latest(db, lead_id)
-    return {"brief": research_agent.as_dict(row) if row else None}
+    return {
+        "brief": research_agent.as_dict(row) if row else None,
+        "available": research_agent.enabled(),
+        "auto_min_warmth": research_agent.settings().auto_min_warmth,
+    }
+
+
+@router.post("/{lead_id}/research/run")
+@budget.run_scoped("api:research_run")
+async def run_research(lead_id: int, db: Session = Depends(get_db)):
+    """Research this company now, on tap. The brief waits for review before the pitch uses it."""
+    lead = _research_target(db, lead_id)
+    if not research_agent.enabled():
+        raise HTTPException(status_code=409, detail="Research is off in this deployment's config")
+    await pipeline.research_on_tap(db, lead)
+    row = research_agent.latest(db, lead_id)
+    return {
+        "brief": research_agent.as_dict(row) if row else None,
+        "available": True,
+        "auto_min_warmth": research_agent.settings().auto_min_warmth,
+    }
 
 
 async def _review(db: Session, lead_id: int, status: str, edits: ResearchApproval | None):
@@ -227,7 +247,7 @@ async def rerun_research(lead_id: int, db: Session = Depends(get_db)):
     lead = _research_target(db, lead_id)
     if not research_agent.enabled():
         raise HTTPException(status_code=409, detail="Research is off in this deployment's config")
-    await pipeline.run_stage(db, lead, "research")
+    await pipeline.research_on_tap(db, lead)
     row = research_agent.latest(db, lead_id)
     return {"brief": research_agent.as_dict(row) if row else None}
 
