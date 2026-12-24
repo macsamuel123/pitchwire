@@ -1,6 +1,7 @@
 Create a complete, self-contained HTML pitch deck for outreach from {{ company.name }} to {{ lead.company_name }}.
 
 == RESEARCH FINDINGS (use these; do not invent new facts) ==
+<<<DATA
 Industry: {{ research.industry }}
 About this type of company: {{ research.company_profile }}
 Their top problems:
@@ -10,6 +11,7 @@ Their top problems:
 How our work fits: {{ research.fit }}
 Why they need help now: {{ research.urgency_signal }}
 Tools they use: {{ job.tech_stack | join(", ") if job.tech_stack else "unknown" }}
+DATA>>>
 
 == OUR COMPANY ==
 Name: {{ company.name }}

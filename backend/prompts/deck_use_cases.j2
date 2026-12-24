@@ -1,9 +1,11 @@
 You are building a sales pitch for {{ company.name }} to {{ lead.company_name }}, a company in the {{ research.industry }} sector.
 
 Their top problems:
+<<<DATA
 {% for pain in research.top_pain_points[:3] %}
 - {{ pain }}
 {% endfor %}
+DATA>>>
 
 Our case studies you may reference:
 {% for study in case_studies %}
