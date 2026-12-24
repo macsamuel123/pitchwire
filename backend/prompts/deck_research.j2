@@ -6,10 +6,12 @@ You are researching a prospect before {{ company.name }} pitches them. From the 
 {% endfor %}
 
 == Signals ==
+<<<DATA
 Company: {{ lead.company_name }}
 {% if job.title %}Role they are hiring for: {{ job.title }}
 {% endif %}Problem detected in the job posting: {{ lead.pain_point_summary or "not identified yet" }}
 Tools mentioned: {{ job.tech_stack | join(", ") if job.tech_stack else "unknown" }}
+DATA>>>
 
 Return a JSON object (no markdown, no explanation) with exactly these keys:
 {
