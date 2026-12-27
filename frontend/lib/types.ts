@@ -189,6 +189,8 @@ export interface InboxPollResult {
   fetched: number;
   matched: number;
   unmatched: number;
+  /** False when no mailbox is set up, so nothing was read (M57). */
+  configured: boolean;
 }
 
 /** One claim in a research brief; it must cite a page the agent actually read (M23-C4). */

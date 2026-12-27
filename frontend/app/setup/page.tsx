@@ -196,7 +196,7 @@ export default function SetupPage() {
             </p>
             <p>{draft.targeting.categories.length} signal categories, {caseStudies.length} case studies</p>
             <p className="text-xs text-apple-subtext pt-2">
-              Next: add your API keys to the server (see the deploy guide), then run your first search from the Lead Pipeline.
+              Next: add a job source (like Adzuna) in Settings → Connections, then run your first search from the Lead Pipeline.
             </p>
           </div>
         )}

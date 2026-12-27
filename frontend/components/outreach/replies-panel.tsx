@@ -50,7 +50,18 @@ export function RepliesPanel() {
       </div>
       {poll.data && (
         <p className="px-6 py-2 text-xs text-apple-subtext bg-apple-bg border-b border-apple-divider/60" data-testid="poll-result">
-          {poll.data.fetched} new message{poll.data.fetched === 1 ? "" : "s"}, {poll.data.matched} matched to a lead
+          {poll.data.configured === false ? (
+            <>
+              No mailbox is set up, so nothing was read.{" "}
+              <Link href="/settings#connections" className="text-apple-blue font-medium">
+                Add it in Settings → Connections
+              </Link>
+            </>
+          ) : (
+            <>
+              {poll.data.fetched} new message{poll.data.fetched === 1 ? "" : "s"}, {poll.data.matched} matched to a lead
+            </>
+          )}
         </p>
       )}
       {isLoading ? (

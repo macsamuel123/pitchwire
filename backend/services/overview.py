@@ -96,7 +96,10 @@ def system(db: Session) -> list[dict[str, Any]]:
             "writer",
             "Pitch writer",
             "ok" if llm_ready else "warn",
-            ("Fake model (test mode)" if fake else "Ready") if llm_ready else "No model key set",
+            # A key being set doesn't prove it works; Settings → Connections → Test does (M57).
+            ("Fake model (test mode)" if fake else "Key set; test it in Settings → Connections")
+            if llm_ready
+            else "No model key set",
         ),
         line(
             "email",

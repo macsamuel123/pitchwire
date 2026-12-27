@@ -147,3 +147,42 @@ def test_m38_c2_prod_needs_a_secrets_key_to_save(
         "isn't a valid key"
         in client.put("/connections/hunter", json={"HUNTER_API_KEY": "k"}).json()["detail"]
     )
+
+
+@pytest.mark.parametrize(
+    ("error", "starts"),
+    [
+        ("AuthenticationError", "The key was refused"),
+        ("PermissionDeniedError", "The key was refused"),
+        ("APIConnectionError", "Couldn't reach the provider"),
+        ("RateLimitError", "The provider is rate-limiting"),
+        ("BadRequestError", "The provider turned the request down"),
+        ("SomethingNew", "The check failed (SomethingNew)"),
+    ],
+)
+def test_m57_c4_a_failed_key_test_says_why(error: str, starts: str) -> None:
+    from services import llm
+
+    assert llm.key_check_message(error).startswith(starts)
+
+
+def test_m57_c4_the_test_button_shows_the_reason_not_the_providers_text(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from services import llm
+
+    class AuthenticationError(Exception):
+        pass
+
+    class _Client:
+        class models:  # noqa: N801
+            @staticmethod
+            def list() -> None:
+                raise AuthenticationError("invalid x-api-key sk-ant-secret")
+
+    monkeypatch.setenv("FAKE_PROVIDERS", "false")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    monkeypatch.setattr(llm, "_anthropic", lambda: _Client())
+    body = client.post("/connections/anthropic/test").json()
+    assert body["ok"] is False and body["message"].startswith("The key was refused")
+    assert "sk-ant" not in str(body)

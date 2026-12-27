@@ -206,8 +206,11 @@ function GeneralTab() {
     <div className="space-y-5">
       <SettingsSection icon={Zap} title="API Keys" color="text-apple-blue">
         <p className="text-xs text-apple-subtext -mt-1">
-          API keys are set as environment variables on the backend (see <code>.env.example</code>) and are never
-          sent to the browser. Restart the backend after changing them.
+          Add and test your keys in{" "}
+          <Link href="#connections" className="text-apple-blue font-medium">
+            Connections
+          </Link>
+          . They&apos;re stored encrypted, take effect straight away, and are never shown again after saving.
         </p>
       </SettingsSection>
       <SourcesSection />
@@ -222,8 +225,14 @@ export default function SettingsPage() {
   const { isError } = useSettings();
 
   useEffect(() => {
-    const fromHash = window.location.hash.slice(1);
-    if (TABS.some((t) => t.key === fromHash)) setTab(fromHash as TabKey);
+    const open = () => {
+      const fromHash = window.location.hash.slice(1);
+      if (TABS.some((t) => t.key === fromHash)) setTab(fromHash as TabKey);
+    };
+    open();
+    // A link to another tab (like "Settings → Connections") changes only the hash (M57).
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
   }, []);
 
   function choose(key: TabKey) {

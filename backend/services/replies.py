@@ -233,9 +233,15 @@ class PollResult:
     fetched: int = 0
     matched: int = 0
     unmatched: int = 0
+    configured: bool = True  # False when no mailbox is set up, so nothing was read (M57)
 
-    def as_dict(self) -> dict[str, int]:
-        return {"fetched": self.fetched, "matched": self.matched, "unmatched": self.unmatched}
+    def as_dict(self) -> dict[str, int | bool]:
+        return {
+            "fetched": self.fetched,
+            "matched": self.matched,
+            "unmatched": self.unmatched,
+            "configured": self.configured,
+        }
 
 
 def _known(db: Session, message_id: str) -> bool:
@@ -286,7 +292,7 @@ def process(db: Session, raw: inbox.RawMessage, result: PollResult) -> None:
 
 def poll(db: Session) -> PollResult:
     """Read the mailbox and process every new message. Needs a budget run scope."""
-    result = PollResult()
+    result = PollResult(configured=inbox.configured())
     for raw in inbox.fetch():
         process(db, raw, result)
     return result

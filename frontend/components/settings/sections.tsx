@@ -26,7 +26,7 @@ export function SourcesSection() {
   return (
     <SettingsSection icon={Globe} title="Job Sources" color="text-apple-orange">
       <p className="text-xs text-apple-subtext -mt-1">
-        A source runs when its API keys are set on the server. Add keys in the backend environment.
+        A source runs once its keys are added under Connections.
       </p>
       <div className="divide-y divide-apple-divider/50">
         {(config?.sources ?? []).map((source) => (

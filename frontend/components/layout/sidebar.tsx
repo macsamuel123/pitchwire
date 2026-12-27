@@ -16,13 +16,14 @@ import {
 import { cn } from "@/lib/utils";
 import { useConfig } from "@/lib/use-config";
 import { useUnreadReplies } from "@/lib/use-unread-replies";
+import { useDraftsToReview } from "@/lib/use-drafts-to-review";
 
 const NAV_SECTIONS = [
   {
     items: [
       { href: "/",            label: "Overview",       icon: LayoutDashboard },
       { href: "/signals",     label: "Signal Feed",    icon: Radar },
-      { href: "/leads",       label: "Lead Pipeline",  icon: ListFilter,  badge: 3 },
+      { href: "/leads",       label: "Lead Pipeline",  icon: ListFilter,  badge: "drafts" as const },
       { href: "/outreach",    label: "Outreach",       icon: Send,        badge: "replies" as const },
       { href: "/content",     label: "Content",        icon: PenLine },
     ],
@@ -45,6 +46,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const { data: config } = useConfig();
   const unread = useUnreadReplies();
+  const drafts = useDraftsToReview();
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -74,7 +76,7 @@ export function Sidebar() {
           <div key={idx} className={cn("space-y-0.5", idx > 0 && "mt-5")}>
             {section.items.map(({ href, label, icon: Icon, badge: rawBadge }) => {
               const active = isActive(href);
-              const badge = rawBadge === "replies" ? unread || null : rawBadge;
+              const badge = rawBadge === "replies" ? unread || null : rawBadge === "drafts" ? (drafts > 9 ? "9+" : drafts || null) : rawBadge;
               return (
                 <Link
                   key={href}

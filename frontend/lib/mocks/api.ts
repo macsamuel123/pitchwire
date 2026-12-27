@@ -519,7 +519,7 @@ export const mockApi: Api = {
       reply.read_at = reply.read_at ?? now();
       return resolve(reply);
     },
-    pollInbox: async () => resolve({ fetched: 0, matched: 0, unmatched: 0 }),
+    pollInbox: async () => resolve({ fetched: 0, matched: 0, unmatched: 0, configured: true }),
     followups: async () => resolve(followups.filter((f) => !stopped.has(f.lead_id))),
     followupPreview: async () => resolve([]),
     runFollowups: async () => resolve({ drafted: 0, sent: 0, stopped: 0 }),
