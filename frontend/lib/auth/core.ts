@@ -227,11 +227,16 @@ export function createAuth(database: AuthDatabase, secret: string, settings: Aut
   return {
     auth,
     settings,
-    /** Create or update the auth tables once per process. */
+    /** Create or update the auth tables once per process. A failed attempt (the database was
+     * unreachable or misconfigured) is not remembered, so the next request tries again. */
     ready(): Promise<void> {
       ready ??= getMigrations(options)
         .then(({ runMigrations }) => runMigrations())
-        .then(placeEarlierAccounts);
+        .then(placeEarlierAccounts)
+        .catch((error: unknown) => {
+          ready = null;
+          throw error;
+        });
       return ready;
     },
   };
