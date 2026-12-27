@@ -792,6 +792,18 @@ Owner decision, Dec 23, 2026: built straight after M51, ahead of M52. Both live 
 - [x] M55-C2: Security screening. Untrusted text (postings, news, replies, web pages, engager lists) is screened for prompt-injection attempts before it reaches a model. A risky item is blocked or held for a person, never silently dropped, and every decision is logged and visible.
 - [x] M55-C3: Tests use a labelled set of clean and malicious inputs, and the screen's catch rate and false alarms are reported by `make eval`. (The set was written alongside the patterns, so its 100% is a floor test, not proof; real attacks should be added to it as they are seen.)
 
+## M56: Output checks (code, not prompts)
+Owner request, Dec 27, 2026, after an OWASP LLM Top 10 review: every defence must be code. The review found that model-written deck HTML was served as-is from the dashboard's own address (improper output handling), and that the M55 screen let reworded, translated or obfuscated injections through. Layer 1 checks results rather than wording; an LLM judge (layer 2) may only ever hold a draft, never pass one, and is not built yet.
+- [x] M56-C1: A clean pitch passes unchanged.
+- [x] M56-C2: Pitches, follow-ups and LinkedIn messages are plain text: any HTML tag, `javascript:` or `data:` link, or markdown image holds the draft.
+- [x] M56-C3: Links must point at the sender's website, a case study or a page the approved research brief cites; the only email address allowed is the sender's.
+- [x] M56-C4: Every figure in a draft must appear in what the model was given (its rendered prompts); counting words and years are not figures.
+- [x] M56-C5: The output is screened with the M55 patterns too, and an approved research brief is screened again before the pitch uses it. A reworded attack that slips past the screen is caught by what it makes the model write.
+- [x] M56-C6: Held output goes through `guard.hold`, so it is reviewed on the Spend page with held input; a held pitch fails its step (409 from the API) and is never stored.
+- [x] M56-C7: A held follow-up is skipped and the run goes on; the next run drafts it again.
+- [x] M56-C8: A deck page is rendered from `prompts/deck_scaffold.j2`; only the slide content comes from the model, cleaned to a short tag allow-list (class attributes only), so its only script is the scaffold's navigation.
+- [x] M56-C9: Files under `/static` are served with a sandbox Content-Security-Policy (own origin, no network, no forms), which the proxy passes through.
+
 ## M52: CRM sync and booking (built with the owner, step by step)
 ui: true
 The owner wants to build this one hands-on to learn it, so it is paired: each step is explained and the owner writes or runs it, with a "try to break it" check after each.

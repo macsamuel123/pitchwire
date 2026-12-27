@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from consultancy.loader import get_config
-from services import llm, prompts
+from services import llm, output_check, prompts
 
 PITCH_MAX_TOKENS = 400
 
@@ -91,10 +91,30 @@ def generate(
     if a human approved one, the research brief."""
     context = lead if isinstance(lead, LeadContext) else LeadContext.from_lead(lead)
     system, user = build_prompts(context, matches, cta_type, research)
-    return llm.complete(
+    text = llm.complete(
         "pitch",
         user,
         max_tokens=PITCH_MAX_TOKENS,
         system=system,
-        untrusted=(context.job_title, context.pain_point_summary or ""),
+        # The research brief was written by a model from web pages, so it is screened again
+        # here even though a person approved it (M56).
+        untrusted=(
+            context.job_title,
+            context.pain_point_summary or "",
+            *research_texts(research),
+        ),
     )
+    return output_check.enforce(
+        "pitch",
+        text,
+        sources=f"{system}\n{user}",
+        extra_urls=[c.get("source_url", "") for c in (research or {}).get("claims", [])],
+    )
+
+
+def research_texts(research: dict[str, Any] | None) -> list[str]:
+    """The model-written parts of an approved research brief."""
+    if not research:
+        return []
+    claims = [str(c.get("text", "")) for c in research.get("claims", []) if isinstance(c, dict)]
+    return [str(research.get("summary", "")), str(research.get("angle", "")), *claims]
