@@ -808,7 +808,7 @@ Owner request, Dec 27, 2026, after every page of the live deployment was checked
 - [x] M57-C1: The Pipeline badge counts drafts waiting for review (9+ past nine) instead of a fixed number, and shows nothing at zero.
 - [x] M57-C2: The overview no longer calls the pitch writer "Ready" just because a key is set; it says to test the key in Settings → Connections.
 - [x] M57-C3: Checking the inbox with no mailbox set up says so, with a link to Connections, instead of reporting 0 messages.
-- [x] M57-C4: A failed key test says why (refused, unreachable, rate-limited, no credit), from the error's type only, so no provider text reaches the browser.
+- [x] M57-C4: A failed key test says why (refused, unreachable, rate-limited, no credit), from the error's type only, so no provider text reaches the browser. Test checks the saved key, so a key typed but not yet saved is saved first ("Save and test"); before, Test checked the old key and blamed the new one.
 - [x] M57-C5: Wording that still said keys live in the server environment (Settings, the company form, the job sources, the last setup step) points to Connections; Settings tabs also follow a link to another tab.
 - [x] M57-C6: Escape closes a modal (checked: it already did; a test now covers it). The Signals header buttons no longer squash, and the empty Library says how to add case studies.
 
