@@ -131,8 +131,11 @@ def test_deck_uses_company_details_and_one_session_M9_C2(
     html = (tmp_path / Path(response.json()["deck_url"]).name).read_text(encoding="utf-8")
     assert "Harborline Analytics" in html
     assert "harborline.example" in html
-    assert config.company.sender.email in html  # the CTA email
-    assert "Prepared by Harborline Analytics" in html  # the cover subtitle
+    # The slide instructions live in the prompt; the stored page keeps only the slide content
+    # the model wrote (M56), so they are checked on the prompt the model received.
+    prompt = next(c["prompt"] for c in fake_llm.calls if c["feature"] == "deck_html")
+    assert config.company.sender.email in prompt  # the CTA email
+    assert "Prepared by Harborline Analytics" in prompt  # the cover subtitle
     assert html.count("<footer>Harborline Analytics · harborline.example</footer>") == 7
     assert "{{" not in html and "{%" not in html
 

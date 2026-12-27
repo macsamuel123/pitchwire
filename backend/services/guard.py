@@ -178,38 +178,52 @@ def check(
         verdict = screen(text)
         if verdict.score < cfg.block_score:
             continue
-        digest = _hash(text)
-        with budget._session() as session:
-            row = session.scalars(
-                select(models.GuardEvent).where(models.GuardEvent.text_hash == digest)
-            ).first()
-            if row is not None and row.status == ALLOWED:
-                continue
-            if row is None:
-                row = models.GuardEvent(
-                    feature=feature,
-                    text_hash=digest,
-                    reasons=verdict.reasons,
-                    score=verdict.score,
-                    excerpt=_excerpt(text),
-                    status=HELD,
-                    hits=1,
-                    session_id=session_id,
-                    created_at=utcnow(),
-                )
-                session.add(row)
-            else:
-                row.hits += 1
-            session.commit()
-            event_id, reasons = row.id, list(row.reasons)
-        logger.warning(
-            "Security screen held %s input (event %s, score %s): %s",
-            feature,
-            event_id,
-            verdict.score,
-            ", ".join(reasons),
-        )
-        raise UnsafeInput(event_id, reasons)
+        hold(feature, text, verdict.reasons, verdict.score, session_id)
+
+
+def hold(
+    feature: str,
+    text: str,
+    reasons: list[str],
+    score: int,
+    session_id: str | None = None,
+    error: type[UnsafeInput] = UnsafeInput,
+) -> None:
+    """Record ``text`` as held and raise ``error``, unless a person already allowed that exact
+    text (by SHA-256), in which case return. Used for screened inputs and for checked outputs
+    (``output_check``), so both are reviewed in one place."""
+    digest = _hash(text)
+    with budget._session() as session:
+        row = session.scalars(
+            select(models.GuardEvent).where(models.GuardEvent.text_hash == digest)
+        ).first()
+        if row is not None and row.status == ALLOWED:
+            return
+        if row is None:
+            row = models.GuardEvent(
+                feature=feature,
+                text_hash=digest,
+                reasons=reasons,
+                score=score,
+                excerpt=_excerpt(text),
+                status=HELD,
+                hits=1,
+                session_id=session_id,
+                created_at=utcnow(),
+            )
+            session.add(row)
+        else:
+            row.hits += 1
+        session.commit()
+        event_id, held_reasons = row.id, list(row.reasons)
+    logger.warning(
+        "Security screen held %s text (event %s, score %s): %s",
+        feature,
+        event_id,
+        score,
+        ", ".join(held_reasons),
+    )
+    raise error(event_id, held_reasons)
 
 
 # ── review ───────────────────────────────────────────────────────────────────

@@ -21,3 +21,19 @@ class UnsafeInput(ProviderError):
 
 class IllegalTransition(Exception):
     """A lead status change the state machine doesn't allow. Maps to HTTP 409."""
+
+
+class UnsafeOutput(UnsafeInput):
+    """A model's draft failed the output checks (M56): markup, a link or address that isn't
+    ours, a number that isn't in what the model was given, or injection wording. Maps to 409
+    like UnsafeInput; the draft is held for review on the Spend page and never stored."""
+
+    def __init__(self, event_id: int, reasons: list[str]) -> None:
+        self.event_id = event_id
+        self.reasons = reasons
+        ProviderError.__init__(
+            self,
+            "Held by the output check ("
+            + ", ".join(reasons)
+            + "). A person can review it on the Spend page.",
+        )

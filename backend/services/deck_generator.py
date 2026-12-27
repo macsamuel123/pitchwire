@@ -20,7 +20,7 @@ from typing import Any
 import runtime
 from consultancy.loader import accent_hex, get_config
 from consultancy.schema import Brand
-from services import credentials, llm, prompts
+from services import credentials, html_clean, llm, prompts
 from services.pitch_generator import CaseStudyMatch, LeadContext, template_variables
 
 STATIC_DIR = Path(__file__).parent.parent / "static" / "decks"
@@ -141,13 +141,24 @@ def generate(lead: Any, matches: Sequence[CaseStudyMatch]) -> tuple[str | None, 
         )
     )
 
-    html = apply_brand(html, get_config().company.brand)
+    html = apply_brand(build_page(context, matches, html), get_config().company.brand)
 
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
     safe_name = "".join(c if c.isalnum() else "_" for c in context.company_name.lower())
     filename = f"{safe_name}_{os.urandom(4).hex()}.html"
     (STATIC_DIR / filename).write_text(html, encoding="utf-8")
     return f"/static/decks/{filename}", None
+
+
+def build_page(lead: LeadContext, matches: Sequence[CaseStudyMatch], model_html: str) -> str:
+    # M56: the page, styles and script come from deck_scaffold.j2, never from the model; only
+    # the cleaned slide content does, so a script the model was tricked into writing is gone.
+    return prompts.render(
+        "deck_scaffold.j2",
+        slide_html=html_clean.slides(model_html),
+        site=_site(get_config().company.website),
+        **template_variables(lead, matches),
+    )
 
 
 # The deck skeleton in deck_html.j2 uses this blue for its accents and a ``logo`` span in the

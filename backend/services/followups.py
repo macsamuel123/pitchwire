@@ -26,8 +26,8 @@ from sqlalchemy.orm import Session
 
 import models
 from consultancy.loader import get_config
-from services import compliance, email_sender, llm, prompts
-from services.errors import IllegalTransition
+from services import compliance, email_sender, llm, output_check, prompts
+from services.errors import IllegalTransition, UnsafeOutput
 
 logger = logging.getLogger(__name__)
 
@@ -220,6 +220,7 @@ def _draft_text(d: Due) -> str:
         link_note=step_cfg.link_note if step_cfg.link else "",
     )
     text = llm.complete("followup", prompt, max_tokens=FOLLOWUP_MAX_TOKENS)
+    output_check.enforce("followup", text, sources=prompt)  # before the configured link
     if step_cfg.link:
         text = f"{text.rstrip()}\n\n{step_cfg.link}"  # exactly as configured, never model-written
     return text
@@ -275,7 +276,11 @@ async def run(db: Session, now: datetime | None = None) -> RunResult:
         stop(db, lead, reason)
         result.stopped += 1
     for item in ready:
-        row = draft(db, item)
+        try:
+            row = draft(db, item)
+        except UnsafeOutput as exc:  # held for review; the next run drafts it again (M56)
+            logger.warning("Follow-up for lead %s was held: %s", item.lead.id, exc)
+            continue
         if row is None:
             continue
         result.drafted += 1

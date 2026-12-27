@@ -63,6 +63,30 @@ describe("backend proxy", () => {
     expect(init.body).toBeUndefined();
   });
 
+  it("M56-C9: passes a deck's sandbox policy through to the browser", async () => {
+    vi.stubEnv("BACKEND_URL", "http://backend.internal:8000");
+    vi.stubEnv("API_TOKEN", TOKEN);
+    const policy = "sandbox allow-scripts; default-src 'none'; connect-src 'none'";
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("<p>deck</p>", {
+        headers: {
+          "content-type": "text/html",
+          "content-security-policy": policy,
+          "x-content-type-options": "nosniff",
+          "set-cookie": "a=b",
+        },
+      }),
+    );
+
+    const request = new NextRequest("http://localhost:3000/api/backend/static/decks/d.html");
+    const path = ["static", "decks", "d.html"];
+    const response = await GET(request, { params: Promise.resolve({ path }) });
+
+    expect(response.headers.get("content-security-policy")).toBe(policy);
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
   it("refuses to proxy when the server is not configured", async () => {
     vi.stubEnv("BACKEND_URL", "");
     vi.stubEnv("API_TOKEN", "");

@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 import models
 from consultancy.loader import get_config
-from services import buying_signals, llm, prompts
+from services import buying_signals, llm, output_check, prompts
 from services.budget import utcnow
 from services.dedupe import normalise_company
 from services.errors import IllegalTransition, ProviderError
@@ -86,6 +86,7 @@ def draft(db: Session, lead_id: int) -> models.LinkedInDm:
     text = llm.complete("linkedin_dm", prompt, max_tokens=300).strip()
     if not text:
         raise ProviderError("The model returned an empty message")
+    output_check.enforce("linkedin_dm", text, sources=prompt)
     now = utcnow()
     if row is None:
         row = models.LinkedInDm(lead_id=lead.id, status=DRAFT, created_at=now)
