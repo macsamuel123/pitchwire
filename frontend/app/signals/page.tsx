@@ -133,7 +133,7 @@ export default function SignalsPage() {
   return (
     <div className="space-y-6" data-testid="signals-page">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div>
+        <div className="min-w-0 sm:flex-1">
           <p className="text-xs font-semibold uppercase tracking-widest text-apple-subtext">Signals</p>
           <h1 className="text-2xl font-semibold tracking-tight text-apple-ink sm:text-3xl">Signal feed</h1>
           <p className="mt-1 text-sm text-apple-subtext">
@@ -145,7 +145,7 @@ export default function SignalsPage() {
           type="button"
           onClick={() => setImporting(true)}
           data-testid="engagers-open"
-          className="flex items-center gap-1.5 self-start rounded-apple-pill border border-apple-divider bg-white px-3.5 py-2 text-sm font-medium text-apple-ink hover:bg-apple-bg sm:ml-auto sm:self-auto"
+          className="flex shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-apple-pill border border-apple-divider bg-white px-3.5 py-2 text-sm font-medium text-apple-ink hover:bg-apple-bg sm:self-auto"
         >
           <MessageCircle className="h-3.5 w-3.5" /> Import post engagers
         </button>
@@ -154,7 +154,7 @@ export default function SignalsPage() {
           onClick={() => check.mutate()}
           disabled={check.isPending}
           data-testid="feed-check"
-          className="flex items-center gap-1.5 self-start rounded-apple-pill border border-apple-divider bg-white px-3.5 py-2 text-sm font-medium text-apple-blue hover:bg-apple-bg disabled:opacity-50 sm:self-auto"
+          className="flex shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-apple-pill border border-apple-divider bg-white px-3.5 py-2 text-sm font-medium text-apple-blue hover:bg-apple-bg disabled:opacity-50 sm:self-auto"
         >
           <RefreshCw className={cn("h-3.5 w-3.5", check.isPending && "animate-spin")} /> Check for new signals
         </button>

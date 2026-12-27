@@ -236,7 +236,7 @@ def mark_reply_read(reply_id: int, db: Session = Depends(get_db)):
 
 @router.post("/inbox/poll")
 @budget.run_scoped("api:inbox_poll")
-async def poll_inbox(db: Session = Depends(get_db)) -> Dict[str, int]:
+async def poll_inbox(db: Session = Depends(get_db)) -> Dict[str, int | bool]:
     """Read the mailbox now (M22-C5)."""
     try:
         return replies.poll(db).as_dict()

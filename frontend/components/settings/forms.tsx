@@ -183,7 +183,7 @@ export function SenderForm({ value, onChange }: { value: CompanySettings; onChan
         testId="sender-address"
       />
       <p className="text-[11px] text-apple-subtext">
-        The mailbox password stays in the server&apos;s environment (SMTP settings), never in Settings.
+        The mailbox itself (server and password) is added under Connections, where it&apos;s stored encrypted.
       </p>
     </div>
   );

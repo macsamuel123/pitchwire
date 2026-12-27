@@ -235,10 +235,24 @@ def check_key(provider: str) -> tuple[bool, str]:
     try:
         client = _anthropic() if provider == "anthropic" else _openai()
         client.models.list()
-    except Exception as exc:  # the SDKs raise many types; the message is enough here
+    except Exception as exc:  # the SDKs raise many types; the class name says which (M57)
         logger.info("Key check for %s failed: %s", provider, type(exc).__name__)
-        return False, "The key was refused. Check it and try again."
+        return False, key_check_message(type(exc).__name__)
     return True, "Connected."
+
+
+def key_check_message(error: str) -> str:
+    """What a failed key check means, from the SDK error's class name. The error text itself
+    is never shown, so nothing from the provider's response reaches the browser."""
+    if error in ("AuthenticationError", "PermissionDeniedError"):
+        return "The key was refused. Check it was copied whole, or make a new one."
+    if error in ("APIConnectionError", "APITimeoutError", "ConnectError", "ConnectTimeout"):
+        return "Couldn't reach the provider from the server. Try again in a minute."
+    if error == "RateLimitError":
+        return "The provider is rate-limiting this key. Wait a minute and test again."
+    if error == "BadRequestError":
+        return "The provider turned the request down; check the account has credit."
+    return f"The check failed ({error}). Try again, or make a new key."
 
 
 def _anthropic() -> Any:

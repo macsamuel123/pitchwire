@@ -5,11 +5,12 @@ import { usePathname } from "next/navigation";
 import { LayoutDashboard, ListFilter, Send, PenLine, BookOpen, Settings, Wallet, Radar } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUnreadReplies } from "@/lib/use-unread-replies";
+import { useDraftsToReview } from "@/lib/use-drafts-to-review";
 
 const NAV_ITEMS = [
   { href: "/",             label: "Overview",  icon: LayoutDashboard },
   { href: "/signals",      label: "Signals",   icon: Radar },
-  { href: "/leads",        label: "Pipeline",  icon: ListFilter,     badge: 3 },
+  { href: "/leads",        label: "Pipeline",  icon: ListFilter,     badge: "drafts" as const },
   { href: "/outreach",     label: "Outreach",  icon: Send,           badge: "replies" as const },
   { href: "/content",      label: "Content",   icon: PenLine },
   { href: "/capabilities", label: "Library",   icon: BookOpen },
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
 export function BottomNav() {
   const pathname = usePathname();
   const unread = useUnreadReplies();
+  const drafts = useDraftsToReview();
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -29,7 +31,7 @@ export function BottomNav() {
       <div className="flex items-stretch h-16">
         {NAV_ITEMS.map(({ href, label, icon: Icon, badge: rawBadge }) => {
           const active = isActive(href);
-          const badge = rawBadge === "replies" ? unread || null : rawBadge;
+          const badge = rawBadge === "replies" ? unread || null : rawBadge === "drafts" ? (drafts > 9 ? "9+" : drafts || null) : rawBadge;
           return (
             <Link
               key={href}

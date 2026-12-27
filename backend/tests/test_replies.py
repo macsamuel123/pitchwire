@@ -57,8 +57,8 @@ def _lead(db: Session, lead_id: int) -> models.Lead:
 def test_polling_twice_stores_each_message_once_M22_C1(client: TestClient, db: Session) -> None:
     lead = _sent_lead(client, db)
     fake_inbox.reply(from_email=TO, body="Sounds good", in_reply_to=_first_id(db, lead))
-    assert _poll(client) == {"fetched": 1, "matched": 1, "unmatched": 0}
-    assert _poll(client) == {"fetched": 0, "matched": 0, "unmatched": 0}
+    assert _poll(client) == {"fetched": 1, "matched": 1, "unmatched": 0, "configured": True}
+    assert _poll(client) == {"fetched": 0, "matched": 0, "unmatched": 0, "configured": True}
     assert len(_messages(db)) == 1
     assert len(_classifier_calls()) == 1
 
@@ -157,7 +157,7 @@ def test_a_reply_without_headers_matches_by_address_M22_C2(client: TestClient, d
 def test_an_unmatched_message_touches_no_lead_M22_C2(client: TestClient, db: Session) -> None:
     lead = _sent_lead(client, db)
     fake_inbox.reply(from_email="newsletter@vendor.example", body="Our December deals")
-    assert _poll(client) == {"fetched": 1, "matched": 0, "unmatched": 1}
+    assert _poll(client) == {"fetched": 1, "matched": 0, "unmatched": 1, "configured": True}
     (message,) = _messages(db)
     assert message.lead_id is None and message.category is None
     assert _classifier_calls() == []
@@ -418,3 +418,12 @@ def test_reply_text_cuts_the_quoted_thread_M22_C3() -> None:
     body = "Sure.\n\n-----Original Message-----\nFrom: Avery\nSubject: " + SUBJECT
     assert replies.reply_text(body) == "Sure."
     assert replies.reply_text("Hi\n> quoted\nmore") == "Hi"
+
+
+def test_m57_c3_polling_without_a_mailbox_says_it_is_not_set_up(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_PROVIDERS", "false")
+    for name in ("IMAP_HOST", "IMAP_USER", "IMAP_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
+    assert _poll(client) == {"fetched": 0, "matched": 0, "unmatched": 0, "configured": False}

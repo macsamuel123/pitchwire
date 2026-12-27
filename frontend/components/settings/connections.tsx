@@ -61,12 +61,10 @@ export function ConnectionCard({ connection, open = false }: { connection: Conne
   const hasSaved = connection.fields.some((f) => f.source === "saved");
   const dirty = Object.values(values).some((v) => v.trim() !== "");
 
+  // Only fields the user typed in are sent; blank ones stay as they are.
+  const changed = () => Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== ""));
   const save = useMutation({
-    mutationFn: () => {
-      // Only fields the user typed in are sent; blank ones stay as they are.
-      const changed = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== ""));
-      return api.connections.save(connection.key, changed);
-    },
+    mutationFn: () => api.connections.save(connection.key, changed()),
     onSuccess: (next) => {
       qc.setQueryData(queryKeys.connections, next);
       qc.invalidateQueries({ queryKey: queryKeys.config });
@@ -85,9 +83,20 @@ export function ConnectionCard({ connection, open = false }: { connection: Conne
     },
   });
   const test = useMutation({
-    mutationFn: () => api.connections.test(connection.key),
+    // Test checks what's saved on the server, so a key typed but not saved is saved first;
+    // otherwise Test would check the old key and blame the new one (M57).
+    mutationFn: async () => {
+      if (dirty) {
+        const next = await api.connections.save(connection.key, changed());
+        qc.setQueryData(queryKeys.connections, next);
+        qc.invalidateQueries({ queryKey: queryKeys.overview });
+        setValues({});
+        setError(null);
+      }
+      return api.connections.test(connection.key);
+    },
     onSuccess: setResult,
-    onError: (e: Error) => setResult({ ok: false, message: e.message }),
+    onError: (e: Error) => setResult({ ok: false, message: e.message.replace(/^\d+: /, "").replace(/^\{"detail":"(.*)"\}$/, "$1") }),
   });
 
   return (
@@ -167,11 +176,11 @@ export function ConnectionCard({ connection, open = false }: { connection: Conne
               <button
                 type="button"
                 onClick={() => test.mutate()}
-                disabled={test.isPending || !connection.configured}
+                disabled={test.isPending || (!connection.configured && !dirty)}
                 data-testid="connection-test"
                 className="rounded-apple-pill border border-apple-divider bg-white px-4 py-2 text-sm text-apple-ink hover:bg-apple-bg disabled:opacity-40"
               >
-                {test.isPending ? "Testing…" : "Test"}
+                {test.isPending ? "Testing…" : dirty ? "Save and test" : "Test"}
               </button>
             )}
             {hasSaved && (

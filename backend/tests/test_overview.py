@@ -107,3 +107,12 @@ def test_m30_c4_noise_gate_rules_come_from_config(client: TestClient) -> None:
     assert rules["recruiter_terms"] == list(cfg.noise_gate.recruiter_terms)
     assert rules["competitors"] == list(cfg.competitors)
     assert rules["llm_layer"]["enabled"] is cfg.noise_gate.llm_layer.enabled
+
+
+def test_m57_c2_a_set_key_is_not_called_ready_until_it_is_tested(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_PROVIDERS", "false")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    lines = {line["key"]: line for line in client.get("/overview/").json()["system"]}
+    assert lines["writer"]["detail"] == "Key set; test it in Settings → Connections"

@@ -147,7 +147,13 @@ export default function CapabilitiesPage() {
         </div>
       ) : filtered.length === 0 ? (
         <div className="apple-card p-16 text-center">
-          <p className="text-apple-subtext text-sm">No capabilities match your search.</p>
+          <p className="text-apple-subtext text-sm" data-testid="capabilities-empty">
+            {capabilities.length === 0
+              ? "No case studies yet. Add one, or load the ones in your config, so pitches have proof to cite."
+              : search
+                ? "No capabilities match your search."
+                : "Nothing of this type yet."}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
