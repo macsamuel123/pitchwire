@@ -19,7 +19,15 @@ import { sessionFor } from "@/lib/auth/server";
 export const dynamic = "force-dynamic";
 
 const FORWARDED_REQUEST_HEADERS = ["content-type", "accept"];
-const FORWARDED_RESPONSE_HEADERS = ["content-type", "content-disposition", "cache-control"];
+const FORWARDED_RESPONSE_HEADERS = [
+  "content-type",
+  "content-disposition",
+  "cache-control",
+  // M56: decks are served sandboxed; the policy must reach the browser.
+  "content-security-policy",
+  "x-content-type-options",
+  "referrer-policy",
+];
 
 // Next 15: route params arrive as a Promise.
 type Context = { params: Promise<{ path: string[] }> };

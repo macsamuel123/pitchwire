@@ -76,6 +76,8 @@ backend/
     media.py                  narration audio and a title-card video from approved scripts (M29)
     content_agent.py          the content assistant (M44): multi-turn chats with a ReAct agent whose tools only create or edit drafts
     lead_status.py            status state machine
+    guard.py, output_check.py screen untrusted input (M55); code checks on model drafts, held via guard.hold (M56)
+    html_clean.py             deck slide content cleaned to an allow-list; the page comes from prompts/deck_scaffold.j2 (M56)
     signal_detector.py, noise_gate.py, scorer.py, matcher.py
     pitch_generator.py, deck_generator.py, compliance.py, email_sender.py
     job_searcher.py, contact_finder.py, pipeline.py
