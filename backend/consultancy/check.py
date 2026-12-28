@@ -9,7 +9,13 @@ from __future__ import annotations
 import logging
 import sys
 
-from consultancy.loader import ConfigError, config_path, load_config, resolve
+from consultancy.loader import (
+    ConfigError,
+    config_path,
+    eval_label_problems,
+    load_config,
+    resolve,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -21,6 +27,10 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigError as exc:
         print(f"Config invalid:\n{exc}", file=sys.stderr)
         return 1
+    problems = eval_label_problems(config)
+    if problems:
+        print("Config invalid:\n" + "\n".join(problems), file=sys.stderr)
+        return 1
     pack = config.scoring.active()
     print(
         f"Config OK: {config.path}\n"
@@ -30,7 +40,8 @@ def main(argv: list[str] | None = None) -> int:
         f"  case studies: {len(config.case_studies)}\n"
         f"  scoring:      active pack {pack.id} ({len(pack.dimensions)} dimensions), "
         f"{len(config.scoring.packs)} packs\n"
-        f"  compliance:   regions {', '.join(config.compliance.regions)}"
+        f"  compliance:   regions {', '.join(config.compliance.regions)}\n"
+        f"  eval set:     {len(config.eval_leads)} labelled leads"
     )
     return 0
 

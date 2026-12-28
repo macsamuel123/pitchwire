@@ -220,6 +220,33 @@ class CaseStudy(Strict):
     url: NonEmpty
 
 
+class EvalLead(Strict):
+    """One labelled lead for the eval harness (M18): a fictional posting and the tier and signal
+    a good run should give it. Labels are checked against the scoring and signal config when the
+    eval runs and in ``make config-check``, so a later dashboard edit can't break the app."""
+
+    id: NonEmpty
+    company_name: NonEmpty
+    job_title: NonEmpty
+    job_description: str = ""
+    company_domain: str | None = None
+    expected_tier: NonEmpty
+    expected_signal: SignalKey
+
+
+class EvalSet(Strict):
+    items: list[EvalLead]
+
+    @model_validator(mode="after")
+    def _unique_ids(self) -> EvalSet:
+        seen: set[str] = set()
+        for lead in self.items:
+            if lead.id in seen:
+                raise ValueError(f"id {lead.id!r} is used twice")
+            seen.add(lead.id)
+        return self
+
+
 class CaseStudies(Strict):
     items: list[CaseStudy]
 

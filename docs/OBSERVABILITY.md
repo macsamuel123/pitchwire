@@ -138,3 +138,7 @@ config. If it is not listed, no Langfuse client is ever built and one WARNING is
 startup; `llm_usage` rows and every spend cap still work as normal. The same allow-list governs
 the LLM providers (`anthropic` for completions, `openai` for embeddings) and enrichment providers.
 A refused provider is logged at ERROR and nothing is sent.
+
+## Eval scores (M18)
+
+`make eval` posts two numeric scores to the trace of every eval call: `tier_match` and `signal_match` (1 when the result matches the label, 0 when not), with a comment naming the lead and the variant. Filter traces by `feature=eval` and the `cron:eval` session to compare variants in Langfuse. With the Langfuse keys unset, the eval still runs and prints the same table; nothing is sent.

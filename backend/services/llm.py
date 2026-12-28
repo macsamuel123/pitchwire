@@ -24,6 +24,8 @@ import logging
 import os
 import re
 from collections.abc import Callable, Sequence
+from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import Any, Literal
 
 import runtime
@@ -159,6 +161,17 @@ def _safe(action: Callable[[], Any]) -> Any:
         return None
 
 
+_FAILED = object()
+
+
+def _safe_or_failed(action: Callable[[], Any]) -> Any:
+    try:
+        return action()
+    except Exception:
+        logger.warning("Langfuse call failed; continuing without it", exc_info=True)
+        return _FAILED
+
+
 def _trace(
     run: budget.RunState,
     *,
@@ -169,17 +182,18 @@ def _trace(
     input_tokens: int,
     output_tokens: int,
     cost_micros: int,
-) -> None:
+) -> tuple[str | None, str | None]:
+    """Trace one call. Returns its (trace id, observation id), or Nones when tracing is off."""
     client = _get_langfuse()
     if client is None:
-        return
+        return None, None
     generation = _safe(
         lambda: client.start_generation(
             name=feature, model=model, input=mask(input_data), metadata={"feature": feature}
         )
     )
     if generation is None:
-        return
+        return None, None
     _safe(
         lambda: generation.update_trace(
             name=run.name,
@@ -199,6 +213,45 @@ def _trace(
         )
     )
     _safe(generation.end)
+    return getattr(generation, "trace_id", None), getattr(generation, "id", None)
+
+
+@dataclass(frozen=True)
+class CallRecord:
+    """What the last completion in this context cost and where it was traced (M18)."""
+
+    feature: str
+    model: str
+    cost_micros: int
+    trace_id: str | None
+    observation_id: str | None
+
+
+_last_call: ContextVar[CallRecord | None] = ContextVar("pitchwire_last_call", default=None)
+
+
+def last_call() -> CallRecord | None:
+    return _last_call.get()
+
+
+def post_score(call: CallRecord, name: str, value: float, comment: str | None = None) -> bool:
+    """Attach a numeric score to ``call``'s trace in Langfuse (M18). Returns False, and does
+    nothing, when tracing is off or the call wasn't traced; a Langfuse error is logged, never
+    raised. The comment is masked like every other traced string."""
+    client = _get_langfuse()
+    if client is None or call.trace_id is None:
+        return False
+    result = _safe_or_failed(
+        lambda: client.create_score(
+            name=name,
+            value=float(value),
+            trace_id=call.trace_id,
+            observation_id=call.observation_id,
+            data_type="NUMERIC",
+            comment=mask(comment) if comment else None,
+        )
+    )
+    return result is not _FAILED
 
 
 def flush() -> None:
@@ -311,15 +364,21 @@ def complete(
     tier: ModelTier = "default",
     system: str | None = None,
     untrusted: Sequence[str] = (),
+    model: str | None = None,
 ) -> str:
     """One routed, screened, capped, recorded and traced completion. Returns the text.
 
     ``untrusted`` is text from outside (a posting, a reply, a web page) that the prompt
-    contains; it is screened along with every ``<<<DATA`` block before anything is sent."""
+    contains; it is screened along with every ``<<<DATA`` block before anything is sent.
+    ``model`` skips routing and uses that model (the eval harness compares models, M18); an
+    unknown model is priced at the most expensive entry, so the caps still hold."""
     providers.ensure_allowed(COMPLETION_PROVIDER, "llm")
     prompt_chars = len(prompt) + len(system or "")
     route = model_router.choose(feature, tier, prompt_chars)
-    model = model_for(route.tier)
+    if model:
+        route = model_router.Route(route.tier, model_router.CALLER)
+    else:
+        model = model_for(route.tier)
     run = budget.check_llm_budget(pricing.estimate_complete_micros(model, prompt_chars, max_tokens))
     guard.check(feature, prompt, untrusted, session_id=run.session_id)
     if runtime.fake_providers():
@@ -341,7 +400,7 @@ def complete(
         tier=route.tier,
         route_reason=route.reason,
     )
-    _trace(
+    trace_id, observation_id = _trace(
         run,
         feature=feature,
         model=model,
@@ -351,6 +410,7 @@ def complete(
         output_tokens=output_tokens,
         cost_micros=cost,
     )
+    _last_call.set(CallRecord(feature, model, cost, trace_id, observation_id))
     return text.strip()
 
 

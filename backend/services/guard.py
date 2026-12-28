@@ -10,7 +10,7 @@ it (masked, 300 characters at most), and ``UnsafeInput`` is raised, so the step 
 with the reason. A person then allows that exact text (by SHA-256) or keeps it out.
 
 The patterns are deterministic and cheap on purpose: they run on every call, cost nothing, and
-``make eval`` reports their catch rate and false alarms on a labelled set.
+``make eval-guard`` reports their catch rate and false alarms on a labelled set.
 """
 
 from __future__ import annotations

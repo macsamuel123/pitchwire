@@ -70,7 +70,7 @@ class FakeLLM:
             text = self.scripts[feature].pop(0)
         elif feature in self.overrides:
             text = self.overrides[feature]
-        elif feature == "scoring":
+        elif feature in ("scoring", "eval"):
             text = _scoring_reply(prompt)
         elif feature == "research":
             text = _research_reply(prompt)
