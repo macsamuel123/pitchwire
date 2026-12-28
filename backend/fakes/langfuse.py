@@ -13,6 +13,8 @@ class FakeGeneration:
     updates: list[dict[str, Any]] = field(default_factory=list)
     trace_updates: list[dict[str, Any]] = field(default_factory=list)
     ended: bool = False
+    trace_id: str = ""
+    id: str = ""
 
     def update(self, **kwargs: Any) -> FakeGeneration:
         self.updates.append(kwargs)
@@ -30,12 +32,17 @@ class FakeGeneration:
 @dataclass
 class FakeLangfuse:
     generations: list[FakeGeneration] = field(default_factory=list)
+    scores: list[dict[str, Any]] = field(default_factory=list)
     flushes: int = 0
 
     def start_generation(self, **kwargs: Any) -> FakeGeneration:
-        generation = FakeGeneration(client=self, start=kwargs)
+        n = len(self.generations) + 1
+        generation = FakeGeneration(client=self, start=kwargs, trace_id=f"trace-{n}", id=f"obs-{n}")
         self.generations.append(generation)
         return generation
+
+    def create_score(self, **kwargs: Any) -> None:
+        self.scores.append(kwargs)
 
     def flush(self) -> None:
         self.flushes += 1

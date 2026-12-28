@@ -13,7 +13,7 @@ import json
 import logging
 import os
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -22,7 +22,17 @@ from jinja2 import Environment, TemplateSyntaxError, meta
 from pydantic import BaseModel, ValidationError
 
 import tenancy
-from consultancy.schema import CaseStudies, CaseStudy, Company, Compliance, Pack, Scoring, Signals
+from consultancy.schema import (
+    CaseStudies,
+    CaseStudy,
+    Company,
+    Compliance,
+    EvalLead,
+    EvalSet,
+    Pack,
+    Scoring,
+    Signals,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +42,7 @@ COLOR_TOKENS_FILE = REPO_ROOT / "shared" / "color-tokens.json"
 
 COMPANY_FILE = "company.yaml"
 CASE_STUDIES_FILE = "case_studies.json"
+EVAL_FILE = "eval/leads.jsonl"  # optional (M18)
 SIGNALS_FILE = "signals.yaml"
 SCORING_FILE = "scoring.yaml"
 COMPLIANCE_FILE = "compliance.yaml"
@@ -54,6 +65,7 @@ class ConsultancyConfig:
     signals: Signals
     scoring: Scoring
     compliance: Compliance
+    eval_leads: list[EvalLead] = field(default_factory=list)  # M18; empty without the file
 
 
 M = TypeVar("M", bound=BaseModel)
@@ -163,6 +175,7 @@ def load_config(
         signals=signals,
         scoring=scoring,
         compliance=compliance,
+        eval_leads=_parse_eval(folder),
     )
 
 
@@ -197,6 +210,45 @@ def _parse(folder: Path, name: str, model: type[M], override: dict[str, Any] | N
         return model.model_validate(data)
     except ValidationError as exc:
         raise ConfigError(_format(name, exc)) from None
+
+
+def _parse_eval(folder: Path) -> list[EvalLead]:
+    """``eval/leads.jsonl``: one JSON object per line, blank lines skipped. Optional."""
+    file = folder / EVAL_FILE
+    if not file.is_file():
+        return []
+    rows: list[Any] = []
+    for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError as exc:
+            raise ConfigError(f"{EVAL_FILE}: line {number}: not valid JSON: {exc.msg}") from None
+    try:
+        return EvalSet.model_validate({"items": rows}).items
+    except ValidationError as exc:
+        raise ConfigError(_format(EVAL_FILE, exc)) from None
+
+
+def eval_label_problems(config: ConsultancyConfig) -> list[str]:
+    """Labels in the eval set that the current config can't produce (M18): a tier that isn't in
+    the active pack, or a signal key that isn't a category."""
+    tiers = {t.label for t in config.scoring.active().tiers}
+    keys = {c.key for c in config.signals.categories} | {config.signals.fallback_category}
+    problems = []
+    for lead in config.eval_leads:
+        if lead.expected_tier not in tiers:
+            problems.append(
+                f"{EVAL_FILE}: {lead.id}: expected_tier {lead.expected_tier!r} is not a tier of "
+                f"the active pack ({', '.join(sorted(tiers))})"
+            )
+        if lead.expected_signal not in keys:
+            problems.append(
+                f"{EVAL_FILE}: {lead.id}: expected_signal {lead.expected_signal!r} is not a "
+                f"signal category ({', '.join(sorted(keys))})"
+            )
+    return problems
 
 
 def _format(name: str, exc: ValidationError) -> str:

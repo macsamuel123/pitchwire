@@ -1,0 +1,32 @@
+{# Eval variant (M18): a stricter reading of the same rubrics. Run it with
+   make eval VARIANTS=default,strict #}
+Score {{ lead.company_name }} as a prospect for {{ company.name }}, using the "{{ pack.name }}" framework.
+
+== The prospect ==
+Company: {{ lead.company_name }}
+{% if job.title %}Role they are hiring for: {{ job.title }}
+{% endif %}{% if job.tech_stack %}
+Tools mentioned: {{ job.tech_stack | join(", ") }}
+{% endif %}
+Problem detected: {{ lead.pain_point_summary or "not identified yet" }}
+{% if job.description %}
+
+Job description:
+{{ job.description }}
+{% endif %}
+
+== How to score ==
+Score each dimension as a whole number from {{ pack.scale.min }} (lowest) to {{ pack.scale.max }} (highest), judging only from the evidence above. Be strict: give the top two scores only when the posting states the evidence in plain words, and score anything the posting doesn't mention at the bottom of the scale.
+
+{% for item in rubrics %}
+{{ loop.index }}. {{ item.label }} (key "{{ item.key }}")
+{{ item.rubric }}
+
+{% endfor %}
+Return only this JSON object, with one whole number per key and nothing else:
+{
+{% for item in rubrics %}
+  "{{ item.key }}": <score {{ pack.scale.min }}-{{ pack.scale.max }}>{% if not loop.last %},{% endif %}
+
+{% endfor %}
+}

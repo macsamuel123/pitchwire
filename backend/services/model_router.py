@@ -25,6 +25,7 @@ PINNED = "feature setting"
 PERSON_FACING = "writes text a person sends"
 LONG_INPUT = "long input"
 AS_ASKED = "feature default"
+CALLER = "model set by caller"  # the eval harness compares named models (M18)
 
 
 @dataclass(frozen=True)

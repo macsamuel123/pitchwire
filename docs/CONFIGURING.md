@@ -225,7 +225,7 @@ To automate the import, open **Import post engagers → Automate it with Trigify
 | `guard` → `enabled` | `true` | Screen untrusted text (job posts, replies, news, web pages, engager lists, and every data block in a prompt) for prompt-injection attempts before any model sees it. |
 | `guard` → `block_score` | `3` | The score at which text is held. Each known pattern adds 2 or 3 (asking to ignore instructions, asking for the system prompt, role markers, breaking out of the data block, hidden characters, exfiltration links, jailbreak phrases). |
 
-Held text never reaches a model: the step shows as failed with the reason, and the item waits on the Spend page under **Security screen**, where a person lets that exact text through or keeps it out. The Spend page also shows how calls were routed. `make eval` prints the screen's catch rate and false alarms on a labelled set.
+Held text never reaches a model: the step shows as failed with the reason, and the item waits on the Spend page under **Security screen**, where a person lets that exact text through or keeps it out. The Spend page also shows how calls were routed. `make eval-guard` prints the screen's catch rate and false alarms on a labelled set.
 
 ## scoring.yaml
 
@@ -272,6 +272,24 @@ Each rule has an `id`, a `type` and, for some types, `params`. The `id` is yours
 | `require_verified_email` | `allow` | The address was verified in the last 30 days with a result in `allow`: `valid`, optionally `accept_all`. `invalid` and `unknown` never pass. |
 
 ---
+
+## eval/leads.jsonl (optional)
+
+A small labelled set for `make eval` (M18): one JSON object per line, each a fictional posting with the tier and signal a good run should give it. Without the file the eval has nothing to run and says so; the rest of the app doesn't use it.
+
+| Field | Required | What it is |
+|---|---|---|
+| `id` | yes | Unique within the file, used in the output and in Langfuse comments |
+| `company_name` | yes | The prospect |
+| `job_title` | yes | The posting's title |
+| `job_description` | no | The posting's text; the scorer and the signal classifier both read it |
+| `company_domain` | no | Use `*.example` domains in shared configs |
+| `expected_tier` | yes | A tier label of the active scoring pack |
+| `expected_signal` | yes | A signal category key (or the fallback) |
+
+The schema checks each line's shape when the config loads. Whether the labels exist in the current config (the active pack's tiers, the signal keys) is checked by `make config-check` and again when `make eval` starts, so changing the scoring pack in the dashboard can't stop the app from loading.
+
+`make eval MODELS=a,b VARIANTS=default,strict` scores every lead with every model and scoring-prompt variant (`default` is the pipeline's `scoring.j2`; `strict` is `scoring_strict.j2`; add `scoring_<name>.j2` for your own). It prints tier accuracy, signal accuracy, failed replies and cost per lead for each pair, and posts `tier_match` and `signal_match` scores to each call's Langfuse trace. All calls run as feature `eval` inside one `cron:eval` run under the normal spend caps; with real keys it costs real money, so start with `LIMIT=3`. Signals come from the keyword classifier, so signal accuracy is the same for every variant; a miss there means a label or a category's keywords need a look.
 
 ## demo_seed.json (optional)
 

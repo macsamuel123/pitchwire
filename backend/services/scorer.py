@@ -54,7 +54,7 @@ def set_stage(db: Session, lead_id: int, stage: str, status: str, error: str | N
     db.commit()
 
 
-def build_prompt(lead: models.Lead, pack: Pack) -> str:
+def build_prompt(lead: models.Lead, pack: Pack, template: str = "scoring.j2") -> str:
     variables = template_variables(LeadContext.from_lead(lead), [])
     variables["job"]["description"] = (lead.raw_jd or "")[:JOB_DESCRIPTION_CHARS]
     rubrics = [
@@ -65,7 +65,7 @@ def build_prompt(lead: models.Lead, pack: Pack) -> str:
         }
         for d in pack.dimensions
     ]
-    return prompts.render("scoring.j2", pack=pack, rubrics=rubrics, **variables)
+    return prompts.render(template, pack=pack, rubrics=rubrics, **variables)
 
 
 def parse_reply(raw: str, pack: Pack) -> dict[str, int]:

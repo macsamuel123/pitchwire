@@ -30,6 +30,11 @@ def _environment() -> Environment:
     )
 
 
+def templates() -> list[str]:
+    """Every template file name in backend/prompts/ (the eval harness checks variants, M18)."""
+    return list(_environment().list_templates())
+
+
 def render(name: str, **variables: Any) -> str:
     """Render ``backend/prompts/<name>`` with the given variables."""
     return _environment().get_template(name).render(**variables).strip()

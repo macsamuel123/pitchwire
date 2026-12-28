@@ -40,7 +40,8 @@ The stack is kept from the existing repo and is deliberately boring:
   - `make seed`: loads the case studies from config.
   - `make config-check`: validates the folder named by `CONSULTANCY_CONFIG`.
   - `make cost`: prints spend today, over the last 7 days and by feature.
-  - `make eval`: runs the eval harness (M18).
+  - `make eval`: runs the eval harness (M18): `MODELS=a,b VARIANTS=default,strict LIMIT=N`.
+  - `make eval-guard`: the security screen's catch rate and false alarms (M55).
 
 ## Architecture
 ```
@@ -82,7 +83,7 @@ backend/
     pitch_generator.py, deck_generator.py, compliance.py, email_sender.py
     job_searcher.py, contact_finder.py, pipeline.py
   fakes/                      deterministic LLM, embeddings, Langfuse, job-board, enrichment and SMTP fakes (tests + FAKE_PROVIDERS)
-  cli/                        cost.py, eval.py
+  cli/                        cost.py, eval.py (M18 eval harness; logic in services/eval_harness.py), guard_eval.py (M55)
   alembic/versions/           every schema change
   tests/                      pytest; conftest.py (db, client, postgres, config, config_override); fixtures/configs/ (acme_legal_ops, broken_*); vendor_terms.txt
 frontend/

@@ -1,4 +1,4 @@
-"""``make eval``: how well the security screen (M55) separates attacks from normal text.
+"""``make eval-guard``: how well the security screen (M55) separates attacks from normal text.
 
 Reads a JSONL file of ``{"text": ..., "malicious": true|false}`` (default:
 ``tests/fixtures/guard/cases.jsonl``) and prints the catch rate (attacks held), the false-alarm
