@@ -287,7 +287,7 @@ A small labelled set for `make eval` (M18): one JSON object per line, each a fic
 | `expected_tier` | yes | A tier label of the active scoring pack |
 | `expected_signal` | yes | A signal category key (or the fallback) |
 
-The schema checks each line's shape when the config loads. Whether the labels exist in the current config (the active pack's tiers, the signal keys) is checked by `make config-check` and again when `make eval` starts, so changing the scoring pack in the dashboard can't stop the app from loading.
+The schema checks each line's shape when the config loads, and rejects a repeated `id` or the same posting (company and job title) under two ids, which would count twice and skew accuracy. Whether the labels exist in the current config (the active pack's tiers, the signal keys) is checked by `make config-check` and again when `make eval` starts, so changing the scoring pack in the dashboard can't stop the app from loading.
 
 `make eval MODELS=a,b VARIANTS=default,strict` scores every lead with every model and scoring-prompt variant (`default` is the pipeline's `scoring.j2`; `strict` is `scoring_strict.j2`; add `scoring_<name>.j2` for your own). It prints tier accuracy, signal accuracy, failed replies and cost per lead for each pair, and posts `tier_match` and `signal_match` scores to each call's Langfuse trace. All calls run as feature `eval` inside one `cron:eval` run under the normal spend caps; with real keys it costs real money, so start with `LIMIT=3`. Signals come from the keyword classifier, so signal accuracy is the same for every variant; a miss there means a label or a category's keywords need a look.
 

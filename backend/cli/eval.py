@@ -20,7 +20,7 @@ import argparse
 import logging
 import sys
 
-from consultancy.loader import ConfigError
+from consultancy.loader import ConfigError, get_config
 from services import budget, eval_harness, llm
 
 RUN_NAME = "cron:eval"
@@ -51,6 +51,12 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
     args = parse(sys.argv[1:] if argv is None else argv)
     models_ = args.models or [llm.model_for("fast")]
+    try:
+        # Check before opening the run, so a config mistake leaves no empty run behind.
+        eval_harness.check(get_config(), args.variants)
+    except (eval_harness.EvalError, ConfigError) as exc:
+        print(f"Eval can't start:\n{exc}", file=sys.stderr)
+        return 1
     try:
         with budget.run_scope(RUN_NAME) as run:
             print(f"Eval run {run.run_id} ({run.session_id})")
