@@ -31,7 +31,7 @@ from typing import Any, Literal
 import runtime
 from fakes.llm import fake_embeddings, fake_llm
 from services import budget, credentials, guard, model_router, pricing, providers
-from services.errors import ProviderError
+from services.errors import ProviderError, ProviderUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -294,12 +294,28 @@ def check_key(provider: str) -> tuple[bool, str]:
     return True, "Connected."
 
 
+_REFUSED = ("AuthenticationError", "PermissionDeniedError")
+_UNREACHABLE = ("APIConnectionError", "APITimeoutError", "ConnectError", "ConnectTimeout")
+
+
+def _call_failed(provider: str, error: str) -> ProviderError:
+    """The error for a failed call, from the SDK error's class name only (no provider text).
+    A refused key or no connection is ProviderUnavailable: the next call would fail too."""
+    if error in _REFUSED:
+        return ProviderUnavailable(
+            f"{provider} refused the key. Check it in Settings → Connections."
+        )
+    if error in _UNREACHABLE:
+        return ProviderUnavailable(f"Couldn't reach {provider} from the server.")
+    return ProviderError(f"{provider} call failed ({error}).")
+
+
 def key_check_message(error: str) -> str:
     """What a failed key check means, from the SDK error's class name. The error text itself
     is never shown, so nothing from the provider's response reaches the browser."""
-    if error in ("AuthenticationError", "PermissionDeniedError"):
+    if error in _REFUSED:
         return "The key was refused. Check it was copied whole, or make a new one."
-    if error in ("APIConnectionError", "APITimeoutError", "ConnectError", "ConnectTimeout"):
+    if error in _UNREACHABLE:
         return "Couldn't reach the provider from the server. Try again in a minute."
     if error == "RateLimitError":
         return "The provider is rate-limiting this key. Wait a minute and test again."
@@ -336,19 +352,27 @@ def _anthropic_complete(
     }
     if system:
         kwargs["system"] = system
+    if not credentials.get("ANTHROPIC_API_KEY"):
+        raise ProviderUnavailable(
+            "No Anthropic key is set. Add it in Settings → Connections, or set ANTHROPIC_API_KEY."
+        )
     try:
         message = _anthropic().messages.create(**kwargs)
     except Exception as exc:
-        raise ProviderError(f"LLM call failed: {type(exc).__name__}") from exc
+        raise _call_failed("Anthropic", type(exc).__name__) from exc
     text = "".join(getattr(block, "text", "") for block in message.content)
     return text, int(message.usage.input_tokens), int(message.usage.output_tokens)
 
 
 def _openai_embed(*, model: str, texts: list[str]) -> tuple[list[list[float]], int]:
+    if not credentials.get("OPENAI_API_KEY"):
+        raise ProviderUnavailable(
+            "No OpenAI key is set. Add it in Settings → Connections, or set OPENAI_API_KEY."
+        )
     try:
         response = _openai().embeddings.create(input=texts, model=model, dimensions=EMBEDDING_DIMS)
     except Exception as exc:
-        raise ProviderError(f"Embedding call failed: {type(exc).__name__}") from exc
+        raise _call_failed("OpenAI", type(exc).__name__) from exc
     vectors = [list(item.embedding) for item in response.data]
     return vectors, int(response.usage.prompt_tokens)
 

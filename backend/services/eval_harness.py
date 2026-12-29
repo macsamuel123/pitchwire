@@ -21,7 +21,7 @@ import models
 from consultancy.loader import ConsultancyConfig, eval_label_problems, get_config
 from consultancy.schema import EvalLead
 from services import budget, llm, prompts, scorer, signal_detector
-from services.errors import ProviderError
+from services.errors import ProviderError, ProviderUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +127,8 @@ def run_lead(item: EvalLead, model: str, variant: str, config: ConsultancyConfig
             model=model,
         )
         tier = scorer.tier_for(scorer.total_for(scorer.parse_reply(raw, pack), pack), pack)
+    except ProviderUnavailable:
+        raise  # no key, a refused key or no connection: every other lead would fail too (M58)
     except (scorer.ScoringError, ProviderError) as exc:
         logger.warning("Eval lead %s failed on %s/%s: %s", item.id, model, variant, exc)
     call = llm.last_call()
@@ -141,8 +143,9 @@ def run_lead(item: EvalLead, model: str, variant: str, config: ConsultancyConfig
 
 def run(models_: list[str], variants: list[str], limit: int | None = None) -> list[VariantResult]:
     """Every lead through every (model, variant). Needs a run scope. A tripped cap
-    (``budget.BudgetExceeded``) or Ctrl-C (``KeyboardInterrupt``) is re-raised with the results
-    so far on ``exc.partial``; the run scope marks the run ``budget_exceeded`` or ``failed``."""
+    (``budget.BudgetExceeded``), a provider that can't be used (``ProviderUnavailable``) or
+    Ctrl-C (``KeyboardInterrupt``) is re-raised with the results so far on ``exc.partial``;
+    the run scope marks the run ``budget_exceeded`` or ``failed``."""
     config = get_config()
     check(config, variants)
     leads = config.eval_leads[:limit] if limit else config.eval_leads
@@ -154,7 +157,7 @@ def run(models_: list[str], variants: list[str], limit: int | None = None) -> li
                 results.append(current)
                 for item in leads:
                     current.leads.append(run_lead(item, model, variant, config))
-    except (budget.BudgetExceeded, KeyboardInterrupt) as exc:
+    except (budget.BudgetExceeded, ProviderUnavailable, KeyboardInterrupt) as exc:
         setattr(exc, "partial", results)  # noqa: B010 -- read back by cli.eval
         raise
     return results

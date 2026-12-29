@@ -812,6 +812,12 @@ Owner request, Dec 27, 2026, after every page of the live deployment was checked
 - [x] M57-C5: Wording that still said keys live in the server environment (Settings, the company form, the job sources, the last setup step) points to Connections; Settings tabs also follow a link to another tab.
 - [x] M57-C6: Escape closes a modal (checked: it already did; a test now covers it). The Signals header buttons no longer squash, and the empty Library says how to add case studies.
 
+## M58: Current Anthropic SDK and clear provider errors
+Owner's first real eval run, Dec 28, 2026: every call failed with a bare `TypeError`.
+- [x] M58-C1: The Anthropic SDK moves from 0.28 to 2.25. The old one had no models resource, so Settings → Connections → Test failed for every key and looked like a refused key; it also broke on Python 3.14. A test checks that the installed SDK can list models.
+- [x] M58-C2: A missing key says "No Anthropic key is set…" (or OpenAI) before any call. A refused key or no connection raises `ProviderUnavailable` with a plain reason; any other failure names the error type only, never the provider's text.
+- [x] M58-C3: The eval stops at the first `ProviderUnavailable` (exit code 3) instead of failing every lead with the same warning.
+
 ## M52: CRM sync and booking (built with the owner, step by step)
 ui: true
 The owner wants to build this one hands-on to learn it, so it is paired: each step is explained and the owner writes or runs it, with a "try to break it" check after each.

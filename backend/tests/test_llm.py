@@ -145,3 +145,64 @@ def test_failing_langfuse_never_breaks_a_call_M2_C4(
             llm.flush()
     assert text == "Fake pitch response."
     assert any(record.levelno == logging.WARNING for record in caplog.records)
+
+
+# ── M58: the Anthropic SDK and clear provider errors ─────────────────────────
+
+
+def test_m58_c1_the_installed_sdk_can_list_models_for_the_key_test() -> None:
+    """The key test lists models; the SDK pinned before M58 had no models resource, so every
+    Test press failed and looked like a refused key."""
+    import anthropic
+
+    client = anthropic.Anthropic(api_key="sk-ant-test")
+    assert callable(getattr(getattr(client, "models", None), "list", None))
+
+
+def _real_providers(monkeypatch: pytest.MonkeyPatch, key: str | None) -> None:
+    monkeypatch.setenv("FAKE_PROVIDERS", "false")
+    if key is None:
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    else:
+        monkeypatch.setenv("ANTHROPIC_API_KEY", key)
+
+
+def test_m58_c2_a_missing_key_says_so_and_calls_nothing(
+    db_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from services.errors import ProviderUnavailable
+
+    _real_providers(monkeypatch, None)
+    monkeypatch.setattr(llm, "_anthropic", lambda: pytest.fail("the SDK must not be called"))
+    with budget.run_scope("api:test"), pytest.raises(ProviderUnavailable, match="No Anthropic key"):
+        llm.complete("pitch", "hi", max_tokens=10)
+
+
+@pytest.mark.parametrize(
+    ("error", "kind", "message"),
+    [
+        ("AuthenticationError", "unavailable", "Anthropic refused the key"),
+        ("APIConnectionError", "unavailable", "Couldn't reach Anthropic"),
+        ("InternalServerError", "error", "Anthropic call failed (InternalServerError)"),
+    ],
+)
+def test_m58_c2_a_failed_call_says_why_from_the_error_type_only(
+    db_engine: Engine, monkeypatch: pytest.MonkeyPatch, error: str, kind: str, message: str
+) -> None:
+    from services.errors import ProviderError, ProviderUnavailable
+
+    raised = type(error, (Exception,), {})
+
+    class _Client:
+        class messages:  # noqa: N801
+            @staticmethod
+            def create(**kwargs: object) -> None:
+                raise raised("provider text with sk-ant-secret")
+
+    _real_providers(monkeypatch, "sk-ant-test")
+    monkeypatch.setattr(llm, "_anthropic", lambda: _Client())
+    with budget.run_scope("api:test"), pytest.raises(ProviderError) as caught:
+        llm.complete("pitch", "hi", max_tokens=10)
+    assert str(caught.value).startswith(message)
+    assert isinstance(caught.value, ProviderUnavailable) is (kind == "unavailable")
+    assert "sk-ant" not in str(caught.value)
