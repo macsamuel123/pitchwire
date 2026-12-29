@@ -818,6 +818,11 @@ Owner's first real eval run, Dec 28, 2026: every call failed with a bare `TypeEr
 - [x] M58-C2: A missing key says "No Anthropic key is set…" (or OpenAI) before any call. A refused key or no connection raises `ProviderUnavailable` with a plain reason; any other failure names the error type only, never the provider's text.
 - [x] M58-C3: The eval stops at the first `ProviderUnavailable` (exit code 3) instead of failing every lead with the same warning.
 
+## M59: The same job under another link is a duplicate
+Found on the first live search, Dec 28, 2026: one Adzuna job showed up as two leads because the board listed it under two links.
+- [x] M59-C1: Within a search, a posting with the same company (legal suffixes and punctuation ignored) and job title (case, spacing and punctuation ignored) as one already seen is a duplicate, whatever its link. A different title at the same company is still a new lead.
+- [x] M59-C2: Across searches, a lead for the same company and title made in the last 30 days, in any status (so a rejected job doesn't come back), makes the posting a duplicate; after 30 days it is a new lead.
+
 ## M52: CRM sync and booking (built with the owner, step by step)
 ui: true
 The owner wants to build this one hands-on to learn it, so it is paired: each step is explained and the owner writes or runs it, with a "try to break it" check after each.
