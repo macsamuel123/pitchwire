@@ -11,7 +11,8 @@ shows tier accuracy, signal accuracy, failed replies and cost per lead for each 
 are posted to each call's Langfuse trace when tracing is on.
 
 Exit codes: 0 done, 1 the eval couldn't start (config or variant problem), 2 a spend cap
-stopped it, 130 stopped with Ctrl-C. When stopped, the table shows the leads that finished.
+stopped it, 3 the model provider can't be used (no key, a refused key, no connection), 130
+stopped with Ctrl-C. When stopped, the table shows the leads that finished.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import sys
 
 from consultancy.loader import ConfigError, get_config
 from services import budget, eval_harness, llm
+from services.errors import ProviderUnavailable
 
 RUN_NAME = "cron:eval"
 
@@ -69,6 +71,10 @@ def main(argv: list[str] | None = None) -> int:
         print(eval_harness.report(partial))
         print(f"Stopped: the {exc.cap} cap was reached. The rows above are what finished.")
         return 2
+    except ProviderUnavailable as exc:
+        print(eval_harness.report(getattr(exc, "partial", [])))
+        print(f"Stopped: {exc}")
+        return 3
     except KeyboardInterrupt as exc:
         print(eval_harness.report(getattr(exc, "partial", [])))
         print("Stopped by Ctrl-C. The rows above are what finished; the run is marked failed.")

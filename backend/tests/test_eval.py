@@ -334,3 +334,17 @@ def test_m18_c3_a_score_is_skipped_when_the_call_was_not_traced() -> None:
     call = llm.CallRecord("eval", "m", 0, trace_id=None, observation_id=None)
     llm.set_langfuse_client(FakeLangfuse())
     assert llm.post_score(call, "tier_match", 1.0) is False
+
+
+def test_m58_c3_the_eval_stops_at_the_first_missing_key(
+    acme: Any, db: Session, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Found running it for real: with no key, every lead failed with the same warning."""
+    monkeypatch.setenv("FAKE_PROVIDERS", "false")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    code, out = _run(capsys, "--models", "model-a", "--prompt-variant", "default,strict")
+    assert code == 3
+    assert "Stopped: No Anthropic key is set" in out
+    assert out.count("WARNING") == 0
+    run = db.scalars(select(models.Run).where(models.Run.name == "cron:eval")).one()
+    assert run.status == "failed"

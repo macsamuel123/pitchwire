@@ -5,6 +5,12 @@ class ProviderError(Exception):
     """An external provider (LLM, job board, enrichment, SMTP) failed. Maps to HTTP 502."""
 
 
+class ProviderUnavailable(ProviderError):
+    """The provider can't be used at all right now: no key, a refused key, or no connection
+    (M58). Every later call would fail the same way, so batch work (the eval) stops at the
+    first one. A ProviderError, so everything that shows a failed step shows this one too."""
+
+
 class UnsafeInput(ProviderError):
     """The security screen held untrusted text before it reached a model (M55). Maps to 409.
     A ProviderError, so every place that already shows a failed AI step shows this one too."""
