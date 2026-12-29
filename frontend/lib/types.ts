@@ -188,6 +188,37 @@ export interface Reply {
   read_at: string | null;
 }
 
+/** A tracked conversation after a lead is sent (M61). Lives on the Outreach inbox. */
+export type ConversationStage =
+  | "sent"
+  | "replied"
+  | "in_conversation"
+  | "meeting_booked"
+  | "won"
+  | "lost"
+  | "no_reply";
+
+export interface ConversationMessage {
+  id: number;
+  direction: "out" | "in"; // out = from you, in = from the lead
+  author: string;
+  body: string;
+  at: string;
+}
+
+export interface Conversation {
+  lead_id: number;
+  company_name: string;
+  contact_name: string | null;
+  contact_email: string | null;
+  stage: ConversationStage;
+  /** A reply drafted for a hot lead, waiting for your approval; null when none is waiting. */
+  draft_reply: string | null;
+  last_message_at: string;
+  last_message_snippet: string;
+  thread: ConversationMessage[];
+}
+
 export interface InboxPollResult {
   fetched: number;
   matched: number;

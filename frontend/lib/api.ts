@@ -8,6 +8,7 @@ import type {
   SpendSummary,
   ScraperRun,
   ScraperStatus,
+  Conversation,
   SearchQueries,
   WebLanes,
   NoiseGateLogEntry,
@@ -249,6 +250,25 @@ export const liveApi = {
   },
 
   // ── Outreach ──────────────────────────────────────────────────────────────
+
+  conversations: {
+    list: (): Promise<Conversation[]> => request("/outreach/conversations"),
+
+    get: (leadId: number): Promise<Conversation> =>
+      request(`/outreach/conversations/${leadId}`),
+
+    approveReply: (leadId: number, body: string): Promise<Conversation> =>
+      request(`/outreach/conversations/${leadId}/reply`, {
+        method: "POST",
+        body: JSON.stringify({ body }),
+      }),
+
+    setStage: (leadId: number, stage: string): Promise<Conversation> =>
+      request(`/outreach/conversations/${leadId}/stage`, {
+        method: "POST",
+        body: JSON.stringify({ stage }),
+      }),
+  },
 
   outreach: {
     list: (): Promise<OutreachWithLead[]> =>

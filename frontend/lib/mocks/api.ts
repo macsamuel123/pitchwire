@@ -35,6 +35,7 @@ import { accentHex } from "../signal-colors";
 import { emptyRefs, mockAgent } from "./agent";
 import { MOCK_SIGNALS, warmthOf } from "./signals";
 import { parseEngagers } from "./engagers";
+import { MOCK_CONVERSATIONS } from "./conversations";
 
 const MOCK_QUERIES = ["supply chain analyst", "demand planner", "warehouse operations analyst"];
 
@@ -58,6 +59,7 @@ let queries: string[] = [...MOCK_QUERIES];
 const decks: PitchDeck[] = [];
 let followups: FollowupDraft[] = structuredClone(MOCK_FOLLOWUPS);
 let replies: Reply[] = structuredClone(MOCK_REPLIES);
+let conversations = structuredClone(MOCK_CONVERSATIONS);
 let research: Record<number, ResearchBrief> = structuredClone(MOCK_RESEARCH);
 let content: ContentPost[] = structuredClone(MOCK_CONTENT);
 let chats: Chat[] = [];
@@ -81,6 +83,7 @@ export function resetMocks(): void {
   decks.length = 0;
   followups = structuredClone(MOCK_FOLLOWUPS);
   replies = structuredClone(MOCK_REPLIES);
+  conversations = structuredClone(MOCK_CONVERSATIONS);
   research = structuredClone(MOCK_RESEARCH);
   content = structuredClone(MOCK_CONTENT);
   chats = [];
@@ -510,6 +513,29 @@ export const mockApi: Api = {
           { key: "inbox", label: "Reply inbox", state: "ok", detail: "Checked every 15 minutes" },
         ],
       });
+    },
+  },
+
+  conversations: {
+    list: async () => resolve(conversations),
+    get: async (leadId: number) =>
+      resolve(conversations.find((c) => c.lead_id === leadId) ?? conversations[0]),
+    approveReply: async (leadId: number, body: string) => {
+      const convo = conversations.find((c) => c.lead_id === leadId)!;
+      convo.thread = [
+        ...convo.thread,
+        { id: convo.thread.length + 1, direction: "out", author: "Fortune", body, at: now() },
+      ];
+      convo.draft_reply = null;
+      convo.stage = "in_conversation";
+      convo.last_message_snippet = body.split("\n")[0];
+      convo.last_message_at = now();
+      return resolve(convo);
+    },
+    setStage: async (leadId: number, stage: string) => {
+      const convo = conversations.find((c) => c.lead_id === leadId)!;
+      convo.stage = stage as typeof convo.stage;
+      return resolve(convo);
     },
   },
 
