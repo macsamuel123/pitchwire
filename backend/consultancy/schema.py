@@ -361,6 +361,34 @@ class BuyingSignals(Strict):
         return value if isinstance(value, SignalKind) else SignalKind(enabled=False)
 
 
+class WebLane(Strict):
+    """One web search lane (M60): queries run through web search, whose results a model turns
+    into leads. ``engagement`` says what kind of lead it is: a contract role to apply for or a
+    company to reach out to."""
+
+    key: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$", max_length=64)]
+    label: NonEmpty
+    engagement: Literal["contract", "outreach"]
+    queries: list[NonEmpty] = Field(min_length=1)
+    max_age_days: int = Field(default=10, ge=1, le=90)
+    brief: str = ""  # what counts as a good lead for this lane, in plain words, for the model
+
+
+class WebSearch(Strict):
+    enabled: bool = False
+    day_of_week: Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"] = "sun"
+    hour_utc: int = Field(default=20, ge=0, le=23)
+    results_per_query: int = Field(default=10, ge=1, le=20)
+    max_leads_per_lane: int = Field(default=15, ge=1, le=50)
+    location_rule: str = ""  # who the leads must be open to, e.g. contractors in Canada
+    lanes: list[WebLane] = []
+
+    @model_validator(mode="after")
+    def _unique_lanes(self) -> WebSearch:
+        _no_duplicates([lane.key for lane in self.lanes], "web_search.lanes.key")
+        return self
+
+
 class Signals(Strict):
     categories: list[SignalCategory] = Field(min_length=1)
     fallback_category: SignalKey
@@ -374,6 +402,7 @@ class Signals(Strict):
     noise_gate: NoiseGate = NoiseGate()
     research: Research = Field(default_factory=lambda: Research())
     buying_signals: BuyingSignals = Field(default_factory=lambda: BuyingSignals())
+    web_search: WebSearch = Field(default_factory=lambda: WebSearch())
 
     @model_validator(mode="after")
     def _categories_consistent(self) -> Signals:

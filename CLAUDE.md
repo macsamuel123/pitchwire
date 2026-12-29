@@ -82,6 +82,7 @@ backend/
     signal_detector.py, noise_gate.py, scorer.py, matcher.py
     pitch_generator.py, deck_generator.py, compliance.py, email_sender.py
     job_searcher.py, contact_finder.py, pipeline.py
+    web_leads.py              web search lanes (M60): weekly web searches the fast model turns into draft leads
   fakes/                      deterministic LLM, embeddings, Langfuse, job-board, enrichment and SMTP fakes (tests + FAKE_PROVIDERS)
   cli/                        cost.py, eval.py (M18 eval harness; logic in services/eval_harness.py), guard_eval.py (M55)
   alembic/versions/           every schema change

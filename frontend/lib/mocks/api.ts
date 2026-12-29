@@ -411,6 +411,18 @@ export const mockApi: Api = {
       queries = updated.length > 0 ? [...updated] : [...MOCK_QUERIES];
       return resolve({ queries, source: updated.length > 0 ? "override" : "config" });
     },
+    webLanes: async () =>
+      resolve({
+        enabled: true,
+        configured: false,
+        schedule: "sun 20:00 UTC",
+        lanes: [
+          { key: "just_raised", label: "Just raised", engagement: "outreach" },
+          { key: "analytics_contracts", label: "Analytics contracts", engagement: "contract" },
+        ],
+        last_run: null,
+      }),
+    runWebLanes: async () => resolve({ run_id: 2 }),
   },
 
   noiseGate: {

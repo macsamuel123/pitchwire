@@ -227,6 +227,23 @@ To automate the import, open **Import post engagers → Automate it with Trigify
 
 Held text never reaches a model: the step shows as failed with the reason, and the item waits on the Spend page under **Security screen**, where a person lets that exact text through or keeps it out. The Spend page also shows how calls were routed. `make eval-guard` prints the screen's catch rate and false alarms on a labelled set.
 
+### `web_search` (optional, M60)
+
+Web search lanes: weekly web searches whose results the fast model turns into leads. Use them for leads the job boards miss, such as companies that just raised money or contract roles posted on company sites. Off by default; needs a SerpApi key (Settings → Connections).
+
+| Field | Default | What it does |
+|---|---|---|
+| `enabled` | `false` | Turns the weekly run on (it also needs `SCHEDULER_ENABLED=true`; **Run now** in Settings works without it) |
+| `day_of_week`, `hour_utc` | `sun`, `20` | When the weekly run starts, in UTC |
+| `results_per_query` | `10` | Search results per query (1–20) |
+| `max_leads_per_lane` | `15` | The most leads one lane can add per run |
+| `location_rule` | `""` | Who a lead must be open to, in plain words; the model drops results that clearly break it |
+| `lanes` | `[]` | The lanes, below |
+
+Each lane has a `key` (snake_case), a `label` (shown in Settings), an `engagement` (`contract`: a contract role to take on; `outreach`: a company to reach out to, role or not), `queries` (one or more searches), `max_age_days` (default 10; sent to the search as past day, week, month or year) and an optional `brief` saying what a good lead is.
+
+The model only answers with result numbers, so a lead's link always comes from the search results. Results that read like instructions to the AI are dropped before the model sees them. Each lead then goes through the same duplicate check, noise gate, scoring and pitch draft as a job-board posting (the job-title filter is skipped: the lane already chose it), and shows a **Contract** or **Outreach** badge in the pipeline.
+
 ## scoring.yaml
 
 | Field | Meaning |

@@ -823,6 +823,15 @@ Found on the first live search, Dec 28, 2026: one Adzuna job showed up as two le
 - [x] M59-C1: Within a search, a posting with the same company (legal suffixes and punctuation ignored) and job title (case, spacing and punctuation ignored) as one already seen is a duplicate, whatever its link. A different title at the same company is still a new lead.
 - [x] M59-C2: Across searches, a lead for the same company and title made in the last 30 days, in any status (so a rejected job doesn't come back), makes the posting a duplicate; after 30 days it is a new lead.
 
+## M60: Web search lanes
+Owner request, Dec 28, 2026: the weekly lead searches he runs as Claude scheduled tasks (newly funded AI startups, AI engineering, AI security and GTM engineering contracts) should land in Pitchwire as leads, on a model Pitchwire can later swap for an open-weight one.
+- [x] M60-C1: `signals.yaml` `web_search` holds the lanes (key, label, engagement contract|outreach, queries, max age, brief), a location rule, caps and a weekly day and hour; validated by the schema. The demo ships two lanes, turned off.
+- [x] M60-C2: A run searches the web for each lane's queries (SerpApi, within the lane's time window, through `paid_api` and its caps), asks the fast model (`feature="web_leads"`) which results are leads, and saves each as a DRAFT lead with `source=web_search`, the lane's engagement and key, through the job search's duplicate check, noise gate, scoring and pitch draft. Running twice adds nothing new. The run's summary is saved on the run.
+- [x] M60-C3: The model answers with result numbers only, so links always come from the search results; replies are checked in code (bad JSON, unknown or repeated numbers, empty names are dropped); results that read like instructions are dropped before the model sees them; each lane adds at most `max_leads_per_lane`.
+- [x] M60-C4: The weekly job runs when `SCHEDULER_ENABLED=true` and `web_search.enabled`; `POST /scraper/web-lanes/run` starts a run (409 with the reason when lanes are off, a lane is unknown or SerpApi has no key); a failing lane is reported and the others still run.
+- [x] M60-C5: Settings shows the lanes with **Run now** and why it can't run; leads from a lane show a Contract or Outreach badge and "via Web search".
+- [ ] Next: an eval set for `web_leads` so `make eval` can compare Claude against open-weight models on lead extraction (M45-C7).
+
 ## M52: CRM sync and booking (built with the owner, step by step)
 ui: true
 The owner wants to build this one hands-on to learn it, so it is paired: each step is explained and the owner writes or runs it, with a "try to break it" check after each.

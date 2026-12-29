@@ -73,6 +73,14 @@ export function LeadCard({ lead, onApprove, onReject, isLoading }: LeadCardProps
           {typeof lead.warmth === "number" && (
             <WarmthChip warmth={lead.warmth} signals={lead.signal_count} />
           )}
+          {lead.engagement && (
+            <span
+              data-testid="engagement-chip"
+              className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-apple-blue/10 text-apple-blue"
+            >
+              {lead.engagement === "contract" ? "Contract" : "Outreach"}
+            </span>
+          )}
           {lead.source && (
             <span className="text-xs text-apple-subtext">via {leadSourceLabel(lead.source)}</span>
           )}

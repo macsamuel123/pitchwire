@@ -166,6 +166,23 @@ async def _scheduled_content_once(name: str = "cron:content") -> None:
         llm.flush()
 
 
+async def _scheduled_web_leads_once(name: str = "cron:web_leads") -> None:
+    """The weekly web search lanes (M60), in their own capped run, when turned on."""
+    from services import web_leads
+
+    if not get_config().signals.web_search.enabled:
+        return
+    try:
+        with budget.run_scope(name):
+            await web_leads.run()
+    except web_leads.LaneError as exc:
+        logger.warning("Scheduled web search lanes skipped: %s", exc)
+    except budget.BudgetExceeded as exc:
+        logger.error("Scheduled web search lanes stopped: %s", exc)
+    finally:
+        llm.flush()
+
+
 def active_workspaces() -> list[int]:
     """Workspaces the scheduler works for (M41): workspace 1 always (self-hosting), and every
     other workspace once its setup wizard is finished."""
@@ -215,6 +232,10 @@ async def scheduled_inbox(name: str = "cron:inbox") -> None:
 
 async def scheduled_content(name: str = "cron:content") -> None:
     await _for_each_workspace(_scheduled_content_once, name)
+
+
+async def scheduled_web_leads(name: str = "cron:web_leads") -> None:
+    await _for_each_workspace(_scheduled_web_leads_once, name)
 
 
 def _mark_interrupted_runs() -> None:
@@ -314,10 +335,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             id="content",
             replace_existing=True,
         )
+        web = config.signals.web_search  # weekly, on the day and hour in signals.yaml (M60)
+        scheduler.add_job(
+            scheduled_web_leads,
+            "cron",
+            day_of_week=web.day_of_week,
+            hour=web.hour_utc,
+            minute=7,
+            timezone="UTC",
+            id="web_leads",
+            replace_existing=True,
+        )
         scheduler.start()
         logger.info(
             "APScheduler started: job search every 6 hours, signals every 12, follow-ups"
-            " hourly, inbox every 15 min, content check every 6 hours"
+            " hourly, inbox every 15 min, content check every 6 hours, web search lanes weekly"
+            " when turned on"
         )
     if _flag("SEARCH_ON_STARTUP"):
         asyncio.create_task(scheduled_search("cron:startup_search"))

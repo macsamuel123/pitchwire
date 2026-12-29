@@ -85,6 +85,9 @@ class Lead(Tenant, Base):
     signal_category: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # Normalised company name + job URL; unique, so a re-ingested posting creates no new lead.
     dedupe_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    # Set for leads a web search lane found (M60): contract | outreach, and the lane's key.
+    engagement: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    lane: Mapped[str | None] = mapped_column(String(64), nullable=True)
     is_recruiter: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     pain_point_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
 

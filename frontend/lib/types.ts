@@ -17,6 +17,9 @@ export interface Lead {
   job_title: string;
   job_url: string | null;
   source: string;
+  /** Set when a web search lane found the lead (M60). */
+  engagement?: "contract" | "outreach" | null;
+  lane?: string | null;
   tech_stack: string[];
   signal_category: SignalCategory | null;
   is_recruiter: boolean;
@@ -456,6 +459,20 @@ export interface ScraperStatus {
   queries: string[];
   queries_from: "override" | "config";
   sources: ScraperSource[];
+}
+
+/** Web search lanes (M60): weekly web searches whose results become leads. */
+export interface WebLanes {
+  enabled: boolean;
+  configured: boolean;
+  schedule: string;
+  lanes: Array<{ key: string; label: string; engagement: "contract" | "outreach" }>;
+  last_run: {
+    id: number;
+    status: SearchRunStatus;
+    created_at: string;
+    summary: { created?: number; failed?: Array<{ lane: string; reason: string }> };
+  } | null;
 }
 
 export interface SearchQueries {

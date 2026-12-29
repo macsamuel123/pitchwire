@@ -41,6 +41,8 @@ const ARGS: Record<string, unknown[]> = {
   "scraper.status": [],
   "scraper.getQueries": [],
   "scraper.setQueries": [["analyst"]],
+  "scraper.webLanes": [],
+  "scraper.runWebLanes": [],
   "outreach.list": [],
   "outreach.sendPitch": [1, "jane@client.example", "Hello"],
   "decks.create": [1],
