@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, AsyncIterator
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import db as app_db
@@ -37,7 +37,7 @@ from services import (
     pipeline,
     signal_detector,
 )
-from services.dedupe import lead_key
+from services.dedupe import lead_key, normalise_company
 from services.job_scraper import _extract_domain, _extract_tech_stack
 from services.signal_detector import keyword_hits
 from services.sources import SOURCES, Source
@@ -296,6 +296,7 @@ class SearchContext:
     cutoff: datetime
     run_id: int | None
     seen_keys: set[str] = field(default_factory=set)
+    seen_postings: set[tuple[str, str]] = field(default_factory=set)  # (company, title), M59
     counts: Counter[str] = field(default_factory=Counter)
     new_lead_ids: list[int] = field(default_factory=list)
 
@@ -329,6 +330,33 @@ def _exists(db: Session, key: str | None) -> bool:
     )
 
 
+SAME_POSTING_DAYS = 30  # a job posted again under another link within this window is a repeat
+
+
+def _title_key(title: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", title.lower()).split())
+
+
+def _posting_key(company: str, title: str) -> tuple[str, str]:
+    return normalise_company(company), _title_key(title)
+
+
+def _posted_recently(db: Session, company: str, title: str) -> bool:
+    """A lead for the same company and job title made in the last SAME_POSTING_DAYS (M59).
+
+    Job boards list one job under several links (one per city, or reposted), which the
+    link-based key can't see. Any status counts, so a rejected job doesn't come back."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=SAME_POSTING_DAYS)).replace(tzinfo=None)
+    wanted = _posting_key(company, title)
+    rows = db.execute(
+        select(models.Lead.company_name, models.Lead.job_title).where(
+            models.Lead.created_at >= cutoff,
+            func.lower(models.Lead.job_title) == title.lower(),
+        )
+    ).all()
+    return any(_posting_key(c, t) == wanted for c, t in rows)
+
+
 def process_job(db: Session, job: dict[str, Any], ctx: SearchContext) -> str:
     """Filter, gate and save one posting. Returns the outcome counted in the run summary."""
     company, title = job["company"].strip(), job["title"].strip()
@@ -343,8 +371,12 @@ def process_job(db: Session, job: dict[str, Any], ctx: SearchContext) -> str:
     key = lead_key(company, job["url"])
     if key is not None and (key in ctx.seen_keys or _exists(db, key)):
         return "duplicate"
+    posting_key = _posting_key(company, title)
+    if posting_key in ctx.seen_postings or _posted_recently(db, company, title):
+        return "duplicate"
     if key is not None:
         ctx.seen_keys.add(key)
+    ctx.seen_postings.add(posting_key)
 
     posting = noise_gate.Posting(
         company=company,

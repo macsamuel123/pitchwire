@@ -453,10 +453,39 @@ def test_reingesting_a_posting_creates_no_new_lead_M12_C9(db: Session) -> None:
 
 
 def test_same_company_other_posting_is_a_new_lead_M12_C9(db: Session) -> None:
-    assert _process(db, _job(), _job(url="https://jobs.example/riverbend/2")) == [
-        "created",
-        "created",
-    ]
+    other = _job(url="https://jobs.example/riverbend/2", title="Inventory Planner")
+    assert _process(db, _job(), other) == ["created", "created"]
+
+
+def test_the_same_job_under_another_link_is_a_duplicate_M59_C1(db: Session) -> None:
+    """Found on the first live search: one job listed twice by the board (two links)."""
+    again = _job(
+        url="https://jobs.example/riverbend/2",
+        company="Riverbend Foods Distribution Inc.",
+        title="  supply chain   ANALYST ",
+    )
+    assert _process(db, _job(), again) == ["created", "duplicate"]
+    assert len(db.execute(select(models.Lead)).scalars().all()) == 1
+
+
+def test_the_same_job_in_a_later_run_is_a_duplicate_even_after_a_reject_M59_C2(
+    db: Session,
+) -> None:
+    assert _process(db, _job()) == ["created"]
+    lead = db.execute(select(models.Lead)).scalars().one()
+    lead.status = models.LeadStatus.REJECTED
+    db.commit()
+    assert _process(db, _job(url="https://jobs.example/riverbend/9")) == ["duplicate"]
+
+
+def test_the_same_job_after_the_window_is_a_new_lead_M59_C2(db: Session) -> None:
+    assert _process(db, _job()) == ["created"]
+    lead = db.execute(select(models.Lead)).scalars().one()
+    lead.created_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(
+        days=job_searcher.SAME_POSTING_DAYS + 1
+    )
+    db.commit()
+    assert _process(db, _job(url="https://jobs.example/riverbend/9")) == ["created"]
 
 
 def test_unique_index_rejects_a_duplicate_key_M12_C9(db: Session) -> None:
