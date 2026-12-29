@@ -76,6 +76,8 @@ class FakeLLM:
             text = _research_reply(prompt)
         elif feature == "content_plan":
             text = _plan_reply(prompt)
+        elif feature == "web_leads":
+            text = _web_leads_reply(prompt)
         elif feature == "signal_extract":
             text = _signal_reply(prompt)
         elif feature == "content_agent":
@@ -224,3 +226,20 @@ def _vector(text: str) -> list[float]:
 # One shared instance each, so tests can inspect what the app sent.
 fake_llm = FakeLLM()
 fake_embeddings = FakeEmbeddings()
+
+
+def _web_leads_reply(prompt: str) -> str:
+    """Web search lanes (M60): every numbered result becomes a lead named after its title."""
+    leads = [
+        {
+            "n": int(number),
+            "company": f"{title.strip()} Co",
+            "company_domain": "",
+            "role": "AI Engineer (contract)",
+            "location": "Remote, North America",
+            "rate": "",
+            "reason": "The result names the company and the role.",
+        }
+        for number, title in re.findall(r"^\[(\d+)\] (.+)$", prompt, re.M)
+    ]
+    return json.dumps({"leads": leads})

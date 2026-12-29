@@ -27,6 +27,8 @@ class LeadBase(BaseModel):
     contact_title: Optional[str] = None
     company_domain: Optional[str] = None
     company_size: Optional[str] = None
+    engagement: Optional[str] = None  # contract | outreach, from a web search lane (M60)
+    lane: Optional[str] = None
 
 
 class LeadCreate(LeadBase):

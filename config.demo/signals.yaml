@@ -87,3 +87,31 @@ buying_signals:
   # SEC Form D filings (US companies raising money), searched for these words.
   form_d_keywords: [wholesale, distribution, logistics]
   sec_user_agent: "Harborline Analytics demo ops@harborline.example"
+
+# Web search lanes (M60): weekly searches whose results the fast model turns into leads.
+# contract = a contract role to take on; outreach = a company to reach out to, role or not.
+# Each lead lands as a DRAFT with the lane's badge; nothing is sent. Needs a SerpApi key.
+web_search:
+  enabled: false
+  day_of_week: sun
+  hour_utc: 20
+  results_per_query: 10
+  max_leads_per_lane: 15
+  location_rule: Open to a contractor based in Canada (remote North America or worldwide).
+  lanes:
+    - key: just_raised
+      label: Just raised
+      engagement: outreach
+      max_age_days: 60
+      brief: A distributor, wholesaler or 3PL that announced funding and is growing its operations.
+      queries:
+        - distributor raises series A operations analytics
+        - 3PL startup funding round warehouse
+    - key: analytics_contracts
+      label: Analytics contracts
+      engagement: contract
+      max_age_days: 10
+      brief: A contract or freelance role for supply-chain or operations analytics.
+      queries:
+        - contract supply chain analyst remote
+        - freelance inventory analytics consultant

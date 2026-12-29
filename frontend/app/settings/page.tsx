@@ -6,7 +6,12 @@ import { Check, Zap, Search, Plus, X, Palette, Building2, Target, Gauge, ShieldC
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
-import { LastRunSection, SettingsSection, SourcesSection } from "@/components/settings/sections";
+import {
+  LastRunSection,
+  SettingsSection,
+  SourcesSection,
+  WebLanesSection,
+} from "@/components/settings/sections";
 import { SaveBar } from "@/components/settings/fields";
 import { TeamSection } from "@/components/settings/team-section";
 import { ConnectionsSection } from "@/components/settings/connections";
@@ -214,6 +219,7 @@ function GeneralTab() {
         </p>
       </SettingsSection>
       <SourcesSection />
+      <WebLanesSection />
       <LastRunSection />
       <SearchQueriesSection />
     </div>

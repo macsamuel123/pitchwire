@@ -357,13 +357,18 @@ def _posted_recently(db: Session, company: str, title: str) -> bool:
     return any(_posting_key(c, t) == wanted for c, t in rows)
 
 
-def process_job(db: Session, job: dict[str, Any], ctx: SearchContext) -> str:
-    """Filter, gate and save one posting. Returns the outcome counted in the run summary."""
+def process_job(
+    db: Session, job: dict[str, Any], ctx: SearchContext, check_relevance: bool = True
+) -> str:
+    """Filter, gate and save one posting. Returns the outcome counted in the run summary.
+
+    ``check_relevance=False`` skips the job-title and keyword filter, for web search lanes
+    (M60), whose queries and model already chose the result for the lane."""
     company, title = job["company"].strip(), job["title"].strip()
     if not company or not title:
         return "empty"
     description = job["description"] or ""
-    if not is_relevant(title, description, ctx.signals):
+    if check_relevance and not is_relevant(title, description, ctx.signals):
         return "irrelevant"
     if _is_stale(job["date_posted"], ctx.cutoff):
         return "stale"
@@ -401,6 +406,8 @@ def process_job(db: Session, job: dict[str, Any], ctx: SearchContext) -> str:
         company_domain=job["company_domain"] or _extract_domain(company),
         dedupe_key=key,
         status="DRAFT",
+        engagement=job.get("engagement"),
+        lane=job.get("lane"),
     )
     if job["hiring_name"]:
         lead.contact_name = job["hiring_name"]
@@ -521,7 +528,12 @@ def mark_interrupted_runs(db: Session) -> int:
 
 SEARCH_RUN_NAMES = ("api:scraper_run", "cron:job_search", "cron:startup_search")
 # Background runs that a restart can leave "running": searches and CSV imports (M20).
-INTERRUPTIBLE_RUN_NAMES = (*SEARCH_RUN_NAMES, "api:leads_import")
+INTERRUPTIBLE_RUN_NAMES = (
+    *SEARCH_RUN_NAMES,
+    "api:leads_import",
+    "api:web_leads_run",
+    "cron:web_leads",
+)
 
 
 def get_status(db: Session) -> dict[str, Any]:

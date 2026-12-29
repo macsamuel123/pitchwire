@@ -15,6 +15,7 @@ from services import (
     llm,
     noise_gate,
     signal_detector,
+    web_leads,
 )
 from services.job_scraper import scrape_linkedin_job
 
@@ -117,6 +118,39 @@ def run_search(
     """
     run_id = budget.create_run(RUN_NAME)
     background.add_task(_search_in_background, run_id, keywords)
+    return {"run_id": run_id}
+
+
+async def _web_lanes_in_background(run_id: int, lane: str | None) -> None:
+    try:
+        with budget.run_scope(web_leads.RUN_NAMES[0], run_id=run_id):
+            await web_leads.run(lane)
+    except budget.BudgetExceeded as exc:
+        logger.error("Web search lanes run %s stopped: %s", run_id, exc)
+    except Exception:
+        logger.exception("Web search lanes run %s failed", run_id)
+    finally:
+        llm.flush()
+
+
+@router.get("/web-lanes")
+def web_lanes(db: Session = Depends(get_db)) -> dict[str, Any]:
+    """The web search lanes (M60), whether they can run, and the last run."""
+    return web_leads.status(db)
+
+
+@router.post("/web-lanes/run", status_code=202)
+def run_web_lanes(
+    background: BackgroundTasks,
+    lane: str | None = Body(None, embed=True),
+) -> dict[str, int]:
+    """Start the web search lanes (or one lane) in the background. 409 when they can't run."""
+    try:
+        web_leads.lanes_to_run(lane)
+    except web_leads.LaneError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    run_id = budget.create_run(web_leads.RUN_NAMES[0])
+    background.add_task(_web_lanes_in_background, run_id, lane)
     return {"run_id": run_id}
 
 

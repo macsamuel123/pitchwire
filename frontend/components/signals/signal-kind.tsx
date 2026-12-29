@@ -22,6 +22,7 @@ const SOURCES: Record<string, string> = {
   adzuna: "Adzuna",
   serpapi: "Google Jobs",
   jsearch: "JSearch",
+  web_search: "Web search",
 };
 
 export function sourceLabel(source: string): string {

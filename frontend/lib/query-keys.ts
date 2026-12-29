@@ -24,6 +24,7 @@ export const queryKeys = {
     run: (id: number) => ["scraper", "run", id] as const,
     status: ["scraper", "status"] as const,
     queries: ["scraper", "queries"] as const,
+    webLanes: ["scraper", "web-lanes"] as const,
   },
   spend: ["spend"] as const,
   content: ["content"] as const,

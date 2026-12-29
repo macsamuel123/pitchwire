@@ -9,6 +9,7 @@ import type {
   ScraperRun,
   ScraperStatus,
   SearchQueries,
+  WebLanes,
   NoiseGateLogEntry,
   LeadPage,
   ComplianceCheck,
@@ -204,6 +205,14 @@ export const liveApi = {
       request("/scraper/queries", {
         method: "PUT",
         body: JSON.stringify({ queries }),
+      }),
+
+    webLanes: (): Promise<WebLanes> => request("/scraper/web-lanes"),
+
+    runWebLanes: (lane?: string): Promise<{ run_id: number }> =>
+      request("/scraper/web-lanes/run", {
+        method: "POST",
+        body: JSON.stringify(lane ? { lane } : {}),
       }),
   },
 
