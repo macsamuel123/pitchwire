@@ -238,12 +238,24 @@ class EvalSet(Strict):
     items: list[EvalLead]
 
     @model_validator(mode="after")
-    def _unique_ids(self) -> EvalSet:
+    def _unique_leads(self) -> EvalSet:
         seen: set[str] = set()
+        postings: dict[tuple[str, str], str] = {}
         for lead in self.items:
             if lead.id in seen:
                 raise ValueError(f"id {lead.id!r} is used twice")
             seen.add(lead.id)
+            # The same posting under a new id would be counted twice and skew accuracy.
+            key = (
+                " ".join(lead.company_name.lower().split()),
+                " ".join(lead.job_title.lower().split()),
+            )
+            if key in postings:
+                raise ValueError(
+                    f"{postings[key]!r} and {lead.id!r} are the same posting "
+                    f"({lead.company_name}, {lead.job_title}); keep one"
+                )
+            postings[key] = lead.id
         return self
 
 

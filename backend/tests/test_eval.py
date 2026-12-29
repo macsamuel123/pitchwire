@@ -107,11 +107,34 @@ def test_m18_c1_a_repeated_id_is_rejected(tmp_path: Path) -> None:
         load_config(folder)
 
 
+def test_m18_c1_the_same_posting_under_two_ids_is_rejected(tmp_path: Path) -> None:
+    """Found in the break-it round: a copied lead with a new id ran and inflated accuracy."""
+    folder = _copy(tmp_path)
+    _write_eval(
+        folder,
+        [_row(), _row(id="x-2", company_name="  example co ", job_title="ANALYST")],
+    )
+    with pytest.raises(ConfigError, match="'x-1' and 'x-2' are the same posting"):
+        load_config(folder)
+
+
+def test_m18_c1_same_company_different_role_is_fine(tmp_path: Path) -> None:
+    folder = _copy(tmp_path)
+    _write_eval(folder, [_row(), _row(id="x-2", job_title="Data Engineer")])
+    assert len(load_config(folder).eval_leads) == 2
+
+
 def test_m18_c1_labels_the_config_cant_produce_fail_config_check(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     folder = _copy(tmp_path)
-    _write_eval(folder, [_row(expected_tier="Legendary"), _row(id="x-2", expected_signal="NOPE")])
+    _write_eval(
+        folder,
+        [
+            _row(expected_tier="Legendary"),
+            _row(id="x-2", job_title="Planner", expected_signal="NOPE"),
+        ],
+    )
     assert check.main([str(folder)]) == 1
     err = capsys.readouterr().err
     assert "x-1: expected_tier 'Legendary' is not a tier of the active pack" in err
@@ -189,6 +212,8 @@ def test_m18_c2_an_unknown_variant_stops_before_any_call(
     assert code == 1
     assert "prompt variant 'nope' has no template backend/prompts/scoring_nope.j2" in out
     assert fake_llm.calls == []
+    # checked before the run opens, so no empty failed run is left behind
+    assert db.scalars(select(models.Run)).all() == []
 
 
 def test_m18_c2_an_unscorable_reply_counts_as_failed_not_a_crash(
