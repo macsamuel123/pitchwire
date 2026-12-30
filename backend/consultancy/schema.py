@@ -280,6 +280,11 @@ class SignalCategory(Strict):
 
 class Relevance(Strict):
     min_description_matches: int = Field(default=1, ge=0)
+    # When false (default), a posting whose title matches a configured job title is kept on its
+    # own. When true, a title match is NOT enough: the posting must ALSO contain at least
+    # ``min_description_matches`` of ``keywords``. Use it to require an ICP signal (e.g. "seed",
+    # "series a") alongside the role, so a matching title at an off-niche employer is dropped.
+    require_title_and_keywords: bool = False
 
 
 class SearchRegion(Strict):

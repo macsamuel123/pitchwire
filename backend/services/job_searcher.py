@@ -262,17 +262,27 @@ def _words(text: str) -> set[str]:
 
 
 def is_relevant(title: str, description: str, signals: Signals | None = None) -> bool:
-    """A configured job title in the title (every word of it, any order), or at least
-    ``relevance.min_description_matches`` configured keywords in the description."""
+    """Whether a posting is on-niche.
+
+    By default: a configured job title in the title (every word of it, any order), OR at least
+    ``relevance.min_description_matches`` configured keywords in the title+description.
+
+    With ``relevance.require_title_and_keywords`` on: a title match is required AND it must be
+    backed by at least ``min_description_matches`` keywords, so a matching role at an off-niche
+    employer (no ICP signal in the text) is dropped instead of kept on the title alone.
+    """
     signals = signals or get_config().signals
     title_words = _words(title)
-    if any(_words(t) <= title_words for t in signals.job_titles):
-        return True
+    title_match = any(_words(t) <= title_words for t in signals.job_titles)
     needed = signals.relevance.min_description_matches
-    if needed == 0:
-        return True
     text = f"{title} {description}".lower()
-    return sum(1 for keyword in signals.keywords if keyword_hits(text, keyword)) >= needed
+    keyword_matches = sum(1 for keyword in signals.keywords if keyword_hits(text, keyword))
+
+    if signals.relevance.require_title_and_keywords:
+        return title_match and (needed == 0 or keyword_matches >= needed)
+    if title_match or needed == 0:
+        return True
+    return keyword_matches >= needed
 
 
 def _is_stale(date_posted: str, cutoff: datetime) -> bool:
