@@ -241,6 +241,35 @@ export function TargetingForm({ value, onChange, compact = false }: {
         <ListEditor label="Job titles" hint="Postings with these titles are searched on the job boards." values={value.job_titles} onChange={(job_titles) => set({ job_titles })} placeholder="Operations manager" testId="job-titles" />
         <ListEditor label="Keywords" hint="Words in a posting that show it fits." values={value.keywords} onChange={(keywords) => set({ keywords })} />
         {!compact && <ListEditor label="Technologies" values={value.technologies} onChange={(technologies) => set({ technologies })} placeholder="Add a tool and press Enter" />}
+        <div className="space-y-2 rounded-apple-input border border-apple-divider bg-apple-bg/40 p-3" data-testid="relevance">
+          <label className="flex items-start gap-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={value.relevance.require_title_and_keywords}
+              onChange={(e) => set({ relevance: { ...value.relevance, require_title_and_keywords: e.target.checked } })}
+              data-testid="require-title-and-keywords"
+              className="mt-0.5 h-4 w-4 accent-apple-blue"
+            />
+            <span className="text-sm text-apple-ink">
+              Require a keyword alongside a matching job title
+              <span className="block text-xs text-apple-subtext">
+                On: a matching role at an off-niche employer is dropped unless the posting also has one of your keywords. Off: a matching title is kept on its own.
+              </span>
+            </span>
+          </label>
+          <div className="flex items-center gap-2 pl-6.5">
+            <label className="text-xs text-apple-subtext" htmlFor="min-matches">Keywords a posting needs</label>
+            <input
+              id="min-matches"
+              type="number"
+              min={0}
+              value={value.relevance.min_description_matches}
+              onChange={(e) => set({ relevance: { ...value.relevance, min_description_matches: Math.max(0, Number(e.target.value) || 0) } })}
+              data-testid="min-description-matches"
+              className="w-16 rounded-apple-input border border-apple-divider bg-white px-2 py-1 text-sm text-apple-ink"
+            />
+          </div>
+        </div>
         <div className="space-y-1.5" data-testid="search-regions">
           <span className="text-xs font-medium text-apple-ink">Where to search</span>
           {value.regions.map((region, i) => (
@@ -330,6 +359,8 @@ export function TargetingForm({ value, onChange, compact = false }: {
           <h4 className="text-sm font-semibold text-apple-ink">Who to keep out</h4>
           <ListEditor label="Excluded companies" hint="Never pitched, for example existing clients." values={value.excluded_companies} onChange={(excluded_companies) => set({ excluded_companies })} />
           <ListEditor label="Competitors" hint="Their postings are dropped by the noise gate." values={value.competitors} onChange={(competitors) => set({ competitors })} />
+          <ListEditor label="Staffing agencies" hint="Postings from these recruiters are dropped." values={value.noise_gate.staffing_agencies} onChange={(staffing_agencies) => set({ noise_gate: { ...value.noise_gate, staffing_agencies } })} testId="staffing-agencies" />
+          <ListEditor label="Recruiter terms" hint="A posting whose text contains one of these is dropped as a recruiter, not a direct employer." values={value.noise_gate.recruiter_terms} onChange={(recruiter_terms) => set({ noise_gate: { ...value.noise_gate, recruiter_terms } })} testId="recruiter-terms" />
         </div>
       )}
     </div>

@@ -80,6 +80,45 @@ def test_m33_c2_cross_file_checks_apply_to_saved_settings(client: TestClient) ->
     assert client.put("/settings/targeting", json=bad_colour).status_code == 422
 
 
+def test_m64_c1_relevance_and_noise_gate_round_trip(client: TestClient, db: Session) -> None:
+    """The dashboard can set the relevance toggle and noise-gate terms; a restart keeps them."""
+    targeting = _settings(client)["targeting"]
+    assert "relevance" in targeting and "noise_gate" in targeting
+    edited = {
+        **targeting,
+        "relevance": {"min_description_matches": 1, "require_title_and_keywords": True},
+        "noise_gate": {
+            "staffing_agencies": ["Example Talent Co"],
+            "recruiter_terms": ["on behalf of our client"],
+        },
+    }
+    assert client.put("/settings/targeting", json=edited).status_code == 200
+    loader.set_overrides({})
+    workspace.apply_saved(db)  # what startup does
+    signals = loader.get_config().signals
+    assert signals.relevance.require_title_and_keywords is True
+    assert signals.relevance.min_description_matches == 1
+    assert list(signals.noise_gate.staffing_agencies) == ["Example Talent Co"]
+    assert list(signals.noise_gate.recruiter_terms) == ["on behalf of our client"]
+
+
+def test_m64_c2_unedited_noise_gate_parts_survive(client: TestClient, db: Session) -> None:
+    """Saving targeting keeps noise-gate parts the dashboard never shows (domain_patterns etc.)."""
+    before = loader.get_config().signals.noise_gate
+    targeting = _settings(client)["targeting"]
+    edited = {
+        **targeting,
+        "noise_gate": {"staffing_agencies": ["New Agency"], "recruiter_terms": []},
+    }
+    assert client.put("/settings/targeting", json=edited).status_code == 200
+    loader.set_overrides({})
+    workspace.apply_saved(db)
+    after = loader.get_config().signals.noise_gate
+    assert list(after.domain_patterns) == list(before.domain_patterns)
+    assert after.llm_layer.model_dump() == before.llm_layer.model_dump()
+    assert list(after.staffing_agencies) == ["New Agency"]
+
+
 def test_m33_c2_compliance_cannot_be_changed(client: TestClient) -> None:
     assert client.put("/settings/compliance", json={"regions": {}}).status_code == 404
     assert client.put("/settings/setup", json={"complete": True}).status_code == 404
