@@ -12,7 +12,6 @@ rows are seeded without embeddings and matching falls back to tag overlap.
 from __future__ import annotations
 
 import logging
-import os
 import sys
 from dataclasses import dataclass
 
@@ -40,12 +39,16 @@ class SeedResult:
 
 
 def embeddings_enabled() -> bool:
-    """Embeddings need the provider on the allow-list and a key (or the fakes)."""
-    from services import llm
+    """Embeddings need the provider on the allow-list and a key (or the fakes).
+
+    The key is read through ``credentials.get`` like everywhere else, so a value saved in the
+    dashboard (Settings → Connections) counts, not only the ``OPENAI_API_KEY`` env var.
+    """
+    from services import credentials, llm
 
     if not llm.embeddings_allowed():
         return False
-    return runtime.fake_providers() or bool(os.environ.get("OPENAI_API_KEY", "").strip())
+    return runtime.fake_providers() or bool(credentials.get("OPENAI_API_KEY").strip())
 
 
 def embedding_text(study: CaseStudy) -> str:
