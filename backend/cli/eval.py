@@ -21,6 +21,7 @@ import argparse
 import logging
 import sys
 
+import db
 from consultancy.loader import ConfigError, get_config
 from services import budget, eval_harness, llm
 from services.errors import ProviderUnavailable
@@ -53,16 +54,18 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
     args = parse(sys.argv[1:] if argv is None else argv)
     models_ = args.models or [llm.model_for("fast")]
+    session = db.SessionLocal()
     try:
         # Check before opening the run, so a config mistake leaves no empty run behind.
-        eval_harness.check(get_config(), args.variants)
+        eval_harness.check(get_config(), args.variants, session)
     except (eval_harness.EvalError, ConfigError) as exc:
+        session.close()
         print(f"Eval can't start:\n{exc}", file=sys.stderr)
         return 1
     try:
         with budget.run_scope(RUN_NAME) as run:
             print(f"Eval run {run.run_id} ({run.session_id})")
-            results = eval_harness.run(models_, args.variants, args.limit)
+            results = eval_harness.run(models_, args.variants, args.limit, session)
     except (eval_harness.EvalError, ConfigError) as exc:
         print(f"Eval can't start:\n{exc}", file=sys.stderr)
         return 1
@@ -81,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
         return 130
     finally:
         llm.flush()
+        session.close()
     print(eval_harness.report(results))
     wrong = eval_harness.misses(results)
     if wrong:

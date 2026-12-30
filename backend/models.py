@@ -808,3 +808,26 @@ class Credential(Tenant, Base):
     name: Mapped[str] = mapped_column(String(64), primary_key=True)
     value_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class EvalLabel(Tenant, Base):
+    """The operator's correct answer for one lead (M65): the tier and signal it should get.
+
+    Collected by reviewing leads in the dashboard, so the eval set builds itself instead of being
+    hand-written in eval/leads.jsonl. The eval harness reads these alongside the config file.
+    """
+
+    __tablename__ = "eval_labels"
+
+    workspace_id: Mapped[int] = mapped_column(  # type: ignore[assignment]
+        Integer,
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        primary_key=True,
+        default=current_workspace,
+    )
+    lead_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("leads.id", ondelete="CASCADE"), primary_key=True
+    )
+    expected_tier: Mapped[str] = mapped_column(String(64), nullable=False)
+    expected_signal: Mapped[str] = mapped_column(String(64), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
