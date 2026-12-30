@@ -48,6 +48,13 @@ eval:
 eval-guard:
 	cd backend && $(PYTHON) -m cli.guard_eval $(CASES)
 
+# Export human-approved drafts as few-shot / distillation examples (PII masked).
+# SOURCE=pitch|outreach|both OUT=path LIMIT=N WORKSPACE=id REJECTED=1
+fewshots:
+	cd backend && $(PYTHON) -m cli.fewshots $(if $(SOURCE),--source $(SOURCE)) \
+		$(if $(OUT),--out $(OUT)) $(if $(LIMIT),--limit $(LIMIT)) \
+		$(if $(WORKSPACE),--workspace $(WORKSPACE)) $(if $(REJECTED),--include-rejected)
+
 # Auto-tune the scoring prompt against the labelled leads; writes the winner for review.
 # Spends real money unless FAKE_PROVIDERS=true. COUNT=N MODELS=a,b LIMIT=N OUT=path
 optimize:
