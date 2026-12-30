@@ -561,3 +561,64 @@ def test_a_link_needs_a_note_and_must_be_https() -> None:
     with pytest.raises(ValidationError):
         FollowupStep(after_business_days=3, link="http://x.example/demo", link_note="a demo")
     assert FollowupStep(after_business_days=3).link == ""
+
+
+# -- M66: the follow-up cap -> no_reply (opt-in; default off) -------------------
+
+
+def _cap(monkeypatch, days):  # type: ignore[no-untyped-def]
+    """Force company.outreach.max_followup_days, keeping the config's other fields intact."""
+    from types import SimpleNamespace
+
+    from consultancy.loader import get_config
+
+    real = get_config().company.outreach
+    outreach = SimpleNamespace(
+        max_followup_days=days,
+        followups=real.followups,
+        require_approval=real.require_approval,
+        out_of_office_delay_business_days=real.out_of_office_delay_business_days,
+    )
+    monkeypatch.setattr(
+        followups, "get_config", lambda: SimpleNamespace(company=SimpleNamespace(outreach=outreach))
+    )
+
+
+def test_m66_c1_silent_lead_past_the_cap_stops_as_no_reply(
+    client: TestClient, db: Session, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    """A sent lead with no reply, older than the cap, stops with reason no_reply."""
+    lead = _sent_lead(client, db)
+    _age(db, lead, 15)
+    _cap(monkeypatch, 14)
+    assert followups.stop_reason(db, lead) == followups.NO_REPLY
+    _ready, stopping = followups.due(db)
+    assert any(lead_.id == lead.id and reason == followups.NO_REPLY for lead_, reason in stopping)
+
+
+def test_m66_c2_within_the_cap_does_not_stop(client: TestClient, db: Session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    lead = _sent_lead(client, db)
+    _age(db, lead, 5)
+    _cap(monkeypatch, 14)
+    assert followups.stop_reason(db, lead) is None
+
+
+def test_m66_c3_a_reply_takes_precedence_over_the_cap(
+    client: TestClient, db: Session, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    """An old lead that replied stops as replied, not no_reply."""
+    lead = _sent_lead(client, db)
+    _age(db, lead, 30)
+    rows = _rows(db, lead)
+    rows[0].replied_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    db.commit()
+    _cap(monkeypatch, 14)
+    assert followups.stop_reason(db, lead) == followups.REPLIED
+
+
+def test_m66_c4_null_cap_disables_the_ceiling(client: TestClient, db: Session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """With max_followup_days null (the default), an old silent lead is not stopped."""
+    lead = _sent_lead(client, db)
+    _age(db, lead, 90)
+    _cap(monkeypatch, None)
+    assert followups.stop_reason(db, lead) is None

@@ -56,6 +56,10 @@ class OutreachSettings(Strict):
     require_approval: bool = True
     # An out-of-office reply holds the next follow-up this many business days (M22).
     out_of_office_delay_business_days: int = Field(default=5, ge=1, le=30)
+    # Stop chasing a lead this many calendar days after the first email when it hasn't replied,
+    # and mark it no_reply (M66). null (the default) means no ceiling: only the configured
+    # follow-ups bound the sequence. Set it to opt in to an absolute cut-off.
+    max_followup_days: int | None = Field(default=None, ge=1, le=365)
 
 
 class PublishSettings(Strict):

@@ -36,6 +36,7 @@ FOLLOWUP_MAX_TOKENS = 400
 REPLIED = "replied"
 SUPPRESSED = "suppressed"
 BOUNCED = "bounced"
+NO_REPLY = "no_reply"
 STOPPED_BY_OPERATOR = "stopped_by_operator"
 
 OPEN = (models.OutreachStatus.PENDING, models.OutreachStatus.APPROVED)
@@ -103,6 +104,12 @@ def stop_reason(db: Session, lead: models.Lead) -> str | None:
     first = next((r for r in rows if r.step == 0 and r.to_email), None)
     if first and first.to_email and compliance.is_suppressed(db, first.to_email):
         return SUPPRESSED
+    # Absolute ceiling: stop chasing after max_followup_days with no reply (M66). The reply,
+    # bounce and suppression checks above take precedence, so this only catches silent leads.
+    cap = get_config().company.outreach.max_followup_days
+    if cap is not None and first and first.sent_at:
+        if _now() - _aware(first.sent_at) >= timedelta(days=cap):
+            return NO_REPLY
     return None
 
 
