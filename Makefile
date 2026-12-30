@@ -48,6 +48,13 @@ eval:
 eval-guard:
 	cd backend && $(PYTHON) -m cli.guard_eval $(CASES)
 
+# Export human-approved drafts as few-shot / distillation examples (PII masked).
+# SOURCE=pitch|outreach|both OUT=path LIMIT=N WORKSPACE=id REJECTED=1
+fewshots:
+	cd backend && $(PYTHON) -m cli.fewshots $(if $(SOURCE),--source $(SOURCE)) \
+		$(if $(OUT),--out $(OUT)) $(if $(LIMIT),--limit $(LIMIT)) \
+		$(if $(WORKSPACE),--workspace $(WORKSPACE)) $(if $(REJECTED),--include-rejected)
+
 # Config files with the dashboard's saved settings applied (M33). OUT=folder
 export-config:
 	cd backend && $(PYTHON) -m cli.settings export --out $(or $(OUT),../config.export)
