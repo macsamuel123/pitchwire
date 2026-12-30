@@ -1,5 +1,6 @@
 import type {
   Lead,
+  EvalLabel,
   PipelineStats,
   Capability,
   PitchDeck,
@@ -148,6 +149,9 @@ export const liveApi = {
         method: "POST",
         body: JSON.stringify({ reason }),
       }),
+
+    setEvalLabel: (id: number, label: EvalLabel): Promise<Lead> =>
+      request(`/leads/${id}/eval-label`, { method: "POST", body: JSON.stringify(label) }),
 
     delete: (id: number): Promise<void> =>
       request(`/leads/${id}`, { method: "DELETE" }),

@@ -46,8 +46,16 @@ export interface Lead {
   signal_kinds?: string[];
   /** How many signals the warmth comes from (M49). */
   signal_count?: number;
+  /** The operator's "correct answer" for this lead, used by the eval harness (M65). Detail endpoint only. */
+  eval_label?: EvalLabel | null;
   created_at: string;
   updated_at: string | null;
+}
+
+/** An operator-supplied correct answer for a lead, collected by reviewing (M65). */
+export interface EvalLabel {
+  expected_tier: string;
+  expected_signal: string;
 }
 
 /** The result of checking that an address can receive mail (M20). */
@@ -697,6 +705,16 @@ export interface SearchRegionSetting {
   location: string;
 }
 
+export interface RelevanceSetting {
+  min_description_matches: number;
+  require_title_and_keywords: boolean;
+}
+
+export interface NoiseGateSetting {
+  staffing_agencies: string[];
+  recruiter_terms: string[];
+}
+
 /** signals.yaml: which postings to look for and which to keep out. */
 export interface TargetingSettings {
   categories: TargetingCategory[];
@@ -707,6 +725,8 @@ export interface TargetingSettings {
   regions: SearchRegionSetting[];
   excluded_companies: string[];
   competitors: string[];
+  relevance: RelevanceSetting;
+  noise_gate: NoiseGateSetting;
 }
 
 export interface ScoringDimensionSetting {

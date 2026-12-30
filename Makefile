@@ -1,7 +1,7 @@
 # Pitchwire developer commands. CI runs: make install lint typecheck test build e2e
 PYTHON ?= python
 
-.PHONY: install lint typecheck test build e2e migrate dev cost eval eval-guard config-check seed demo export-config
+.PHONY: install lint typecheck test build e2e migrate dev cost eval eval-guard optimize config-check seed demo export-config
 
 install:
 	$(PYTHON) -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
@@ -47,6 +47,20 @@ eval:
 # The security screen's catch rate and false alarms on a labelled set (M55). CASES=file.jsonl
 eval-guard:
 	cd backend && $(PYTHON) -m cli.guard_eval $(CASES)
+
+# Export human-approved drafts as few-shot / distillation examples (PII masked).
+# SOURCE=pitch|outreach|both OUT=path LIMIT=N WORKSPACE=id REJECTED=1
+fewshots:
+	cd backend && $(PYTHON) -m cli.fewshots $(if $(SOURCE),--source $(SOURCE)) \
+		$(if $(OUT),--out $(OUT)) $(if $(LIMIT),--limit $(LIMIT)) \
+		$(if $(WORKSPACE),--workspace $(WORKSPACE)) $(if $(REJECTED),--include-rejected)
+
+# Auto-tune the scoring prompt against the labelled leads; writes the winner for review.
+# Spends real money unless FAKE_PROVIDERS=true. COUNT=N MODELS=a,b LIMIT=N OUT=path
+optimize:
+	cd backend && $(PYTHON) -m cli.optimize $(if $(COUNT),--count $(COUNT)) \
+		$(if $(MODELS),--models $(MODELS)) $(if $(LIMIT),--limit $(LIMIT)) \
+		$(if $(OUT),--out $(OUT))
 
 # Config files with the dashboard's saved settings applied (M33). OUT=folder
 export-config:

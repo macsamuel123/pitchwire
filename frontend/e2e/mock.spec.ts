@@ -794,6 +794,12 @@ test("M32-C2: Targeting adds a category and a job title; Scoring shows weight sh
   await page.getByTestId("job-titles").getByRole("textbox").fill("Returns manager");
   await page.getByTestId("job-titles").getByRole("textbox").press("Enter");
   await expect(page.getByTestId("job-titles").getByTestId("list-chip").last()).toContainText("Returns manager");
+  // M64: the relevance toggle and noise-gate term lists are editable here too.
+  const relevance = page.getByTestId("relevance");
+  await expect(relevance.getByTestId("require-title-and-keywords")).not.toBeChecked();
+  await relevance.getByTestId("require-title-and-keywords").check();
+  await expect(relevance.getByTestId("require-title-and-keywords")).toBeChecked();
+  await expect(page.getByTestId("staffing-agencies")).toBeVisible();
   await page.getByTestId("save").click();
   await expect(page.getByTestId("saved")).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/settings-targeting-desktop.png`, fullPage: true });
@@ -1018,4 +1024,17 @@ test("M61-C4: the outreach inbox shows active conversations and a drafted reply 
 
   await inbox.getByTestId("filter-all").click();
   await expect(inbox.getByTestId("conversation-row")).toHaveCount(6);
+});
+
+test("M65-C3: a lead can be labelled with its correct tier and signal from the detail page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/leads/1");
+  const card = page.getByTestId("eval-label-card");
+  await expect(card).toBeVisible();
+  // Pre-filled from the model's current answer, so labelling is confirm-or-correct.
+  await expect(card.getByTestId("eval-tier")).toHaveValue("Developing");
+  await card.getByTestId("eval-signal").selectOption("DEMAND_FORECASTING");
+  await card.getByTestId("eval-save").click();
+  await expect(card.getByTestId("eval-labelled")).toBeVisible();
+  await expect(card.getByTestId("eval-save")).toBeDisabled();
 });

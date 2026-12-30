@@ -675,7 +675,22 @@ export const MOCK_SETTINGS: WorkspaceSettings = {
     "competitors": [
       "Example Supply Chain Advisors",
       "Example Logistics Consulting"
-    ]
+    ],
+    "relevance": {
+      "min_description_matches": 2,
+      "require_title_and_keywords": false
+    },
+    "noise_gate": {
+      "staffing_agencies": [
+        "Example Staffing Group",
+        "Example Talent Partners"
+      ],
+      "recruiter_terms": [
+        "our client",
+        "recruitment agency",
+        "contract-to-hire"
+      ]
+    }
   },
   "scoring": {
     "active_pack": "operations_maturity",

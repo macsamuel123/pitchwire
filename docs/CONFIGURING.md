@@ -157,7 +157,7 @@ With `OPENAI_API_KEY` set, leads are matched by embeddings; otherwise by tags an
 | `technologies` | no | Tools to pick out of postings (shown on the lead and given to the pitch). |
 | `job_titles` | yes | The titles to search job boards for. Each title is searched in each region. |
 | `keywords` | no | Words that make a posting relevant to your niche. |
-| `relevance` | no | `min_description_matches`: how many of `keywords` a posting must contain to be kept. |
+| `relevance` | no | `min_description_matches`: how many of `keywords` a posting must contain to be kept (default 1). `require_title_and_keywords` (default false): when true, a job-title match is kept only if the posting also has that many keywords, so a matching role at an off-niche employer is dropped. |
 | `search` | yes | Where and how to search, below. |
 | `excluded_companies` | no | Never become leads (your own firm, existing clients). |
 | `competitors` | no | Never become leads. |
@@ -292,7 +292,7 @@ Each rule has an `id`, a `type` and, for some types, `params`. The `id` is yours
 
 ## eval/leads.jsonl (optional)
 
-A small labelled set for `make eval` (M18): one JSON object per line, each a fictional posting with the tier and signal a good run should give it. Without the file the eval has nothing to run and says so; the rest of the app doesn't use it.
+A small labelled set for `make eval` (M18): one JSON object per line, each a fictional posting with the tier and signal a good run should give it. Without the file the eval has nothing to run and says so; the rest of the app doesn't use it. You can also build the set by reviewing: the **Eval label** card on a lead's page records its correct tier and signal (M65), stored per workspace, and `make eval` runs those alongside this file. A dashboard label whose tier or signal the current config no longer has is skipped, not an error.
 
 | Field | Required | What it is |
 |---|---|---|

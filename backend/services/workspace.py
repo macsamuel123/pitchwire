@@ -86,6 +86,16 @@ class RegionIn(_In):
     location: str
 
 
+class RelevanceIn(_In):
+    min_description_matches: int = 1
+    require_title_and_keywords: bool = False
+
+
+class NoiseGateIn(_In):
+    staffing_agencies: list[str] = []
+    recruiter_terms: list[str] = []
+
+
 class TargetingIn(_In):
     categories: list[CategoryIn]
     fallback_category: str
@@ -95,6 +105,8 @@ class TargetingIn(_In):
     regions: list[RegionIn]
     excluded_companies: list[str] = []
     competitors: list[str] = []
+    relevance: RelevanceIn = RelevanceIn()
+    noise_gate: NoiseGateIn = NoiseGateIn()
 
 
 class DimensionIn(_In):
@@ -156,6 +168,14 @@ def fragment(section: str, value: BaseModel, config: ConsultancyConfig) -> dict[
     if section == "targeting":
         search = config.signals.search.model_dump(mode="json")
         search["regions"] = data["regions"]
+        # Keep the parts of noise_gate the dashboard doesn't edit (domain_patterns, llm_layer).
+        noise_gate = config.signals.noise_gate.model_dump(mode="json")
+        noise_gate.update(
+            {
+                "staffing_agencies": data["noise_gate"]["staffing_agencies"],
+                "recruiter_terms": data["noise_gate"]["recruiter_terms"],
+            }
+        )
         keys = (
             "categories",
             "fallback_category",
@@ -164,8 +184,11 @@ def fragment(section: str, value: BaseModel, config: ConsultancyConfig) -> dict[
             "technologies",
             "excluded_companies",
             "competitors",
+            "relevance",
         )
-        return {SIGNALS_FILE: {**{k: data[k] for k in keys}, "search": search}}
+        return {
+            SIGNALS_FILE: {**{k: data[k] for k in keys}, "search": search, "noise_gate": noise_gate}
+        }
     if section == "scoring":
         incoming = {p["id"]: p for p in data["packs"]}
         unknown = sorted(set(incoming) - {p.id for p in config.scoring.packs})
@@ -348,6 +371,14 @@ def view(config: ConsultancyConfig, complete: bool) -> dict[str, Any]:
             "regions": [r.model_dump(mode="json") for r in signals.search.regions],
             "excluded_companies": list(signals.excluded_companies),
             "competitors": list(signals.competitors),
+            "relevance": {
+                "min_description_matches": signals.relevance.min_description_matches,
+                "require_title_and_keywords": signals.relevance.require_title_and_keywords,
+            },
+            "noise_gate": {
+                "staffing_agencies": list(signals.noise_gate.staffing_agencies),
+                "recruiter_terms": list(signals.noise_gate.recruiter_terms),
+            },
         },
         "scoring": {
             "active_pack": config.scoring.active_pack,

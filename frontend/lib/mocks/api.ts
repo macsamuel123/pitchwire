@@ -346,6 +346,11 @@ export const mockApi: Api = {
       lead.score = structuredClone(MOCK_SCORE);
       return resolve(lead);
     },
+    setEvalLabel: async (id, label) => {
+      const lead = findLead(id);
+      lead.eval_label = { ...label };
+      return resolve(lead);
+    },
     approve: async (id) => resolve(setStatus(id, "APPROVED")),
     reject: async (id, reason) => {
       const result = setStatus(id, "REJECTED");

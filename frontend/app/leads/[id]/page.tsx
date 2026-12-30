@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { StatusDot } from "@/components/ui/status-dot";
 import { ScoreCard } from "@/components/dashboard/score-card";
+import { EvalLabelCard } from "@/components/leads/eval-label-card";
 import { resolveSignal, useConfig } from "@/lib/use-config";
 import { StageList } from "@/components/leads/stage-list";
 import { SequenceTimeline } from "@/components/leads/sequence-timeline";
@@ -555,6 +556,9 @@ export default function LeadDetailPage() {
             onScore={() => scoreMutation.mutate()}
             scoring={scoreMutation.isPending}
           />
+
+          {/* Eval label: the operator's correct answer, feeding the eval set (M65) */}
+          <EvalLabelCard lead={lead} config={config} />
 
           {/* Lead metadata */}
           <div className="apple-card p-5">
