@@ -120,6 +120,10 @@ class Lead(Tenant, Base):
     sequence_stopped_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # The conversation stage shown in the inbox (M61), separate from the lead status machine
+    # (INV-9). Null means derive it from the data (sent / replied / no_reply); a value set by the
+    # operator (in_conversation, meeting_booked, won, lost, …) overrides the derivation.
+    conversation_stage: Mapped[str | None] = mapped_column(String(32), nullable=True)
     # An out-of-office reply (M22) holds the next follow-up until this time.
     followups_resume_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
