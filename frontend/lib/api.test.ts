@@ -30,6 +30,7 @@ const ARGS: Record<string, unknown[]> = {
   "outreach.complianceCheck": [1, "a@b.example", "Hello"],
   "leads.approve": [1],
   "leads.reject": [2, "Not a fit"],
+  "leads.setEvalLabel": [2, { expected_tier: "Developing", expected_signal: "WAREHOUSE_ANALYTICS" }],
   "leads.delete": [3],
   "pitch.generate": [1],
   "contacts.get": [1],

@@ -1006,3 +1006,16 @@ test("M38-C1: Settings → Connections saves a key without ever showing it, and 
   await expect(mailbox.getByTestId("connection-result")).toContainText("Connected");
   await page.screenshot({ path: `${SHOTS}/settings-connections-desktop.png`, fullPage: true });
 });
+
+test("M65-C3: a lead can be labelled with its correct tier and signal from the detail page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/leads/1");
+  const card = page.getByTestId("eval-label-card");
+  await expect(card).toBeVisible();
+  // Pre-filled from the model's current answer, so labelling is confirm-or-correct.
+  await expect(card.getByTestId("eval-tier")).toHaveValue("Developing");
+  await card.getByTestId("eval-signal").selectOption("DEMAND_FORECASTING");
+  await card.getByTestId("eval-save").click();
+  await expect(card.getByTestId("eval-labelled")).toBeVisible();
+  await expect(card.getByTestId("eval-save")).toBeDisabled();
+});
