@@ -17,6 +17,8 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 
+from sqlalchemy.orm import Session
+
 import models
 from consultancy.loader import ConsultancyConfig, eval_label_problems, get_config
 from consultancy.schema import EvalLead
@@ -87,10 +89,24 @@ def template_for(variant: str) -> str:
     return "scoring.j2" if variant == DEFAULT_VARIANT else f"scoring_{variant}.j2"
 
 
-def check(config: ConsultancyConfig, variants: list[str]) -> None:
+def eval_leads(config: ConsultancyConfig, db: Session | None = None) -> list[EvalLead]:
+    """The labelled leads to evaluate: the config file plus, when a session is given, the labels
+    collected in the dashboard (M65)."""
+    from services import eval_labels
+
+    leads = list(config.eval_leads)
+    if db is not None:
+        leads += eval_labels.as_eval_leads(db, config)
+    return leads
+
+
+def check(config: ConsultancyConfig, variants: list[str], db: Session | None = None) -> None:
     """Raise EvalError before any call when the eval can't run as asked."""
-    if not config.eval_leads:
-        raise EvalError(f"{config.path}/eval/leads.jsonl has no labelled leads")
+    if not eval_leads(config, db):
+        raise EvalError(
+            f"{config.path}/eval/leads.jsonl has no labelled leads, and none were saved in the "
+            "dashboard"
+        )
     problems = eval_label_problems(config)
     if problems:
         raise EvalError("\n".join(problems))
@@ -141,14 +157,20 @@ def run_lead(item: EvalLead, model: str, variant: str, config: ConsultancyConfig
     return result
 
 
-def run(models_: list[str], variants: list[str], limit: int | None = None) -> list[VariantResult]:
+def run(
+    models_: list[str],
+    variants: list[str],
+    limit: int | None = None,
+    db: Session | None = None,
+) -> list[VariantResult]:
     """Every lead through every (model, variant). Needs a run scope. A tripped cap
     (``budget.BudgetExceeded``), a provider that can't be used (``ProviderUnavailable``) or
     Ctrl-C (``KeyboardInterrupt``) is re-raised with the results so far on ``exc.partial``;
     the run scope marks the run ``budget_exceeded`` or ``failed``."""
     config = get_config()
-    check(config, variants)
-    leads = config.eval_leads[:limit] if limit else config.eval_leads
+    check(config, variants, db)
+    all_leads = eval_leads(config, db)
+    leads = all_leads[:limit] if limit else all_leads
     results: list[VariantResult] = []
     try:
         for model in models_:

@@ -126,6 +126,18 @@ class LeadImportResult(BaseModel):
     run_id: Optional[int] = None
 
 
+class EvalLabelRead(BaseModel):
+    model_config = {"from_attributes": True}
+
+    expected_tier: str
+    expected_signal: str
+
+
+class EvalLabelIn(BaseModel):
+    expected_tier: str
+    expected_signal: str
+
+
 class LeadDetail(LeadRead):
     case_study_matches: List[CaseStudyMatchRead] = []
     score: Optional[LeadScoreRead] = None
@@ -133,6 +145,7 @@ class LeadDetail(LeadRead):
     contact_country: Optional[str] = None  # ISO 3166-1 alpha-2
     blacklisted_as: Optional[str] = None  # the blacklist entry this company matches, if any
     email_verification: Optional[EmailVerificationRead] = None  # for contact_email (M20)
+    eval_label: Optional[EvalLabelRead] = None  # the operator's correct answer (M65)
 
 
 class LeadRejectRequest(BaseModel):

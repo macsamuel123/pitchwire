@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 import models
 import schemas
+from consultancy.loader import get_config
 from db import get_db
 from services import (
     budget,
@@ -14,6 +15,7 @@ from services import (
     dedupe,
     email_verifier,
     embedding_service,
+    eval_labels,
     followups,
     lead_import,
     lead_status,
@@ -108,6 +110,8 @@ def _detail(db: Session, lead: models.Lead) -> schemas.LeadDetail:
         if stored_score
         else None
     )
+    label = eval_labels.get(db, lead.id)
+    detail.eval_label = schemas.EvalLabelRead.model_validate(label) if label else None
     return detail
 
 
@@ -387,6 +391,20 @@ def reject_lead(
         status=models.LeadStatus.REJECTED,
         message=f"Lead '{lead.company_name}' rejected.",
     )
+
+
+@router.post("/{lead_id}/eval-label", response_model=schemas.LeadDetail)
+def set_eval_label(
+    lead_id: int, body: schemas.EvalLabelIn, db: Session = Depends(get_db)
+) -> schemas.LeadDetail:
+    """Record the operator's correct answer for this lead (M65): the tier and signal it should
+    get. These feed the eval harness alongside eval/leads.jsonl."""
+    lead = _get_or_404(db, lead_id)
+    try:
+        eval_labels.set_label(db, lead.id, body.expected_tier, body.expected_signal, get_config())
+    except eval_labels.EvalLabelInvalid as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _detail(db, lead)
 
 
 @router.delete("/{lead_id}", status_code=204)
