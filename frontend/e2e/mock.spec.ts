@@ -1007,6 +1007,25 @@ test("M38-C1: Settings → Connections saves a key without ever showing it, and 
   await page.screenshot({ path: `${SHOTS}/settings-connections-desktop.png`, fullPage: true });
 });
 
+test("M61-C4: the outreach inbox shows active conversations and a drafted reply to approve", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/outreach");
+  const inbox = page.getByTestId("conversations-inbox");
+  await expect(inbox.getByTestId("replies-waiting")).toContainText("2 replies");
+  const rows = inbox.getByTestId("conversation-row");
+  // active filter hides won + no_reply
+  await expect(rows).toHaveCount(4);
+
+  const hot = rows.filter({ has: page.getByTestId("draft-waiting") }).first();
+  await hot.getByTestId("conversation-toggle").click();
+  await expect(inbox.getByTestId("reply-draft")).toBeVisible();
+  await expect(inbox.getByTestId("approve-reply")).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/conversations-inbox-desktop.png`, fullPage: true });
+
+  await inbox.getByTestId("filter-all").click();
+  await expect(inbox.getByTestId("conversation-row")).toHaveCount(6);
+});
+
 test("M65-C3: a lead can be labelled with its correct tier and signal from the detail page", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/leads/1");

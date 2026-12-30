@@ -126,6 +126,30 @@ class LeadImportResult(BaseModel):
     run_id: Optional[int] = None
 
 
+class ConversationMessageRead(BaseModel):
+    id: int
+    direction: str  # "out" | "in"
+    author: str
+    body: str
+    at: Optional[datetime] = None
+
+
+class ConversationRead(BaseModel):
+    lead_id: int
+    company_name: str
+    contact_name: Optional[str] = None
+    contact_email: Optional[str] = None
+    stage: str
+    draft_reply: Optional[str] = None
+    last_message_at: Optional[datetime] = None
+    last_message_snippet: str = ""
+    thread: List[ConversationMessageRead] = []
+
+
+class StageIn(BaseModel):
+    stage: str
+
+
 class EvalLabelRead(BaseModel):
     model_config = {"from_attributes": True}
 

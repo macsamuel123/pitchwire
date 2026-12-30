@@ -11,6 +11,10 @@ export const queryKeys = {
     similar: (id: number) => ["capabilities", "similar", id] as const,
     search: (query: string) => ["capabilities", "search", query] as const,
   },
+  conversations: {
+    all: ["conversations"] as const,
+    detail: (leadId: number) => ["conversations", leadId] as const,
+  },
   outreach: {
     all: ["outreach"] as const,
     detail: (id: number) => ["outreach", "detail", id] as const,

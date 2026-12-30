@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/utils";
 import type { OutreachWithLead } from "@/lib/types";
 import { FollowupQueue } from "@/components/outreach/followup-queue";
 import { RepliesPanel } from "@/components/outreach/replies-panel";
+import { ConversationsInbox } from "@/components/outreach/conversations-inbox";
 
 export default function OutreachPage() {
   const { data: outreach = [], isLoading } = useQuery({
@@ -28,7 +29,7 @@ export default function OutreachPage() {
       <div>
         <p className="text-xs font-semibold text-apple-subtext uppercase tracking-widest mb-1">Intelligence</p>
         <h1 className="text-[28px] font-semibold text-apple-ink tracking-tight">Outreach</h1>
-        <p className="mt-1 text-sm text-apple-subtext">Track your sent pitches and monitor engagement.</p>
+        <p className="mt-1 text-sm text-apple-subtext">Your live conversations, with a drafted reply waiting on each warm one.</p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -47,6 +48,8 @@ export default function OutreachPage() {
           </div>
         ))}
       </div>
+
+      <ConversationsInbox />
 
       <RepliesPanel />
 

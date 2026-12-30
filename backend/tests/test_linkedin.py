@@ -132,9 +132,9 @@ def test_m51_c1_upload_post_must_be_on_the_publishing_allow_list(
     monkeypatch.setattr(
         providers,
         "allowed",
-        lambda kind: [p for p in real(kind) if p != "upload_post"]
-        if kind == "publishing"
-        else real(kind),
+        lambda kind: (
+            [p for p in real(kind) if p != "upload_post"] if kind == "publishing" else real(kind)
+        ),
     )
     assert client.post(f"/content/social/{row['id']}/post").status_code == 403
     assert upload_post == []

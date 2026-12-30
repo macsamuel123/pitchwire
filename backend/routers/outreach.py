@@ -10,7 +10,15 @@ import models
 import schemas
 from consultancy.loader import get_config
 from db import get_db
-from services import budget, compliance, email_sender, followups, lead_status, replies
+from services import (
+    budget,
+    compliance,
+    conversations,
+    email_sender,
+    followups,
+    lead_status,
+    replies,
+)
 from services.errors import IllegalTransition
 
 router = APIRouter(prefix="/outreach", tags=["outreach"])
@@ -210,6 +218,40 @@ def _reply_or_404(fn: Any, *args: Any) -> Any:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/conversations", response_model=List[schemas.ConversationRead])
+def list_conversations(db: Session = Depends(get_db)) -> List[schemas.ConversationRead]:
+    """The inbox (M61): every lead whose first email went out, with its stage and thread."""
+    sender = get_config().company.sender.name
+    return [
+        schemas.ConversationRead.model_validate(c)
+        for c in conversations.list_conversations(db, sender)
+    ]
+
+
+@router.get("/conversations/{lead_id}", response_model=schemas.ConversationRead)
+def get_conversation(lead_id: int, db: Session = Depends(get_db)) -> schemas.ConversationRead:
+    sender = get_config().company.sender.name
+    convo = conversations.get(db, lead_id, sender)
+    if convo is None:
+        raise HTTPException(status_code=404, detail="No conversation for this lead")
+    return schemas.ConversationRead.model_validate(convo)
+
+
+@router.post("/conversations/{lead_id}/stage", response_model=schemas.ConversationRead)
+def set_conversation_stage(
+    lead_id: int, body: schemas.StageIn, db: Session = Depends(get_db)
+) -> schemas.ConversationRead:
+    """Move a conversation along its stage (in_conversation, meeting_booked, won, lost, …)."""
+    sender = get_config().company.sender.name
+    try:
+        convo = conversations.set_stage(db, lead_id, body.stage, sender)
+    except conversations.StageInvalid as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if convo is None:
+        raise HTTPException(status_code=404, detail="No conversation for this lead")
+    return schemas.ConversationRead.model_validate(convo)
 
 
 @router.get("/replies")
