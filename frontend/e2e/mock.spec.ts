@@ -794,6 +794,12 @@ test("M32-C2: Targeting adds a category and a job title; Scoring shows weight sh
   await page.getByTestId("job-titles").getByRole("textbox").fill("Returns manager");
   await page.getByTestId("job-titles").getByRole("textbox").press("Enter");
   await expect(page.getByTestId("job-titles").getByTestId("list-chip").last()).toContainText("Returns manager");
+  // M64: the relevance toggle and noise-gate term lists are editable here too.
+  const relevance = page.getByTestId("relevance");
+  await expect(relevance.getByTestId("require-title-and-keywords")).not.toBeChecked();
+  await relevance.getByTestId("require-title-and-keywords").check();
+  await expect(relevance.getByTestId("require-title-and-keywords")).toBeChecked();
+  await expect(page.getByTestId("staffing-agencies")).toBeVisible();
   await page.getByTestId("save").click();
   await expect(page.getByTestId("saved")).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/settings-targeting-desktop.png`, fullPage: true });
