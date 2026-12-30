@@ -3,6 +3,7 @@
 name: Harborline Analytics
 tagline: Operations and supply-chain analytics for distributors and 3PLs
 website: https://harborline.example
+booking_url: https://harborline.example/book
 sender:
   name: Maya Okafor
   email: outreach@harborline.example

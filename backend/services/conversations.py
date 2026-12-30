@@ -100,7 +100,7 @@ def to_conversation(db: Session, lead: models.Lead, sender_name: str) -> dict[st
         "contact_name": lead.contact_name,
         "contact_email": lead.contact_email,
         "stage": stage_of(lead, replies),
-        "draft_reply": None,  # reply drafting lands in the next slice
+        "draft_reply": lead.reply_draft,  # a warm-lead reply waiting for approval (M67)
         "last_message_at": last["at"] if last else None,
         "last_message_snippet": snippet,
         "thread": thread,

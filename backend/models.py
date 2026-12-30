@@ -124,6 +124,9 @@ class Lead(Tenant, Base):
     # (INV-9). Null means derive it from the data (sent / replied / no_reply); a value set by the
     # operator (in_conversation, meeting_booked, won, lost, …) overrides the derivation.
     conversation_stage: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # A drafted reply to a warm inbound message, waiting for the operator to approve (M67). It is
+    # screened like any model draft; cleared once sent. Never sent without approval.
+    reply_draft: Mapped[str | None] = mapped_column(Text, nullable=True)
     # An out-of-office reply (M22) holds the next follow-up until this time.
     followups_resume_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

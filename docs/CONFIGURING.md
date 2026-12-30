@@ -29,6 +29,7 @@ Conventions: keys are `snake_case`; signal keys are `UPPER_SNAKE`; region keys a
 | `name` | yes | Your firm's name, used in prompts, the deck and the email footer. |
 | `tagline` | no | One line on what you do; given to the pitch writer. |
 | `website` | no | Your site; mentioned in pitches. |
+| `booking_url` | no | A booking link (Cal.com, Calendly, …) offered in a drafted reply to a warm lead (M67). Empty: the reply proposes times in words instead. |
 | `sender` | yes | Who the email comes from: `name`, `email` and `postal_address`. Anti-spam laws require a real postal address. |
 | `services` | no | A list of what you sell; the pitch picks the relevant ones. |
 | `tone` | no | How your emails should sound, in plain words. |

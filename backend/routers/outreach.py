@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import models
@@ -236,6 +237,116 @@ def get_conversation(lead_id: int, db: Session = Depends(get_db)) -> schemas.Con
     convo = conversations.get(db, lead_id, sender)
     if convo is None:
         raise HTTPException(status_code=404, detail="No conversation for this lead")
+    return schemas.ConversationRead.model_validate(convo)
+
+
+@router.post("/conversations/{lead_id}/reply", response_model=schemas.ConversationRead)
+async def approve_reply(
+    lead_id: int, body: schemas.ReplyApproveIn, db: Session = Depends(get_db)
+) -> schemas.ConversationRead:
+    """Send the operator-approved reply to a warm lead, in the existing thread (M67).
+
+    The POST is the human approval. The reply passes the compliance gate and the suppression
+    check on the server before SMTP (INV-10/INV-11); on a failure nothing is sent. On success it
+    records the outbound message, moves the stage to in_conversation and clears the draft.
+    """
+    lead = db.get(models.Lead, lead_id)
+    sent = (
+        db.execute(
+            select(models.Outreach)
+            .where(models.Outreach.lead_id == lead_id, models.Outreach.sent_at.isnot(None))
+            .order_by(models.Outreach.sent_at.desc())
+        ).scalars()
+        if lead
+        else iter(())
+    )
+    last_sent = next(iter(sent), None)
+    if lead is None or last_sent is None:
+        raise HTTPException(status_code=404, detail="No conversation for this lead")
+
+    text = body.body.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="The reply is empty")
+
+    to_email = last_sent.to_email or lead.contact_email or ""
+    if not to_email:
+        raise HTTPException(status_code=422, detail="No contact address for this lead")
+    if compliance.is_suppressed(db, to_email):
+        raise HTTPException(status_code=409, detail="That address is on the suppression list")
+
+    base_subject = last_sent.thread_subject or last_sent.subject or "our conversation"
+    subject = base_subject if base_subject.lower().startswith("re:") else f"Re: {base_subject}"
+    message = compliance.build_final_message(lead, to_email, subject, text)
+    results = compliance.check(db, message, _recipient_country(db, lead))
+    audit_rows = compliance.audit(db, lead, results)
+    db.commit()
+    failed = [r for r in results if not r.passed]
+    if failed:
+        raise compliance.ComplianceFailed(failed)
+
+    # Thread onto the lead's newest inbound reply, else onto our last message.
+    inbound = db.execute(
+        select(models.InboxMessage)
+        .where(models.InboxMessage.lead_id == lead_id, models.InboxMessage.message_id.isnot(None))
+        .order_by(models.InboxMessage.received_at.desc())
+    ).scalars()
+    reply_to = next(iter(inbound), None)
+    in_reply_to = reply_to.message_id if reply_to else last_sent.message_id
+    sender = get_config().company.sender
+    message_id = email_sender.new_message_id(sender.email)
+    ok, error = await email_sender.send_email(
+        to=message.to,
+        subject=message.subject,
+        body=message.body,
+        from_email=f"{sender.name} <{sender.email}>",
+        message_id=message_id,
+        in_reply_to=in_reply_to,
+        references=[in_reply_to] if in_reply_to else None,
+    )
+    if not ok:
+        db.add(
+            models.LeadEvent(
+                lead_id=lead.id,
+                type="reply_send_failed",
+                from_status=lead.status.value,
+                to_status=lead.status.value,
+                detail=error,
+                created_at=datetime.now(timezone.utc),
+            )
+        )
+        db.commit()
+        raise HTTPException(status_code=502, detail=f"Email send failed: {error}")
+
+    outreach = models.Outreach(
+        lead_id=lead_id,
+        draft_text=message.body,
+        outreach_status=models.OutreachStatus.SENT,
+        sent_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        step=last_sent.step + 1,
+        to_email=message.to,
+        subject=message.subject,
+        thread_subject=base_subject,
+        message_id=message_id,
+    )
+    db.add(outreach)
+    db.flush()
+    for row in audit_rows:
+        row.outreach_id = outreach.id
+    lead.conversation_stage = "in_conversation"
+    lead.reply_draft = None
+    db.add(
+        models.LeadEvent(
+            lead_id=lead.id,
+            type="reply_sent",
+            from_status=lead.status.value,
+            to_status=lead.status.value,
+            detail=f"to {message.to}",
+            created_at=datetime.now(timezone.utc),
+        )
+    )
+    db.commit()
+    convo = conversations.get(db, lead_id, sender.name)
+    assert convo is not None
     return schemas.ConversationRead.model_validate(convo)
 
 
