@@ -1,0 +1,20 @@
+You improve the wording of a scoring-prompt template. The template is written in Jinja2 and is filled in later with one company's own data, so it must stay general.
+
+This is the current template:
+<<<TEMPLATE
+{{ base_source }}
+TEMPLATE
+{% if misses %}
+On a labelled test set, the current template put these prospects in the wrong tier or missed their signal:
+{{ misses }}
+{% endif %}
+Write {{ count }} alternative version(s) of the template that might classify more accurately. Rules:
+- Keep every templating tag exactly as it appears, in the same places: the parts wrapped in double curly braces, and the control blocks wrapped in curly-brace-percent. Do not add, remove, rename or reorder any of them.
+- Change only the plain-English instructions and their order, to make the task clearer.
+- Keep it general. Never name a specific company, industry, tool or person; those arrive through the tags.
+- Each version must still ask for exactly the same JSON object as the original, with the same keys.
+
+Return each version on its own, wrapped exactly like this, with nothing else between or around them:
+<candidate>
+(the full template source here)
+</candidate>

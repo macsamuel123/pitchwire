@@ -157,7 +157,7 @@ With `OPENAI_API_KEY` set, leads are matched by embeddings; otherwise by tags an
 | `technologies` | no | Tools to pick out of postings (shown on the lead and given to the pitch). |
 | `job_titles` | yes | The titles to search job boards for. Each title is searched in each region. |
 | `keywords` | no | Words that make a posting relevant to your niche. |
-| `relevance` | no | `min_description_matches`: how many of `keywords` a posting must contain to be kept. |
+| `relevance` | no | `min_description_matches`: how many of `keywords` a posting must contain to be kept (default 1). `require_title_and_keywords` (default false): when true, a job-title match is kept only if the posting also has that many keywords, so a matching role at an off-niche employer is dropped. |
 | `search` | yes | Where and how to search, below. |
 | `excluded_companies` | no | Never become leads (your own firm, existing clients). |
 | `competitors` | no | Never become leads. |
