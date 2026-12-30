@@ -46,8 +46,16 @@ export interface Lead {
   signal_kinds?: string[];
   /** How many signals the warmth comes from (M49). */
   signal_count?: number;
+  /** The operator's "correct answer" for this lead, used by the eval harness (M65). Detail endpoint only. */
+  eval_label?: EvalLabel | null;
   created_at: string;
   updated_at: string | null;
+}
+
+/** An operator-supplied correct answer for a lead, collected by reviewing (M65). */
+export interface EvalLabel {
+  expected_tier: string;
+  expected_signal: string;
 }
 
 /** The result of checking that an address can receive mail (M20). */
