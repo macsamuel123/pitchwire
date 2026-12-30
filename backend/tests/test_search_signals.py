@@ -333,6 +333,45 @@ def test_min_description_matches_comes_from_config_M12_C5(signals_config) -> Non
     assert job_searcher.is_relevant("Planner", "Only the warehouse is mentioned.")
 
 
+# ── M63-C1: require_title_and_keywords (off-niche employers with a matching title) ────────────
+
+
+def test_require_title_and_keywords_drops_title_only_match_M63_C1(signals_config) -> None:  # type: ignore[no-untyped-def]
+    """With the flag on, a configured title at an off-niche employer (no keyword) is dropped."""
+    signals_config(
+        keywords=["seed", "series a", "early-stage"],
+        relevance={"min_description_matches": 1, "require_title_and_keywords": True},
+    )
+    # Default behaviour would keep this on the title alone; the flag requires a keyword too.
+    assert not job_searcher.is_relevant(
+        "Supply Chain Data Analyst", "Join our national supermarket chain."
+    )
+
+
+def test_require_title_and_keywords_keeps_title_plus_keyword_M63_C1(signals_config) -> None:  # type: ignore[no-untyped-def]
+    signals_config(
+        keywords=["seed", "series a", "early-stage"],
+        relevance={"min_description_matches": 1, "require_title_and_keywords": True},
+    )
+    assert job_searcher.is_relevant(
+        "Supply Chain Data Analyst", "Series A startup scaling our logistics team."
+    )
+
+
+def test_require_title_and_keywords_still_needs_a_title_M63_C1(signals_config) -> None:  # type: ignore[no-untyped-def]
+    """Keywords alone no longer pass when the flag is on: the role must match too."""
+    signals_config(
+        keywords=["seed", "series a", "early-stage"],
+        relevance={"min_description_matches": 1, "require_title_and_keywords": True},
+    )
+    assert not job_searcher.is_relevant("Pastry Chef", "Series A startup, seed funding closed.")
+
+
+def test_require_title_and_keywords_defaults_off_M63_C1() -> None:
+    """Default config is unchanged: a title match alone is still relevant."""
+    assert job_searcher.is_relevant("Senior Supply Chain Data Analyst", "")
+
+
 # ── M12-C6: excluded companies and competitors ────────────────────────────────
 
 

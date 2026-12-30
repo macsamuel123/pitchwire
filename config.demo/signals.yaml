@@ -37,6 +37,8 @@ job_titles:
 keywords: [supply chain, logistics, distribution, warehouse, 3PL, inventory]
 relevance:
   min_description_matches: 2
+  # Keep a title match on its own; set true to also require a keyword (an ICP signal).
+  require_title_and_keywords: false
 
 search:
   regions:
