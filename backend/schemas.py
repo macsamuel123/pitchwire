@@ -150,6 +150,10 @@ class StageIn(BaseModel):
     stage: str
 
 
+class ReplyApproveIn(BaseModel):
+    body: str  # the operator-approved (possibly edited) reply text
+
+
 class EvalLabelRead(BaseModel):
     model_config = {"from_attributes": True}
 

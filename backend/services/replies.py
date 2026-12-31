@@ -223,6 +223,11 @@ def apply(db: Session, message: models.InboxMessage) -> None:
         _event(db, lead, f"reply_{category}", message.from_email or "")
     db.commit()
     followups.stop(db, lead, followups.REPLIED)
+    if category in HOT:
+        # Draft a reply for the operator to approve (M67). Best-effort: never blocks processing.
+        from services import reply_drafter
+
+        reply_drafter.refresh(db, lead)
 
 
 # ── Polling ───────────────────────────────────────────────────────────────────

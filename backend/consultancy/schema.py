@@ -193,6 +193,9 @@ class Company(Strict):
     name: NonEmpty
     tagline: str = ""
     website: str = ""
+    # A booking link (Cal.com, Calendly, …) offered in a drafted reply to a warm lead (M67).
+    # Empty: the reply just proposes times in words.
+    booking_url: str = ""
     sender: Sender
     services: list[NonEmpty] = []
     tone: str = ""
