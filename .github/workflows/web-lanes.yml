@@ -1,0 +1,41 @@
+# Weekly funded-startup sweep (M68). Fires the web search lanes on a real clock, so the sweep
+# runs even when the Fly machine has auto-stopped (the in-process scheduler can miss it).
+# Requires two repo secrets:
+#   PITCHWIRE_BACKEND_URL  the Fly backend base URL, e.g. https://fortune-pitchwire.fly.dev
+#   PITCHWIRE_API_TOKEN    the backend API_TOKEN (same value set on Fly and Vercel)
+name: Weekly web-lead sweep
+
+on:
+  schedule:
+    - cron: "0 13 * * 1" # Mondays 13:00 UTC (05:00 America/Los_Angeles) — adjust as you like
+  workflow_dispatch: {}
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger the web search lanes
+        env:
+          BACKEND_URL: ${{ secrets.PITCHWIRE_BACKEND_URL }}
+          API_TOKEN: ${{ secrets.PITCHWIRE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BACKEND_URL:-}" ] || [ -z "${API_TOKEN:-}" ]; then
+            echo "Set the PITCHWIRE_BACKEND_URL and PITCHWIRE_API_TOKEN repo secrets." >&2
+            exit 1
+          fi
+          code=$(curl -sS -o /tmp/resp.json -w '%{http_code}' -X POST \
+            "${BACKEND_URL%/}/scraper/web-lanes/run" \
+            -H "Authorization: Bearer ${API_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "HTTP ${code}"
+          cat /tmp/resp.json || true
+          echo
+          # 202 = sweep started. 409 = lanes can't run (e.g. no SerpApi key saved). Anything else
+          # is an error. Fail the job on anything but 202 so a silent misconfig is visible.
+          if [ "${code}" != "202" ]; then
+            echo "Web-lane sweep did not start (HTTP ${code})." >&2
+            exit 1
+          fi
+          echo "Web-lane sweep started."
