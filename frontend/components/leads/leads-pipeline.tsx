@@ -5,7 +5,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Search, Plus, X, SlidersHorizontal, FileUp } from "lucide-react";
 import { LeadCard } from "@/components/leads/lead-card";
-import { StatCard } from "@/components/ui/stat-card";
 import { AddLeadModal } from "@/components/leads/add-lead-modal";
 import { ImportLeadsModal } from "@/components/leads/import-leads-modal";
 import { Modal } from "@/components/ui/modal";
@@ -14,12 +13,13 @@ import { LEADS_PAGE_SIZE } from "@/lib/paging";
 import { queryKeys } from "@/lib/query-keys";
 import type { LeadStatus, ScraperRun } from "@/lib/types";
 
-const STATUS_FILTERS: { label: string; value: LeadStatus | "ALL" }[] = [
-  { label: "All",      value: "ALL"      },
-  { label: "Draft",    value: "DRAFT"    },
-  { label: "Approved", value: "APPROVED" },
-  { label: "Rejected", value: "REJECTED" },
-];
+const STATUS_FILTERS = [
+  { label: "All", value: "ALL", count: "total", dot: "bg-apple-ink" },
+  { label: "Draft", value: "DRAFT", count: "draft", dot: "bg-apple-orange" },
+  { label: "Approved", value: "APPROVED", count: "approved", dot: "bg-apple-green" },
+  { label: "Rejected", value: "REJECTED", count: "rejected", dot: "bg-apple-red" },
+  { label: "Sent", value: "SENT", count: "sent", dot: "bg-apple-blue" },
+] as const;
 
 interface SearchParams {
   job_title: string;
@@ -51,7 +51,7 @@ function SearchModal({
               <SlidersHorizontal className="h-4 w-4 text-apple-blue" />
               <h3 className="text-base font-semibold text-apple-ink">Search Settings</h3>
             </div>
-            <button onClick={onClose} className="text-apple-subtext hover:text-apple-ink transition-apple">
+            <button aria-label="Close search settings" onClick={onClose} className="text-apple-subtext hover:text-apple-ink transition-apple">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -59,8 +59,9 @@ function SearchModal({
           {/* Body — scrollable */}
           <div className="flex-1 overflow-y-auto px-6 pb-2 space-y-4">
             <div>
-              <label className={labelClass}>Job Title</label>
+              <label htmlFor="lead-job-title" className={labelClass}>Job Title</label>
               <input
+                id="lead-job-title"
                 value={params.job_title}
                 onChange={(e) => setParams({ job_title: e.target.value })}
                 placeholder="Leave blank to use your saved queries"
@@ -85,7 +86,7 @@ function SearchModal({
             <button
               onClick={() => onRun(params)}
               disabled={isPending}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-apple-blue text-white text-sm font-medium rounded-apple-input shadow-apple-button hover:bg-blue-600 transition-colors disabled:opacity-50"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-apple-blue text-white text-sm font-medium rounded-apple-input shadow-apple-button hover:bg-apple-blue-hover transition-colors disabled:opacity-50"
             >
               <Search className="h-3.5 w-3.5" />
               {isPending ? "Searching…" : "Run Search"}
@@ -120,7 +121,7 @@ export function LeadsPipeline() {
   const qc = useQueryClient();
 
   const [page, setPage] = useState(0);
-  const { data: leadPage, isLoading: leadsLoading } = useQuery({
+  const { data: leadPage, isLoading: leadsLoading, isError, refetch } = useQuery({
     queryKey: ["leads", "list", filter, page],
     queryFn: () =>
       api.leads.list({
@@ -129,11 +130,15 @@ export function LeadsPipeline() {
         limit: LEADS_PAGE_SIZE,
       }),
     refetchInterval: 30_000,
-    placeholderData: (previous) => previous,
   });
   const leads = leadPage?.items ?? [];
   const total = leadPage?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / LEADS_PAGE_SIZE));
+
+  // An approval or rejection can remove the last result on the current page.
+  useEffect(() => {
+    if (leadPage && page >= pageCount) setPage(pageCount - 1);
+  }, [leadPage, page, pageCount]);
 
   const { data: stats } = useQuery({
     queryKey: ["leads", "stats"],
@@ -185,8 +190,8 @@ export function LeadsPipeline() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 min-h-[20px]">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div role="status" className="empty:hidden lg:empty:block">
           {runId !== null && (
             <span className="text-xs text-apple-subtext" data-testid="search-run-status">
               {describeRun(searchRun)}
@@ -196,25 +201,25 @@ export function LeadsPipeline() {
             <span className="text-xs text-apple-red">Search failed — is the backend running?</span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:justify-end">
           <button
             onClick={() => setShowSearchModal(true)}
             disabled={runSearchMutation.isPending || searching}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-[#E8E8ED] text-apple-ink text-sm font-medium rounded-apple-input hover:bg-[#F5F5F7] transition-colors disabled:opacity-50 min-h-[44px] sm:min-h-0 sm:py-2"
+            className="col-span-2 flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-[#E8E8ED] text-apple-ink text-sm font-medium rounded-apple-input hover:bg-[#F5F5F7] transition-colors disabled:opacity-50 min-h-[44px] sm:min-h-0 sm:py-2"
           >
             <Search className="h-3.5 w-3.5" />
             {runSearchMutation.isPending || searching ? "Searching…" : "Run Search"}
           </button>
           <button
             onClick={() => setShowImportModal(true)}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-[#E8E8ED] text-apple-ink text-sm font-medium rounded-apple-input hover:bg-[#F5F5F7] transition-colors min-h-[44px] sm:min-h-0 sm:py-2"
+            className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-[#E8E8ED] text-apple-ink text-sm font-medium rounded-apple-input hover:bg-[#F5F5F7] transition-colors min-h-[44px] sm:min-h-0 sm:py-2"
           >
             <FileUp className="h-3.5 w-3.5" />
             Import
           </button>
           <button
             onClick={() => setShowAddModal(true)}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 bg-apple-blue text-white text-sm font-medium rounded-apple-input shadow-apple-button hover:bg-blue-600 transition-colors min-h-[44px] sm:min-h-0 sm:py-2"
+            className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-apple-blue text-white text-sm font-medium rounded-apple-input shadow-apple-button hover:bg-apple-blue-hover transition-colors min-h-[44px] sm:min-h-0 sm:py-2"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Lead
@@ -222,41 +227,50 @@ export function LeadsPipeline() {
         </div>
       </div>
 
-      {/* Pipeline stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <StatCard label="Total"    value={stats?.total    ?? 0} />
-        <StatCard label="Draft"    value={stats?.draft    ?? 0} color="orange" />
-        <StatCard label="Approved" value={stats?.approved ?? 0} color="green"  />
-        <StatCard label="Rejected" value={stats?.rejected ?? 0} color="red"    />
-        <StatCard label="Sent"     value={stats?.sent     ?? 0} color="blue"   />
-      </div>
-
-      {/* Filter tabs */}
-      <div className="flex items-center gap-1 p-1 bg-apple-surface rounded-apple-input w-fit shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
-        {STATUS_FILTERS.map(({ label, value }) => (
+      <div role="group" aria-label="Filter leads by status"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {STATUS_FILTERS.map(({ label, value, count, dot }) => (
           <button
             key={value}
+            aria-label={label}
+            aria-pressed={filter === value}
             onClick={() => {
               setFilter(value);
               setPage(0);
             }}
-            className={`px-4 py-1.5 rounded-[10px] text-sm font-medium transition-all duration-150 ease-apple ${
+            className={`flex items-center justify-between gap-1 rounded-apple-input border p-3 text-left transition-colors focus-visible:outline-offset-2 sm:flex-col sm:items-start sm:gap-2 sm:p-4 ${
+              value === "ALL" ? "col-span-2 sm:col-span-1" : ""
+            } ${
               filter === value
-                ? "bg-apple-blue text-white shadow-apple-button"
-                : "text-apple-subtext hover:text-apple-ink"
+                ? "border-apple-blue bg-apple-blue/5 ring-1 ring-apple-blue"
+                : "border-apple-border bg-white hover:bg-apple-bg"
             }`}
           >
-            {label}
+            <span className="flex items-center gap-1.5 text-xs font-medium text-apple-ink">
+              <span className={`h-2 w-2 rounded-full ${dot}`} />
+              {label}
+            </span>
+            <span className="text-lg font-semibold tabular-nums tracking-tight sm:text-2xl">
+              {stats?.[count] ?? "—"}
+            </span>
           </button>
         ))}
       </div>
 
       {/* Lead cards */}
-      {leadsLoading ? (
-        <div className="apple-card p-12 text-center">
-          <p className="text-apple-subtext text-sm">Loading leads...</p>
+      {isError && (
+        <div role="alert" className="apple-card-flat flex items-center justify-between gap-3 p-4 text-sm">
+          {leadPage ? "Could not refresh leads. Showing saved results." : "Could not load leads."}
+          <button onClick={() => refetch()} className="shrink-0 p-2 font-medium text-apple-blue">
+            Try again
+          </button>
         </div>
-      ) : (
+      )}
+      {leadsLoading || (leadPage && page >= pageCount) ? (
+        <div className="apple-card p-12 text-center">
+          <p role="status" className="text-apple-subtext text-sm">Loading leads...</p>
+        </div>
+      ) : !leadPage ? null : (
         <AnimatePresence mode="popLayout">
           {leads.length === 0 ? (
             <motion.div
@@ -265,7 +279,17 @@ export function LeadsPipeline() {
               animate={{ opacity: 1 }}
               className="apple-card p-12 text-center"
             >
-              <p className="text-apple-subtext text-sm">No leads yet. Add one above or run a search.</p>
+              {filter === "ALL" ? (
+                <p className="text-apple-subtext text-sm">No leads yet. Add one above or run a search.</p>
+              ) : (
+                <>
+                  <p className="text-sm font-medium">No {filter.toLowerCase()} leads</p>
+                  <button className="mt-2 p-2 text-sm font-medium text-apple-blue"
+                    onClick={() => { setFilter("ALL"); setPage(0); }}>
+                    View all leads
+                  </button>
+                </>
+              )}
             </motion.div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -274,7 +298,7 @@ export function LeadsPipeline() {
                   key={lead.id}
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.05, duration: 0.28, ease: [0.25, 0.46, 0.45, 0.94] }}
+                  transition={{ delay: Math.min(i, 5) * 0.04, duration: 0.28, ease: [0.25, 0.46, 0.45, 0.94] }}
                 >
                   <LeadCard
                     lead={lead}
@@ -289,7 +313,7 @@ export function LeadsPipeline() {
       )}
 
       {/* Paging */}
-      {total > LEADS_PAGE_SIZE && (
+      {page < pageCount && total > LEADS_PAGE_SIZE && (
         <div className="flex items-center justify-between gap-3" data-testid="lead-pager">
           <button
             onClick={() => setPage((p) => Math.max(0, p - 1))}
