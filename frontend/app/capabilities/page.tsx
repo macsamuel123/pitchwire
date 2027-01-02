@@ -19,6 +19,7 @@ const TYPE_FILTERS: { value: "all" | AssetType; label: string }[] = [
 
 export default function CapabilitiesPage() {
   const qc = useQueryClient();
+  const [alphabetical, sort] = useState(false);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | AssetType>("all");
   const [modalOpen, setModalOpen] = useState(false);
@@ -54,6 +55,8 @@ export default function CapabilitiesPage() {
     const matchesType = typeFilter === "all" || c.asset_type === typeFilter;
     return matchesSearch && matchesType;
   });
+
+  if (alphabetical) filtered.sort((a,b) => a.asset_name.localeCompare(b.asset_name));
 
   const handleSave = (cap: Omit<Capability, "id" | "created_at">) => {
     saveMutation.mutate({ data: cap, id: editTarget?.id });
@@ -108,8 +111,10 @@ export default function CapabilitiesPage() {
         ))}
       </div>
 
-      {/* Search + filter */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+      <button className="text-sm font-medium text-apple-blue" aria-pressed={alphabetical} onClick={() => sort(!alphabetical)}>
+        {filtered.length} assets · {alphabetical ? "Restore original order" : "Sort A–Z"}
+      </button>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-wrap">
         <div className="relative w-full sm:flex-1 sm:max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-apple-subtext pointer-events-none" />
           <input
