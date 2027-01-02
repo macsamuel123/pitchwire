@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Plus, X, SlidersHorizontal, FileUp } from "lucide-react";
-import { LeadCard } from "@/components/leads/lead-card";
+import { Search, Plus, X, ArrowRight, SlidersHorizontal, FileUp } from "lucide-react";
+import { QueueRow, ReviewSheet } from "./review-queue";
 import { AddLeadModal } from "@/components/leads/add-lead-modal";
 import { ImportLeadsModal } from "@/components/leads/import-leads-modal";
 import { Modal } from "@/components/ui/modal";
@@ -14,11 +14,11 @@ import { queryKeys } from "@/lib/query-keys";
 import type { LeadStatus, ScraperRun } from "@/lib/types";
 
 const STATUS_FILTERS = [
-  { label: "All", value: "ALL", count: "total", dot: "bg-apple-ink" },
-  { label: "Draft", value: "DRAFT", count: "draft", dot: "bg-apple-orange" },
-  { label: "Approved", value: "APPROVED", count: "approved", dot: "bg-apple-green" },
-  { label: "Rejected", value: "REJECTED", count: "rejected", dot: "bg-apple-red" },
-  { label: "Sent", value: "SENT", count: "sent", dot: "bg-apple-blue" },
+  { label: "All", value: "ALL", count: "total" },
+  { label: "Draft", value: "DRAFT", count: "draft" },
+  { label: "Approved", value: "APPROVED", count: "approved" },
+  { label: "Rejected", value: "REJECTED", count: "rejected" },
+  { label: "Sent", value: "SENT", count: "sent" },
 ] as const;
 
 interface SearchParams {
@@ -120,6 +120,11 @@ export function LeadsPipeline() {
   const [showImportModal, setShowImportModal] = useState(false);
   const qc = useQueryClient();
 
+  const [selected, select] = useState<number | null>(null);
+  const [firstDraft, setFirstDraft] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [term, setTerm] = useState("");
+  const [ranked, setRanked] = useState(false);
   const [page, setPage] = useState(0);
   const { data: leadPage, isLoading: leadsLoading, isError, refetch } = useQuery({
     queryKey: ["leads", "list", filter, page],
@@ -177,21 +182,68 @@ export function LeadsPipeline() {
     }
   }, [searchRun, searching, qc]);
 
-  const approveMutation = useMutation({
-    mutationFn: (id: number) => api.leads.approve(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["leads"] }); },
+  const decision = useMutation({
+    mutationFn: ({ id, approve }: { id: number; approve: boolean }) =>
+      approve ? api.leads.approve(id) : api.leads.reject(id),
+    onSuccess: async (_, { approve }) => {
+      select(null);
+      setNotice(approve ? "Lead approved. No email sent." : "Lead rejected.");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["leads"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.overview }),
+      ]);
+    },
   });
 
-  const rejectMutation = useMutation({
-    mutationFn: (id: number) => api.leads.reject(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["leads"] }); },
-  });
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!firstDraft || (!leadPage && !isError)) return;
+    setFirstDraft(false);
+    const first = leadPage?.items[0];
+    if (first?.status === "DRAFT") select(first.id);
+  }, [firstDraft, leadPage, isError]);
+
+  const current = leads.find(lead => lead.id === selected);
+  const visible = leads.filter(lead =>
+    [lead.company_name, lead.job_title, lead.company_domain].some(value =>
+      value?.toLowerCase().includes(term.trim().toLowerCase())
+    )
+  );
+  if (ranked) visible.sort((a, b) => (b.warmth ?? -1) - (a.warmth ?? -1));
+
+  function changeFilter(value: LeadStatus | "ALL") {
+    setFilter(value);
+    setFirstDraft(false);
+    setTerm("");
+    setPage(0);
+  }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div role="status" className="empty:hidden lg:empty:block">
+      <div className="pw-lead-head">
+        <h1>Lead Pipeline</h1>
+        <p>{stats ? `${stats.draft} ${stats.draft === 1 ? "lead is" : "leads are"} awaiting review.` : "Review buying signals and pitches."}</p>
+        <div className="pw-actions">
+          <motion.button className="bg-apple-blue text-white" whileTap={{ scale: 0.96 }}
+            disabled={!stats?.draft || firstDraft || decision.isPending}
+            onClick={() => {
+              decision.reset();
+              changeFilter("DRAFT");
+              setFirstDraft(true);
+            }}>
+            Review drafts <ArrowRight size={16} />
+          </motion.button>
+          <motion.button className="border border-apple-border bg-white" whileTap={{ scale: 0.96 }}
+            onClick={() => setShowSearchModal(true)} disabled={runSearchMutation.isPending || searching}>
+            <Search size={16} />{runSearchMutation.isPending || searching ? "Searching…" : "Run Search"}
+          </motion.button>
+        </div>
+        <div role="status" className="mt-2 empty:hidden">
           {runId !== null && (
             <span className="text-xs text-apple-subtext" data-testid="search-run-status">
               {describeRun(searchRun)}
@@ -201,61 +253,46 @@ export function LeadsPipeline() {
             <span className="text-xs text-apple-red">Search failed — is the backend running?</span>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:justify-end">
-          <button
-            onClick={() => setShowSearchModal(true)}
-            disabled={runSearchMutation.isPending || searching}
-            className="col-span-2 flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-[#E8E8ED] text-apple-ink text-sm font-medium rounded-apple-input hover:bg-[#F5F5F7] transition-colors disabled:opacity-50 min-h-[44px] sm:min-h-0 sm:py-2"
-          >
-            <Search className="h-3.5 w-3.5" />
-            {runSearchMutation.isPending || searching ? "Searching…" : "Run Search"}
+      </div>
+      <div className="pw-tools">
+        <div role="group" aria-label="Filter leads by status" className="pw-segments">
+          {STATUS_FILTERS.map(({ label, value, count }) => (
+            <button key={value} aria-label={label} aria-pressed={filter === value} onClick={() => changeFilter(value)}>
+              {filter === value && (
+                <motion.span layoutId="lead-filter" className="absolute inset-0 rounded-full bg-white shadow-sm"
+                  transition={{ type: "spring", stiffness: 430, damping: 35 }} />
+              )}
+              <span className="relative">{label}</span>
+              <motion.span className="relative tabular-nums text-xs" key={stats?.[count] ?? "-"}
+                initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
+                {stats?.[count] ?? "—"}
+              </motion.span>
+            </button>
+          ))}
+        </div>
+        <div className="pw-controls">
+          <input aria-label="Search this page" type="search" placeholder="Search this page"
+            value={term} onChange={event => setTerm(event.target.value)} />
+          <button aria-pressed={ranked} title="Sort this page by warmth" onClick={() => setRanked(!ranked)}>
+            <SlidersHorizontal size={15} />Warmth
           </button>
-          <button
-            onClick={() => setShowImportModal(true)}
-            className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-[#E8E8ED] text-apple-ink text-sm font-medium rounded-apple-input hover:bg-[#F5F5F7] transition-colors min-h-[44px] sm:min-h-0 sm:py-2"
-          >
-            <FileUp className="h-3.5 w-3.5" />
-            Import
-          </button>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-apple-blue text-white text-sm font-medium rounded-apple-input shadow-apple-button hover:bg-apple-blue-hover transition-colors min-h-[44px] sm:min-h-0 sm:py-2"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add Lead
-          </button>
+          <button onClick={() => setShowImportModal(true)}><FileUp size={15} />Import</button>
+          <button onClick={() => setShowAddModal(true)}><Plus size={16} />Add Lead</button>
         </div>
       </div>
 
-      <div role="group" aria-label="Filter leads by status"
-        className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {STATUS_FILTERS.map(({ label, value, count, dot }) => (
-          <button
-            key={value}
-            aria-label={label}
-            aria-pressed={filter === value}
-            onClick={() => {
-              setFilter(value);
-              setPage(0);
-            }}
-            className={`flex items-center justify-between gap-1 rounded-apple-input border p-3 text-left transition-colors focus-visible:outline-offset-2 sm:flex-col sm:items-start sm:gap-2 sm:p-4 ${
-              value === "ALL" ? "col-span-2 sm:col-span-1" : ""
-            } ${
-              filter === value
-                ? "border-apple-blue bg-apple-blue/5 ring-1 ring-apple-blue"
-                : "border-apple-border bg-white hover:bg-apple-bg"
-            }`}
-          >
-            <span className="flex items-center gap-1.5 text-xs font-medium text-apple-ink">
-              <span className={`h-2 w-2 rounded-full ${dot}`} />
-              {label}
-            </span>
-            <span className="text-lg font-semibold tabular-nums tracking-tight sm:text-2xl">
-              {stats?.[count] ?? "—"}
-            </span>
-          </button>
-        ))}
-      </div>
+      <AnimatePresence>
+        {notice && (
+          <motion.div role="status" className="pw-notice" initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{notice}</motion.div>
+        )}
+        {current && (
+          <ReviewSheet key={current.id} lead={current} close={() => select(null)}
+            busy={decision.isPending} error={decision.error?.message}
+            approve={id => decision.mutate({ id, approve: true })}
+            reject={id => decision.mutate({ id, approve: false })} />
+        )}
+      </AnimatePresence>
 
       {/* Lead cards */}
       {isError && (
@@ -292,21 +329,23 @@ export function LeadsPipeline() {
               )}
             </motion.div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-              {leads.map((lead, i) => (
-                <motion.div
-                  key={lead.id}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: Math.min(i, 5) * 0.04, duration: 0.28, ease: [0.25, 0.46, 0.45, 0.94] }}
-                >
-                  <LeadCard
-                    lead={lead}
-                    onApprove={(id) => approveMutation.mutate(id)}
-                    onReject={(id) => rejectMutation.mutate(id)}
-                  />
-                </motion.div>
+            <div className="pw-queue">
+              <div className="pw-row pw-label" aria-hidden="true">
+                <span>Company</span><span>Buying signal</span><span>Warmth</span><span>Status</span>
+              </div>
+              {visible.map((lead, index) => (
+                <QueueRow key={lead.id} lead={lead} index={index} review={() => {
+                  if (!decision.isPending) {
+                    decision.reset();
+                    select(lead.id);
+                  }
+                }} />
               ))}
+              {!visible.length && (
+                <button className="w-full py-10 text-sm text-apple-blue" onClick={() => setTerm("")}>
+                  No matches on this page. Clear search
+                </button>
+              )}
             </div>
           )}
         </AnimatePresence>

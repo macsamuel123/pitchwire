@@ -66,8 +66,8 @@ export function LeadCard({ lead, onApprove, onReject, isLoading }: LeadCardProps
       )}
     >
       {/* Top row: status + signal + date */}
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+        <div className="flex items-center gap-3 flex-wrap">
           <StatusDot status={lead.status} />
           <SignalBadge category={lead.signal_category} />
           {typeof lead.warmth === "number" && (
@@ -194,12 +194,22 @@ export function LeadCard({ lead, onApprove, onReject, isLoading }: LeadCardProps
         </div>
       )}
 
+      <section className="mb-5 rounded-2xl bg-apple-bg p-4">
+        <h3 className="mb-2 text-sm font-semibold">Drafted pitch</h3>
+        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+          {lead.draft_pitch_text || "No pitch yet. Open the lead to generate one."}
+        </p>
+        <Link className="mt-3 inline-block text-sm font-medium text-apple-blue" href={`/leads/${lead.id}`}>
+          Edit pitch and review compliance →
+        </Link>
+      </section>
+
       {/* Action row */}
       {!isTerminal && (
-        <div className="flex items-center justify-between pt-3 border-t border-[#E8E8ED]">
+        <div className="sticky bottom-0 bg-white py-3 flex items-center justify-end sm:justify-between flex-wrap gap-3 border-t border-[#E8E8ED]">
           <Link
             href={`/leads/${lead.id}`}
-            className="text-xs text-apple-subtext hover:text-apple-blue transition-apple"
+            className="hidden sm:block text-xs text-apple-subtext hover:text-apple-blue transition-apple"
           >
             View details →
           </Link>
