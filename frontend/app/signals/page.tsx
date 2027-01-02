@@ -118,11 +118,17 @@ export default function SignalsPage() {
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("new");
   const [importing, setImporting] = useState(false);
-  const { data: signals = [], isLoading } = useQuery({
+  const [query, search] = useState("");
+  const [warm, sort] = useState(false);
+  const { data: feed = [], isLoading, isError, refetch } = useQuery({
     queryKey: [...queryKeys.signals, "feed", kind, status],
     queryFn: () => api.signals.feed({ kind: kind || undefined, status: status || undefined }),
   });
+  const signals = feed.filter(s => [s.company_name, s.headline, s.person_name, s.summary].some(value =>
+    value?.toLowerCase().includes(query.trim().toLowerCase())));
+  if (warm) signals.sort((a,b) => (b.company_warmth ?? 0) - (a.company_warmth ?? 0));
   const check = useMutation({
+    mutationKey: ["activity", "Checking signals"],
     mutationFn: api.signals.refresh,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.signals });
@@ -169,6 +175,10 @@ export default function SignalsPage() {
         </p>
       )}
 
+      <div className="flex gap-3 items-center">
+        <input className="pw-find min-w-0 flex-1" aria-label="Search signals" placeholder="Search companies, people or news" type="search" value={query} onChange={e => search(e.target.value)}/>
+        <button className="text-sm rounded-full bg-apple-bg py-2 px-4 aria-pressed:text-white aria-pressed:bg-apple-blue" aria-pressed={warm} onClick={() => sort(!warm)}>Warmest first</button>
+      </div>
       <div className="flex flex-wrap items-center gap-2" data-testid="feed-filters">
         {KIND_FILTERS.map((k) => (
           <button
@@ -198,6 +208,10 @@ export default function SignalsPage() {
 
       {isLoading ? (
         <p className="text-sm text-apple-subtext">Loading…</p>
+      ) : isError ? (
+        <button className="text-sm text-apple-blue" onClick={() => refetch()}>Couldn’t load signals. Retry</button>
+      ) : !signals.length && query ? (
+        <button className="text-sm text-apple-blue" onClick={() => search("")}>No matches. Clear search</button>
       ) : signals.length === 0 ? (
         <div className="apple-card flex flex-col items-center gap-2 p-10 text-center" data-testid="feed-empty">
           <Radar className="h-6 w-6 text-apple-subtext" />
