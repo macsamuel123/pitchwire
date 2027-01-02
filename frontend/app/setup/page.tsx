@@ -36,6 +36,13 @@ const STEPS = [
   { key: "done", title: "You're set up", blurb: "Everything can be changed later in Settings." },
 ] as const;
 
+function companyDomain(website: string) {
+  try {
+    const site = new URL(website.includes("://") ? website : "https://" + website);
+    return /^https?:$/.test(site.protocol) && site.hostname.includes(".") ? site.hostname.replace(/^www\./, "") : "";
+  } catch { return ""; }
+}
+
 export default function SetupPage() {
   const router = useRouter();
   const qc = useQueryClient();
@@ -44,6 +51,8 @@ export default function SetupPage() {
   const { data: connections } = useConnections();
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<EditableSettings | null>(null);
+  const domain = companyDomain(draft?.company.website || "");
+  const suggestion = domain.split(".")[0].split("-").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
   const [error, setError] = useState<string | null>(null);
   const [caseStudyOpen, setCaseStudyOpen] = useState(false);
 
@@ -148,7 +157,15 @@ export default function SetupPage() {
         <p className="text-sm text-apple-subtext">{current.blurb}</p>
       </div>
 
-      <div className="mt-6">
+      <div key={current.key} className="mt-6 pw-enter">
+        {current.key === "company" && (
+          <div className="mb-6 p-5 rounded-2xl bg-apple-bg break-words">
+            <p className="text-xs text-apple-subtext mb-2">{domain || "Enter a website below for a name suggestion"}</p>
+            <p className="font-semibold text-2xl tracking-tight">{draft.company.name || suggestion || "Your company"}</p>
+            <p className="mt-1 text-sm">{draft.company.tagline}</p>
+            {domain && suggestion && suggestion !== draft.company.name && <button className="mt-3 text-sm text-apple-blue" onClick={() => setDraft({ ...draft, company: { ...draft.company, name: suggestion } })}>Use “{suggestion}” from the domain</button>}
+          </div>
+        )}
         {current.key === "company" && (
           <CompanyForm value={draft.company} onChange={(company) => setDraft({ ...draft, company })} />
         )}

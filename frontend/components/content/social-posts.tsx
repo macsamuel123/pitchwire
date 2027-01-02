@@ -24,7 +24,7 @@ const STATUS = {
 export function SocialPosts({ post, platforms }: { post: ContentPost; platforms: string[] }) {
   const qc = useQueryClient();
   const done = () => qc.invalidateQueries({ queryKey: queryKeys.content });
-  const draft = useMutation({ mutationFn: () => api.content.draftSocial(post.id), onSuccess: done });
+  const draft = useMutation({ mutationKey: ["activity", "Drafting social posts"], mutationFn: () => api.content.draftSocial(post.id), onSuccess: done });
   const canDraft = post.status === "approved" || post.status === "published";
 
   return (

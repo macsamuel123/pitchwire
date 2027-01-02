@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Sandbox } from "../studio";
 import Link from "next/link";
 import { Check, Zap, Search, Plus, X, Palette, Building2, Target, Gauge, ShieldCheck, Settings2, Wand2, BookOpen, Mail, Users, Plug } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -264,11 +265,19 @@ export default function SettingsPage() {
       </div>
 
       <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-        <div className="flex gap-1 border-b border-apple-divider" role="tablist">
+        <div className="flex gap-1 border-b border-apple-divider" role="tablist" aria-label="Settings" onKeyDown={e => {
+          if (!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return;
+          e.preventDefault();
+          const i = TABS.findIndex(t => t.key === tab);
+          const next = e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 :
+            (i + (e.key === "ArrowRight" ? 1 : -1) + TABS.length) % TABS.length;
+          choose(TABS[next].key);
+          e.currentTarget.querySelectorAll("button")[next]?.focus();
+        }}>
           {TABS.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
-              role="tab"
+              role="tab" tabIndex={tab === key ? 0 : -1}
               aria-selected={tab === key}
               onClick={() => choose(key)}
               data-testid={`tab-${key}`}
@@ -294,6 +303,7 @@ export default function SettingsPage() {
       {tab === "scoring" && <ScoringTab />}
       {tab === "connections" && (
         <SettingsSection icon={Plug} title="Connections" color="text-apple-blue">
+          <Sandbox />
           <ConnectionsSection />
         </SettingsSection>
       )}

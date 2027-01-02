@@ -23,6 +23,7 @@ export default function NoiseGatePage() {
   const blacklist = useQuery({ queryKey: queryKeys.blacklist, queryFn: api.blacklist.list });
   const rules = useQuery({ queryKey: queryKeys.noiseGateRules, queryFn: api.noiseGate.rules });
   const log = useQuery({ queryKey: ["noise-gate", "log"], queryFn: api.noiseGate.log });
+  const [reason, filter] = useState("");
   const [newEntry, setNewEntry] = useState("");
   const [newEntryType, setNewEntryType] = useState<"company" | "keyword" | "domain">("company");
 
@@ -94,7 +95,7 @@ export default function NoiseGatePage() {
               onChange={(e) => setNewEntry(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && newEntry.trim() && add.mutate()}
               placeholder="Add a company, keyword or domain…"
-              className="flex-1 text-xs border border-apple-divider rounded-lg px-3 py-1.5 bg-apple-bg text-apple-ink placeholder:text-apple-subtext/50"
+              className="min-w-0 flex-1 text-xs border border-apple-divider rounded-lg px-3 py-1.5 bg-apple-bg text-apple-ink placeholder:text-apple-subtext/50"
               data-testid="blacklist-input"
             />
             <button
@@ -172,12 +173,17 @@ export default function NoiseGatePage() {
         <div className="px-5 py-4 border-b border-apple-divider/60 flex items-center gap-2">
           <ListX className="h-4 w-4 text-apple-subtext" />
           <h3 className="text-sm font-semibold text-apple-ink">Recently filtered</h3>
+          <select aria-label="Filter by reason" className="ml-auto max-w-[45%] rounded-lg bg-apple-bg p-2 text-xs" value={reason} onChange={e => filter(e.target.value)}>
+            <option value="">All reasons</option>
+            {Array.from(new Set(filtered.map(row => row.reason_code))).map(code =>
+              <option key={code} value={code}>{REASON_LABELS[code] ?? code}</option>)}
+          </select>
         </div>
         {filtered.length === 0 ? (
           <p className="px-5 py-4 text-sm text-apple-subtext">Nothing filtered yet. Postings show here after a search.</p>
         ) : (
           <div className="divide-y divide-apple-divider/40">
-            {filtered.slice(0, 20).map((row) => (
+            {filtered.filter(row => !reason || row.reason_code === reason).slice(0, 20).map((row) => (
               <div key={row.id} className="px-5 py-3 flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="noise-log-row">
                 <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-apple-red/10 text-apple-red">
                   {REASON_LABELS[row.reason_code] ?? row.reason_code}

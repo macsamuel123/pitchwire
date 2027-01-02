@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Plus, X, SlidersHorizontal, FileUp } from "lucide-react";
-import { LeadCard } from "@/components/leads/lead-card";
-import { StatCard } from "@/components/ui/stat-card";
+import { Search, Plus, X, ArrowRight, SlidersHorizontal, FileUp } from "lucide-react";
+import { QueueRow, ReviewSheet } from "./review-queue";
 import { AddLeadModal } from "@/components/leads/add-lead-modal";
 import { ImportLeadsModal } from "@/components/leads/import-leads-modal";
 import { Modal } from "@/components/ui/modal";
@@ -14,12 +13,13 @@ import { LEADS_PAGE_SIZE } from "@/lib/paging";
 import { queryKeys } from "@/lib/query-keys";
 import type { LeadStatus, ScraperRun } from "@/lib/types";
 
-const STATUS_FILTERS: { label: string; value: LeadStatus | "ALL" }[] = [
-  { label: "All",      value: "ALL"      },
-  { label: "Draft",    value: "DRAFT"    },
-  { label: "Approved", value: "APPROVED" },
-  { label: "Rejected", value: "REJECTED" },
-];
+const STATUS_FILTERS = [
+  { label: "All", value: "ALL", count: "total" },
+  { label: "Draft", value: "DRAFT", count: "draft" },
+  { label: "Approved", value: "APPROVED", count: "approved" },
+  { label: "Rejected", value: "REJECTED", count: "rejected" },
+  { label: "Sent", value: "SENT", count: "sent" },
+] as const;
 
 interface SearchParams {
   job_title: string;
@@ -51,7 +51,7 @@ function SearchModal({
               <SlidersHorizontal className="h-4 w-4 text-apple-blue" />
               <h3 className="text-base font-semibold text-apple-ink">Search Settings</h3>
             </div>
-            <button onClick={onClose} className="text-apple-subtext hover:text-apple-ink transition-apple">
+            <button aria-label="Close search settings" onClick={onClose} className="text-apple-subtext hover:text-apple-ink transition-apple">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -59,8 +59,9 @@ function SearchModal({
           {/* Body — scrollable */}
           <div className="flex-1 overflow-y-auto px-6 pb-2 space-y-4">
             <div>
-              <label className={labelClass}>Job Title</label>
+              <label htmlFor="lead-job-title" className={labelClass}>Job Title</label>
               <input
+                id="lead-job-title"
                 value={params.job_title}
                 onChange={(e) => setParams({ job_title: e.target.value })}
                 placeholder="Leave blank to use your saved queries"
@@ -85,7 +86,7 @@ function SearchModal({
             <button
               onClick={() => onRun(params)}
               disabled={isPending}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-apple-blue text-white text-sm font-medium rounded-apple-input shadow-apple-button hover:bg-blue-600 transition-colors disabled:opacity-50"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-apple-blue text-white text-sm font-medium rounded-apple-input shadow-apple-button hover:bg-apple-blue-hover transition-colors disabled:opacity-50"
             >
               <Search className="h-3.5 w-3.5" />
               {isPending ? "Searching…" : "Run Search"}
@@ -119,8 +120,13 @@ export function LeadsPipeline() {
   const [showImportModal, setShowImportModal] = useState(false);
   const qc = useQueryClient();
 
+  const [selected, select] = useState<number | null>(null);
+  const [firstDraft, setFirstDraft] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [term, setTerm] = useState("");
+  const [ranked, setRanked] = useState(false);
   const [page, setPage] = useState(0);
-  const { data: leadPage, isLoading: leadsLoading } = useQuery({
+  const { data: leadPage, isLoading: leadsLoading, isError, refetch } = useQuery({
     queryKey: ["leads", "list", filter, page],
     queryFn: () =>
       api.leads.list({
@@ -129,11 +135,15 @@ export function LeadsPipeline() {
         limit: LEADS_PAGE_SIZE,
       }),
     refetchInterval: 30_000,
-    placeholderData: (previous) => previous,
   });
   const leads = leadPage?.items ?? [];
   const total = leadPage?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / LEADS_PAGE_SIZE));
+
+  // An approval or rejection can remove the last result on the current page.
+  useEffect(() => {
+    if (leadPage && page >= pageCount) setPage(pageCount - 1);
+  }, [leadPage, page, pageCount]);
 
   const { data: stats } = useQuery({
     queryKey: ["leads", "stats"],
@@ -153,7 +163,7 @@ export function LeadsPipeline() {
   });
 
   // The search runs in the background: poll its status until it finishes.
-  const { data: searchRun } = useQuery({
+  const { data: searchRun, isError: runError } = useQuery({
     queryKey: queryKeys.scraper.run(runId ?? 0),
     queryFn: () => api.scraper.getRun(runId as number),
     enabled: runId !== null,
@@ -165,6 +175,12 @@ export function LeadsPipeline() {
   const searching = searchRun?.status === "queued" || searchRun?.status === "running";
 
   useEffect(() => {
+    const report = (detail: boolean) => window.dispatchEvent(new CustomEvent("pw-search", { detail }));
+    report(searching && !runError);
+    return () => { report(false); };
+  }, [searching, runError]);
+
+  useEffect(() => {
     if (searchRun && !searching) {
       qc.invalidateQueries({ queryKey: ["leads"] });
       const timer = setTimeout(() => setRunId(null), 8000);
@@ -172,91 +188,146 @@ export function LeadsPipeline() {
     }
   }, [searchRun, searching, qc]);
 
-  const approveMutation = useMutation({
-    mutationFn: (id: number) => api.leads.approve(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["leads"] }); },
+  const decision = useMutation({
+    mutationFn: ({ id, approve }: { id: number; approve: boolean }) =>
+      approve ? api.leads.approve(id) : api.leads.reject(id),
+    onSuccess: async (_, { approve }) => {
+      select(null);
+      setNotice(approve ? "Lead approved. No email sent." : "Lead rejected.");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["leads"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.overview }),
+      ]);
+    },
   });
 
-  const rejectMutation = useMutation({
-    mutationFn: (id: number) => api.leads.reject(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["leads"] }); },
-  });
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!firstDraft || (!leadPage && !isError)) return;
+    setFirstDraft(false);
+    const first = leadPage?.items[0];
+    if (first?.status === "DRAFT") select(first.id);
+  }, [firstDraft, leadPage, isError]);
+
+  const current = leads.find(lead => lead.id === selected);
+  const visible = leads.filter(lead =>
+    [lead.company_name, lead.job_title, lead.company_domain].some(value =>
+      value?.toLowerCase().includes(term.trim().toLowerCase())
+    )
+  );
+  if (ranked) visible.sort((a, b) => (b.warmth ?? -1) - (a.warmth ?? -1));
+
+  const position = visible.findIndex(lead => lead.id === selected);
+  function step(offset: number) {
+    const next = visible[position + offset];
+    if (next && !decision.isPending) {
+      decision.reset();
+      select(next.id);
+    }
+  }
+  function changeFilter(value: LeadStatus | "ALL") {
+    setFilter(value);
+    setFirstDraft(false);
+    setTerm("");
+    setPage(0);
+  }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 min-h-[20px]">
+      <div className="pw-lead-head">
+        <h1>Lead Pipeline</h1>
+        <p>{stats ? `${stats.draft} ${stats.draft === 1 ? "lead is" : "leads are"} awaiting review.` : "Review buying signals and pitches."}</p>
+        <div className="pw-actions">
+          <motion.button className="bg-apple-blue text-white" whileTap={{ scale: 0.96 }}
+            disabled={!stats?.draft || firstDraft || decision.isPending}
+            onClick={() => {
+              decision.reset();
+              changeFilter("DRAFT");
+              setFirstDraft(true);
+            }}>
+            Review drafts <ArrowRight size={16} />
+          </motion.button>
+          <motion.button className="border border-apple-border bg-white" whileTap={{ scale: 0.96 }}
+            onClick={() => setShowSearchModal(true)} disabled={runSearchMutation.isPending || searching}>
+            <Search size={16} />{runSearchMutation.isPending || searching ? "Searching…" : "Run Search"}
+          </motion.button>
+        </div>
+        <div role="status" className="mt-2 empty:hidden">
           {runId !== null && (
             <span className="text-xs text-apple-subtext" data-testid="search-run-status">
-              {describeRun(searchRun)}
+              {runError ? "Status unavailable. Retrying…" : describeRun(searchRun)}
+              {searchRun && !runError && <span className="mt-1 block tabular-nums">
+                {searchRun.status.replaceAll("_", " ")} · {searchRun.sources_run.length} sources · {searchRun.counts.created ?? 0} created
+              </span>}
             </span>
           )}
           {runSearchMutation.isError && (
             <span className="text-xs text-apple-red">Search failed — is the backend running?</span>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowSearchModal(true)}
-            disabled={runSearchMutation.isPending || searching}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-[#E8E8ED] text-apple-ink text-sm font-medium rounded-apple-input hover:bg-[#F5F5F7] transition-colors disabled:opacity-50 min-h-[44px] sm:min-h-0 sm:py-2"
-          >
-            <Search className="h-3.5 w-3.5" />
-            {runSearchMutation.isPending || searching ? "Searching…" : "Run Search"}
+      </div>
+      <div className="pw-tools">
+        <div role="group" aria-label="Filter leads by status" className="pw-segments">
+          {STATUS_FILTERS.map(({ label, value, count }) => (
+            <button key={value} aria-label={label} aria-pressed={filter === value} onClick={() => changeFilter(value)}>
+              {filter === value && (
+                <motion.span layoutId="lead-filter" className="absolute inset-0 rounded-full bg-white shadow-sm"
+                  transition={{ type: "spring", stiffness: 430, damping: 35 }} />
+              )}
+              <span className="relative">{label}</span>
+              <motion.span className="relative tabular-nums text-xs" key={stats?.[count] ?? "-"}
+                initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
+                {stats?.[count] ?? "—"}
+              </motion.span>
+            </button>
+          ))}
+        </div>
+        <div className="pw-controls">
+          <input aria-label="Search this page" type="search" placeholder="Search this page"
+            value={term} onChange={event => setTerm(event.target.value)} />
+          <button aria-pressed={ranked} title="Sort this page by warmth" onClick={() => setRanked(!ranked)}>
+            <SlidersHorizontal size={15} />Warmth
           </button>
-          <button
-            onClick={() => setShowImportModal(true)}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-[#E8E8ED] text-apple-ink text-sm font-medium rounded-apple-input hover:bg-[#F5F5F7] transition-colors min-h-[44px] sm:min-h-0 sm:py-2"
-          >
-            <FileUp className="h-3.5 w-3.5" />
-            Import
-          </button>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 bg-apple-blue text-white text-sm font-medium rounded-apple-input shadow-apple-button hover:bg-blue-600 transition-colors min-h-[44px] sm:min-h-0 sm:py-2"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add Lead
-          </button>
+          <button onClick={() => setShowImportModal(true)}><FileUp size={15} />Import</button>
+          <button onClick={() => setShowAddModal(true)}><Plus size={16} />Add Lead</button>
         </div>
       </div>
 
-      {/* Pipeline stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <StatCard label="Total"    value={stats?.total    ?? 0} />
-        <StatCard label="Draft"    value={stats?.draft    ?? 0} color="orange" />
-        <StatCard label="Approved" value={stats?.approved ?? 0} color="green"  />
-        <StatCard label="Rejected" value={stats?.rejected ?? 0} color="red"    />
-        <StatCard label="Sent"     value={stats?.sent     ?? 0} color="blue"   />
-      </div>
-
-      {/* Filter tabs */}
-      <div className="flex items-center gap-1 p-1 bg-apple-surface rounded-apple-input w-fit shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
-        {STATUS_FILTERS.map(({ label, value }) => (
-          <button
-            key={value}
-            onClick={() => {
-              setFilter(value);
-              setPage(0);
-            }}
-            className={`px-4 py-1.5 rounded-[10px] text-sm font-medium transition-all duration-150 ease-apple ${
-              filter === value
-                ? "bg-apple-blue text-white shadow-apple-button"
-                : "text-apple-subtext hover:text-apple-ink"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <AnimatePresence>
+        {notice && (
+          <motion.div key="notice" role="status" className="pw-notice" initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{notice}</motion.div>
+        )}
+      </AnimatePresence>
+      {current && (
+          <ReviewSheet key="review" lead={current}
+            previous={position > 0 ? () => step(-1) : undefined}
+            next={position >= 0 && position + 1 < visible.length ? () => step(1) : undefined} close={() => select(null)}
+            busy={decision.isPending} error={decision.error?.message}
+            approve={id => decision.mutate({ id, approve: true })}
+            reject={id => decision.mutate({ id, approve: false })} />
+      )}
 
       {/* Lead cards */}
-      {leadsLoading ? (
-        <div className="apple-card p-12 text-center">
-          <p className="text-apple-subtext text-sm">Loading leads...</p>
+      {isError && (
+        <div role="alert" className="apple-card-flat flex items-center justify-between gap-3 p-4 text-sm">
+          {leadPage ? "Could not refresh leads. Showing saved results." : "Could not load leads."}
+          <button onClick={() => refetch()} className="shrink-0 p-2 font-medium text-apple-blue">
+            Try again
+          </button>
         </div>
-      ) : (
+      )}
+      {leadsLoading || (leadPage && page >= pageCount) ? (
+        <div data-testid="page-loading" aria-busy="true" className="space-y-3">
+          <p role="status" className="sr-only">Loading leads...</p>
+          {[1,2,3,4].map(n => <div className="h-20 rounded-2xl" key={n}/>)}
+        </div>
+      ) : !leadPage ? null : (
         <AnimatePresence mode="popLayout">
           {leads.length === 0 ? (
             <motion.div
@@ -265,31 +336,43 @@ export function LeadsPipeline() {
               animate={{ opacity: 1 }}
               className="apple-card p-12 text-center"
             >
-              <p className="text-apple-subtext text-sm">No leads yet. Add one above or run a search.</p>
+              {filter === "ALL" ? (
+                <p className="text-apple-subtext text-sm">No leads yet. Add one above or run a search.</p>
+              ) : (
+                <>
+                  <p className="text-sm font-medium">No {filter.toLowerCase()} leads</p>
+                  <button className="mt-2 p-2 text-sm font-medium text-apple-blue"
+                    onClick={() => { setFilter("ALL"); setPage(0); }}>
+                    View all leads
+                  </button>
+                </>
+              )}
             </motion.div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-              {leads.map((lead, i) => (
-                <motion.div
-                  key={lead.id}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.05, duration: 0.28, ease: [0.25, 0.46, 0.45, 0.94] }}
-                >
-                  <LeadCard
-                    lead={lead}
-                    onApprove={(id) => approveMutation.mutate(id)}
-                    onReject={(id) => rejectMutation.mutate(id)}
-                  />
-                </motion.div>
+            <div className="pw-queue">
+              <div className="pw-row pw-label" aria-hidden="true">
+                <span>Company</span><span>Buying signal</span><span>Warmth</span><span>Status</span>
+              </div>
+              {visible.map((lead, index) => (
+                <QueueRow key={lead.id} lead={lead} index={index} review={() => {
+                  if (!decision.isPending) {
+                    decision.reset();
+                    select(lead.id);
+                  }
+                }} />
               ))}
+              {!visible.length && (
+                <button className="w-full py-10 text-sm text-apple-blue" onClick={() => setTerm("")}>
+                  No matches on this page. Clear search
+                </button>
+              )}
             </div>
           )}
         </AnimatePresence>
       )}
 
       {/* Paging */}
-      {total > LEADS_PAGE_SIZE && (
+      {page < pageCount && total > LEADS_PAGE_SIZE && (
         <div className="flex items-center justify-between gap-3" data-testid="lead-pager">
           <button
             onClick={() => setPage((p) => Math.max(0, p - 1))}

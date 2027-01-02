@@ -1,5 +1,6 @@
 "use client";
 
+import { SpendChart } from "../insights";
 import { useQuery } from "@tanstack/react-query";
 import { StatCard } from "@/components/ui/stat-card";
 import { api } from "@/lib/api";
@@ -48,18 +49,7 @@ export default function SpendPage() {
               <div className="px-6 py-4 border-b border-apple-divider/60">
                 <h3 className="text-sm font-semibold text-apple-ink">By feature (last 7 days)</h3>
               </div>
-              {data.by_feature.length === 0 ? (
-                <div className="px-6 py-10 text-center text-sm text-apple-subtext">No LLM calls yet.</div>
-              ) : (
-                <div className="divide-y divide-apple-divider/40" data-testid="spend-by-feature">
-                  {data.by_feature.map(({ feature, micros }) => (
-                    <div key={feature} className="px-6 py-3.5 flex items-center justify-between gap-4">
-                      <span className="text-sm text-apple-ink font-medium">{feature}</span>
-                      <span className="text-sm text-apple-ink tabular-nums">{formatMicros(micros)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div data-testid="spend-by-feature"><SpendChart data={data}/></div>
             </div>
 
             <div className="apple-card overflow-hidden">

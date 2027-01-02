@@ -30,9 +30,13 @@ export function StageList({
   onRetry: (stage: string) => void;
   retrying: string | null;
 }) {
+  const done = stages.filter(s => s.status === "done").length;
   return (
     <div className="apple-card p-5" data-testid="stage-list">
-      <h3 className="text-sm font-semibold text-apple-ink mb-3">Pipeline</h3>
+      <h3 className="text-sm font-semibold text-apple-ink mb-3">Pipeline <span className="float-right font-normal text-apple-subtext">{done} of {stages.length} complete</span></h3>
+      <div className="mb-4 flex gap-1" aria-hidden="true">
+        {stages.map(s => <span key={s.stage} className={"pw-stage " + s.status}/>)}
+      </div>
       <ol className="space-y-2">
         {stages.map((s) => (
           <li

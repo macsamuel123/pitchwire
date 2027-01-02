@@ -3,6 +3,7 @@ import { devices, expect, test } from "@playwright/test";
 const PAGES = [
   { path: "/", name: "dashboard" },
   { path: "/leads", name: "leads" },
+  { path: "/signals", name: "signal-feed" },
   { path: "/leads/1", name: "lead-detail" },
   { path: "/capabilities", name: "capabilities" },
   { path: "/noise-gate", name: "noise-gate" },
@@ -1037,4 +1038,87 @@ test("M65-C3: a lead can be labelled with its correct tier and signal from the d
   await card.getByTestId("eval-save").click();
   await expect(card.getByTestId("eval-labelled")).toBeVisible();
   await expect(card.getByTestId("eval-save")).toBeDisabled();
+});
+
+test("Pipeline: filter, review, and close a draft without sending", async ({ page }) => {
+  await page.goto("/leads");
+  await page.getByRole("button", { name: "Review drafts" }).click();
+  const review = page.getByRole("dialog", { name: "Review Riverbend Foods Distribution" });
+  await expect(review).toContainText("pick accuracy across three sites");
+  await expect(review).toHaveCSS("margin-top", "0px");
+  await page.keyboard.press("Escape");
+  await expect(review).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Draft", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("searchbox").fill("no matching company");
+  await page.getByRole("button", { name: /Clear search/ }).click();
+  await expect(page.getByRole("link", { name: "Riverbend Foods Distribution" })).toBeVisible();
+});
+
+test("Review sheet: approve a draft, update the queue and keep sending separate", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/leads");
+  await page.getByRole("button", { name: "Review drafts" }).click();
+  const sheet = page.getByRole("dialog", { name: /Review Riverbend/ });
+  await sheet.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText("Lead approved. No email sent.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Riverbend Foods Distribution" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Approved", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Riverbend Foods Distribution" })).toBeVisible();
+});
+
+test("Commands switch theme, navigate and isolate MCP sandbox permissions", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dark mode" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Open commands" }).click();
+  await page.getByRole("button", { name: "MCP sandbox" }).click();
+  const panel = page.getByRole("dialog");
+  const read = panel.getByRole("button", { name: "Test Read pipeline totals" });
+  await panel.getByText("Connect demo", { exact: true }).click();
+  await expect(read).toBeDisabled();
+  await panel.getByRole("checkbox", { name: "Read pipeline totals" }).check();
+  await read.click();
+  await expect(panel).toContainText("8 drafts");
+  await panel.getByText("Disconnect demo").click();
+  await expect(read).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+k");
+  await page.getByLabel("Search commands").fill("spend");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(page.getByTestId("spend-by-feature").getByRole("button", { name: /deck_html/ })).toContainText("%");
+});
+
+test("Review adjacent leads with arrow keys and return to the queue", async ({ page }) => {
+  await page.goto("/leads");
+  await page.getByRole("button", { name: /Review Riverbend/ }).click();
+  const sheet = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Next lead" }).click();
+  await expect(sheet).not.toHaveAccessibleName(/Riverbend/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(sheet).toHaveAccessibleName(/Riverbend/);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+});
+
+test("Phone appearance follows the device until manually overridden", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/leads");
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Light mode", exact: true }).click();
+  await page.reload();
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Open commands" }).click();
+  await page.getByRole("button", { name: "Use device theme" }).click();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Dark mode", exact: true }).click();
+  await page.getByRole("button", { name: "Review drafts" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Riverbend");
+  await expect(root).toHaveAttribute("data-theme", "dark");
 });

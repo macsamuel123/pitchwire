@@ -178,7 +178,7 @@ export function ContentChat({
   });
 
   const send = useMutation({
-    mutationFn: (message: string) =>
+    mutationKey: ["activity", "Working on content"], mutationFn: (message: string) =>
       activeId === null ? api.chats.start(message, openPost?.id) : api.chats.send(activeId, message, openPost?.id),
     onMutate: (message) => setPending(message),
     onSuccess: (result: Chat) => {

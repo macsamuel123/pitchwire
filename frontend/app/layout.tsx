@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Providers } from "./providers";
-import { Sidebar } from "@/components/layout/sidebar";
-import { BottomNav } from "@/components/layout/bottom-nav";
+import { Workspace } from "./workspace";
 import "./globals.css";
 
 // Self-hosted from npm, so builds never depend on reaching Google Fonts.
@@ -20,16 +19,21 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" suppressHydrationWarning className={inter.variable}>
+      <head>
+        {/* Resolve appearance before paint, including on public pages. */}
+        <script dangerouslySetInnerHTML={{ __html: `
+          (function () {
+            var mode;
+            try { mode = localStorage.getItem("pw-mode"); } catch {}
+            var dark = mode === "dark" || (mode !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+            document.documentElement.dataset.theme = dark ? "dark" : "light";
+          })();
+        ` }} />
+      </head>
       <body className="font-sans min-h-screen bg-white">
         <Providers>
-          <Sidebar />
-          <BottomNav />
-          <main className="md:ml-56 min-h-screen bg-white">
-            <div className="mx-auto max-w-6xl px-4 py-6 pb-24 md:px-10 md:py-10 md:pb-10">
-              {children}
-            </div>
-          </main>
+          <Workspace>{children}</Workspace>
         </Providers>
       </body>
     </html>
