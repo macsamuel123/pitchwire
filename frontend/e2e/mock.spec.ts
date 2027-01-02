@@ -1102,3 +1102,23 @@ test("Review adjacent leads with arrow keys and return to the queue", async ({ p
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
 });
+
+test("Phone appearance follows the device until manually overridden", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/leads");
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Light mode", exact: true }).click();
+  await page.reload();
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Open commands" }).click();
+  await page.getByRole("button", { name: "Use device theme" }).click();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Dark mode", exact: true }).click();
+  await page.getByRole("button", { name: "Review drafts" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Riverbend");
+  await expect(root).toHaveAttribute("data-theme", "dark");
+});
