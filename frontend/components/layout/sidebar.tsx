@@ -13,7 +13,7 @@ import {
   ShieldAlert,
   Settings,
   Wallet, Radar } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { motion } from "framer-motion";
 import { useConfig } from "@/lib/use-config";
 import { useUnreadReplies } from "@/lib/use-unread-replies";
 import { useDraftsToReview } from "@/lib/use-drafts-to-review";
@@ -52,69 +52,54 @@ export function Sidebar() {
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
   return (
-    <aside data-testid="sidebar" className="fixed inset-y-0 left-0 w-56 bg-[#FAFAFA] border-r border-[#E8E8ED] hidden md:flex flex-col z-40">
-      {/* Logo */}
-      <div className="h-14 flex items-center gap-2.5 px-5 border-b border-[#E8E8ED]">
-        {config ? (
-          <BrandMark appName={config.brand.app_name} logoUrl={config.brand.logo_url} accent={config.brand.accent} size="sm" />
-        ) : (
-          <div className="h-7 w-7 rounded-lg bg-apple-divider flex-shrink-0" />
-        )}
-        <div className="min-w-0">
-          <p className="text-[13px] font-semibold text-apple-ink leading-none truncate max-w-[9.5rem]" data-testid="product-name">
-            {config?.brand.app_name ?? ""}
-          </p>
-          <p className="text-[10px] text-apple-subtext leading-none mt-0.5 truncate max-w-[9.5rem]" data-testid="company-name">
-            {config?.company.name ?? ""}
-          </p>
+    <aside data-testid="sidebar" className="pw-bar">
+      <div className="pw-head">
+        <Link href="/" className="pw-brand">
+          {config && (config.brand.logo_url || config.brand.app_name !== "Pitchwire" ? (
+            <BrandMark appName={config.brand.app_name} logoUrl={config.brand.logo_url} accent={config.brand.accent} size="sm" />
+          ) : (
+            <svg aria-hidden="true" viewBox="0 0 34 30" width="30" className="text-apple-blue">
+              {[10,18,28,20,12,19,10].map((h,i) => (
+                <rect key={i} x={i*4.8} y={15-h/2} width="3.3" height={h} rx="2" fill="currentColor" />
+              ))}
+            </svg>
+          ))}
+          <span className="min-w-0">
+            <span className="block truncate" data-testid="product-name">{config?.brand.app_name}</span>
+            <span className="block truncate text-[11px] font-normal tracking-normal text-apple-subtext"
+              title={config?.company.tagline} data-testid="company-name">{config?.company.name}</span>
+          </span>
+        </Link>
+        <nav aria-label="Workspace" className="pw-links">
+          {NAV_SECTIONS.map(({ items }, section) => (
+            <div key={section} className="flex items-center gap-1">
+              {items.map(({ href, label, icon: Icon, badge }) => {
+                const active = isActive(href);
+                const count = badge === "drafts" ? drafts : badge === "replies" ? unread : 0;
+                return (
+                  <Link key={href} href={href} title={label} aria-label={label}
+                    aria-current={active ? "page" : undefined}
+                    className={active && section ? "bg-apple-blue text-white" : ""}>
+                    {active && !section && (
+                      <motion.span layoutId="active-section" className="absolute inset-0 rounded-full bg-apple-bg"
+                        transition={{ type: "spring", stiffness: 400, damping: 35 }} />
+                    )}
+                    {section ? <Icon size={18} /> : <span className="relative">{label}</span>}
+                    {!active && count > 0 && <span className="pw-count">{count > 9 ? "9+" : count}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+        <span data-testid="company-footer" className="sr-only">{config?.company.tagline}</span>
+        <div className="flex items-center">
+          <Link href="/capabilities" aria-label="Library" className="p-2 md:hidden"><BookOpen size={19} /></Link>
+          <Link href="/settings" aria-label="Settings" className="p-2 md:hidden"><Settings size={19} /></Link>
+          <Link href="/noise-gate" aria-label="Noise Gate" className="p-2 md:hidden"><ShieldAlert size={19} /></Link>
+          <AccountMenu />
         </div>
       </div>
-
-      {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-5 px-3">
-        {NAV_SECTIONS.map((section, idx) => (
-          <div key={idx} className={cn("space-y-0.5", idx > 0 && "mt-5")}>
-            {section.items.map(({ href, label, icon: Icon, badge: rawBadge }) => {
-              const active = isActive(href);
-              const badge = rawBadge === "replies" ? unread || null : rawBadge === "drafts" ? (drafts > 9 ? "9+" : drafts || null) : rawBadge;
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  className={cn(
-                    "flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-150 ease-apple group",
-                    active
-                      ? "bg-apple-blue text-white shadow-apple-button"
-                      : "text-apple-subtext hover:text-apple-ink hover:bg-white"
-                  )}
-                >
-                  <Icon
-                    className={cn(
-                      "h-4 w-4 flex-shrink-0 transition-colors",
-                      active ? "text-white" : "text-apple-subtext group-hover:text-apple-ink"
-                    )}
-                  />
-                  <span className="flex-1 truncate">{label}</span>
-                  {badge && !active && (
-                    <span className="h-5 min-w-5 px-1.5 rounded-full bg-apple-blue text-white text-[10px] font-semibold flex items-center justify-center">
-                      {badge}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
-
-      {/* Consultancy (from config) */}
-      {config && (
-        <div className="px-5 py-4 border-t border-[#E8E8ED]" data-testid="company-footer">
-          <p className="text-[11px] font-semibold text-apple-ink truncate">{config.company.name}</p>
-          <p className="text-[10px] text-apple-subtext leading-snug mt-0.5 line-clamp-2">{config.company.tagline}</p>
-        </div>
-      )}
-      <AccountMenu />
     </aside>
   );
 }
