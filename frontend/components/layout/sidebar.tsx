@@ -1,5 +1,6 @@
 "use client";
 
+import { Studio } from "@/app/studio";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/ui/brand-mark";
@@ -67,7 +68,7 @@ export function Sidebar() {
           <span className="min-w-0">
             <span className="block truncate" data-testid="product-name">{config?.brand.app_name}</span>
             <span className="block truncate text-[11px] font-normal tracking-normal text-apple-subtext"
-              title={config?.company.tagline} data-testid="company-name">{config?.company.name}</span>
+              title={config?.company.tagline} data-testid="company-name">{process.env.NEXT_PUBLIC_USE_MOCKS === "1" && "Demo · "}{config?.company.name}</span>
           </span>
         </Link>
         <nav aria-label="Workspace" className="pw-links">
@@ -97,6 +98,7 @@ export function Sidebar() {
           <Link href="/capabilities" aria-label="Library" className="p-2 md:hidden"><BookOpen size={19} /></Link>
           <Link href="/settings" aria-label="Settings" className="p-2 md:hidden"><Settings size={19} /></Link>
           <Link href="/noise-gate" aria-label="Noise Gate" className="p-2 md:hidden"><ShieldAlert size={19} /></Link>
+          <Studio />
           <AccountMenu />
         </div>
       </div>
