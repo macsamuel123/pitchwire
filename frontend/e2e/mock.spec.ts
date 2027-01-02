@@ -1066,3 +1066,39 @@ test("Review sheet: approve a draft, update the queue and keep sending separate"
   await page.getByRole("button", { name: "Approved", exact: true }).click();
   await expect(page.getByRole("link", { name: "Riverbend Foods Distribution" })).toBeVisible();
 });
+
+test("Commands switch theme, navigate and isolate MCP sandbox permissions", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dark mode" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Open commands" }).click();
+  await page.getByRole("button", { name: "MCP sandbox" }).click();
+  const panel = page.getByRole("dialog");
+  const read = panel.getByRole("button", { name: "Test Read pipeline totals" });
+  await panel.getByText("Connect demo", { exact: true }).click();
+  await expect(read).toBeDisabled();
+  await panel.getByRole("checkbox", { name: "Read pipeline totals" }).check();
+  await read.click();
+  await expect(panel).toContainText("8 drafts");
+  await panel.getByText("Disconnect demo").click();
+  await expect(read).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+k");
+  await page.getByLabel("Search commands").fill("spend");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(page.getByTestId("spend-by-feature").getByRole("button", { name: /deck_html/ })).toContainText("%");
+});
+
+test("Review adjacent leads with arrow keys and return to the queue", async ({ page }) => {
+  await page.goto("/leads");
+  await page.getByRole("button", { name: /Review Riverbend/ }).click();
+  const sheet = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Next lead" }).click();
+  await expect(sheet).not.toHaveAccessibleName(/Riverbend/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(sheet).toHaveAccessibleName(/Riverbend/);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+});
