@@ -37,6 +37,7 @@ export function PostEditor({
   mediaEnabled?: boolean;
 }) {
   const qc = useQueryClient();
+  const [focus, setFocus] = useState(false);
   const [title, setTitle] = useState(post.title);
   const [summary, setSummary] = useState(post.summary);
   const [body, setBody] = useState(post.body_markdown);
@@ -47,6 +48,7 @@ export function PostEditor({
     setBody(post.body_markdown);
   }, [post.id, post.updated_at, post.title, post.summary, post.body_markdown]);
 
+  const words = body.match(/\S+/g)?.length ?? 0;
   const dirty = title !== post.title || summary !== post.summary || body !== post.body_markdown;
   const done = () => qc.invalidateQueries({ queryKey: queryKeys.content });
   const save = useMutation({
@@ -63,7 +65,7 @@ export function PostEditor({
   const reviewable = post.status === "draft" && !dirty;
 
   return (
-    <div className="apple-card p-5 space-y-4" data-testid="post-editor" data-status={post.status}>
+    <div className="apple-card p-5 space-y-4" data-focus={focus} data-testid="post-editor" data-status={post.status}>
       <div className="flex flex-wrap items-center gap-2">
         <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full", style.className)} data-testid="post-status">
           {style.label}
@@ -125,6 +127,11 @@ export function PostEditor({
           data-testid="post-summary"
         />
       </label>
+      <div className="flex items-center justify-between gap-2 text-xs text-apple-subtext">
+        <span aria-live="polite">{words} words · {Math.ceil(words / 220)} min read{dirty && " · Unsaved"}</span>
+        <button type="button" aria-pressed={focus} onClick={() => setFocus(!focus)}
+          className="rounded-full bg-apple-bg px-3 py-2 text-apple-ink">{focus ? "Show posts" : "Focus mode"}</button>
+      </div>
       <label className="block space-y-1">
         <span className="text-xs font-medium text-apple-subtext">Post (Markdown)</span>
         <textarea

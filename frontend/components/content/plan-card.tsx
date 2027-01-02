@@ -87,7 +87,7 @@ function SlotRow({
   const approve = useMutation({ mutationFn: () => api.content.approveSlot(slot.id), onSuccess: onChanged });
   const reject = useMutation({ mutationFn: () => api.content.rejectSlot(slot.id), onSuccess: onChanged });
   const write = useMutation({
-    mutationFn: () => api.content.writeSlot(slot.id),
+    mutationKey: ["activity", "Writing post"], mutationFn: () => api.content.writeSlot(slot.id),
     onSuccess: (post) => {
       onChanged();
       onWritten(post);
