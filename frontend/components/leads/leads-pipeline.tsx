@@ -163,7 +163,7 @@ export function LeadsPipeline() {
   });
 
   // The search runs in the background: poll its status until it finishes.
-  const { data: searchRun } = useQuery({
+  const { data: searchRun, isError: runError } = useQuery({
     queryKey: queryKeys.scraper.run(runId ?? 0),
     queryFn: () => api.scraper.getRun(runId as number),
     enabled: runId !== null,
@@ -173,6 +173,12 @@ export function LeadsPipeline() {
     },
   });
   const searching = searchRun?.status === "queued" || searchRun?.status === "running";
+
+  useEffect(() => {
+    const report = (detail: boolean) => window.dispatchEvent(new CustomEvent("pw-search", { detail }));
+    report(searching && !runError);
+    return () => { report(false); };
+  }, [searching, runError]);
 
   useEffect(() => {
     if (searchRun && !searching) {
@@ -216,6 +222,14 @@ export function LeadsPipeline() {
   );
   if (ranked) visible.sort((a, b) => (b.warmth ?? -1) - (a.warmth ?? -1));
 
+  const position = visible.findIndex(lead => lead.id === selected);
+  function step(offset: number) {
+    const next = visible[position + offset];
+    if (next && !decision.isPending) {
+      decision.reset();
+      select(next.id);
+    }
+  }
   function changeFilter(value: LeadStatus | "ALL") {
     setFilter(value);
     setFirstDraft(false);
@@ -246,7 +260,10 @@ export function LeadsPipeline() {
         <div role="status" className="mt-2 empty:hidden">
           {runId !== null && (
             <span className="text-xs text-apple-subtext" data-testid="search-run-status">
-              {describeRun(searchRun)}
+              {runError ? "Status unavailable. Retrying…" : describeRun(searchRun)}
+              {searchRun && !runError && <span className="mt-1 block tabular-nums">
+                {searchRun.status.replaceAll("_", " ")} · {searchRun.sources_run.length} sources · {searchRun.counts.created ?? 0} created
+              </span>}
             </span>
           )}
           {runSearchMutation.isError && (
@@ -283,16 +300,18 @@ export function LeadsPipeline() {
 
       <AnimatePresence>
         {notice && (
-          <motion.div role="status" className="pw-notice" initial={{ opacity: 0, y: 10 }}
+          <motion.div key="notice" role="status" className="pw-notice" initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{notice}</motion.div>
         )}
-        {current && (
-          <ReviewSheet key={current.id} lead={current} close={() => select(null)}
+      </AnimatePresence>
+      {current && (
+          <ReviewSheet key="review" lead={current}
+            previous={position > 0 ? () => step(-1) : undefined}
+            next={position >= 0 && position + 1 < visible.length ? () => step(1) : undefined} close={() => select(null)}
             busy={decision.isPending} error={decision.error?.message}
             approve={id => decision.mutate({ id, approve: true })}
             reject={id => decision.mutate({ id, approve: false })} />
-        )}
-      </AnimatePresence>
+      )}
 
       {/* Lead cards */}
       {isError && (
@@ -304,8 +323,9 @@ export function LeadsPipeline() {
         </div>
       )}
       {leadsLoading || (leadPage && page >= pageCount) ? (
-        <div className="apple-card p-12 text-center">
-          <p role="status" className="text-apple-subtext text-sm">Loading leads...</p>
+        <div data-testid="page-loading" aria-busy="true" className="space-y-3">
+          <p role="status" className="sr-only">Loading leads...</p>
+          {[1,2,3,4].map(n => <div className="h-20 rounded-2xl" key={n}/>)}
         </div>
       ) : !leadPage ? null : (
         <AnimatePresence mode="popLayout">

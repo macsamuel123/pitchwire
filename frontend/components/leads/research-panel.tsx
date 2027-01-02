@@ -56,8 +56,8 @@ export function ResearchPanel({ leadId }: { leadId: number }) {
     onSuccess: done,
   });
   const reject = useMutation({ mutationFn: () => api.leads.rejectResearch(leadId), onSuccess: done });
-  const rerun = useMutation({ mutationFn: () => api.leads.rerunResearch(leadId), onSuccess: done });
-  const start = useMutation({ mutationFn: () => api.leads.runResearch(leadId), onSuccess: done });
+  const rerun = useMutation({ mutationKey: ["activity", "Researching company"], mutationFn: () => api.leads.rerunResearch(leadId), onSuccess: done });
+  const start = useMutation({ mutationKey: ["activity", "Researching company"], mutationFn: () => api.leads.runResearch(leadId), onSuccess: done });
   const error = (approve.error ?? reject.error ?? rerun.error ?? start.error) as Error | null;
 
   if (!brief) {

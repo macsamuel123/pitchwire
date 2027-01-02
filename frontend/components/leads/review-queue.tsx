@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight, ChevronRight, X } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { SignalBadge } from "./signal-badge";
 import { LeadCard } from "./lead-card";
 import { WarmthChip } from "@/components/signals/warmth-chip";
@@ -12,9 +12,16 @@ import { leadSourceLabel } from "@/components/signals/signal-kind";
 import type { Lead } from "@/lib/types";
 
 export function QueueRow({ lead, index, review }: { lead: Lead; index: number; review: () => void }) {
+  const start = useRef<[number,number] | null>(null);
   const warmth = lead.warmth;
   return (
     <motion.div className="apple-card pw-row" layout="position"
+      onTouchStart={e => { start.current = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }}
+      onTouchEnd={e => {
+        const point = e.changedTouches[0];
+        if (start.current && start.current[0] - point.clientX > 65 && Math.abs(start.current[1] - point.clientY) < 28) review();
+        start.current = null;
+      }}
       initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.24, delay: Math.min(index, 5) * 0.025 }}>
       <div className="pw-company">
@@ -50,6 +57,8 @@ export function QueueRow({ lead, index, review }: { lead: Lead; index: number; r
 interface ReviewProps {
   lead: Lead;
   close: () => void;
+  previous?: () => void;
+  next?: () => void;
   busy: boolean;
   error: string | undefined;
   approve: (id: number) => void;
@@ -57,7 +66,7 @@ interface ReviewProps {
 }
 
 /** Native modal focus containment, including when the table is paged or filtered. */
-export function ReviewSheet({ lead, close, busy, error, approve, reject }: ReviewProps) {
+export function ReviewSheet({ lead, previous, next, close, busy, error, approve, reject }: ReviewProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current!;
@@ -70,19 +79,32 @@ export function ReviewSheet({ lead, close, busy, error, approve, reject }: Revie
     };
   }, []);
 
+  useEffect(() => {
+    // A disabled pager loses focus in Chromium at either end of the queue.
+    ref.current?.querySelector<HTMLButtonElement>('[aria-label="Close review"]')?.focus();
+  }, [lead.id]);
+
   return (
     <dialog ref={ref} className="pw-dialog !mt-0" aria-label={`Review ${lead.company_name}`}
+      onKeyDown={e => {
+        if (e.key === "Escape") { e.preventDefault(); close(); return; }
+        if (busy || e.altKey || e.metaKey || e.ctrlKey || (e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+        if (e.key === "ArrowLeft") previous?.();
+        if (e.key === "ArrowRight") next?.();
+      }}
       onCancel={(event) => { event.preventDefault(); close(); }}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
-      <motion.div className="pw-sheet" initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }}
+      <motion.div className="pw-sheet" initial={{ x: "100%" }} animate={{ x: 0 }}
         transition={{ type: "spring", stiffness: 400, damping: 39 }}>
         <div className="flex items-center justify-between border-b border-apple-border px-5 py-3">
           <Link href={`/leads/${lead.id}`} className="inline-flex items-center gap-2 text-sm font-medium text-apple-blue">
             Open full review <ArrowRight size={16} />
           </Link>
+          <button className="ml-auto p-2 disabled:opacity-30" aria-label="Previous lead" title="Previous lead (←)" disabled={!previous || busy} onClick={previous}><ChevronLeft size={18}/></button>
+          <button className="mr-2 p-2 disabled:opacity-30" aria-label="Next lead" title="Next lead (→)" disabled={!next || busy} onClick={next}><ChevronRight size={18}/></button>
           <button onClick={close} aria-label="Close review" className="rounded-full bg-apple-bg p-2"><X size={18} /></button>
         </div>
-        <div className="overflow-y-auto">
+        <div key={lead.id} className="overflow-y-auto pw-enter">
           <LeadCard lead={lead} onApprove={approve} onReject={reject} isLoading={busy} />
           {error && <p role="alert" className="px-5 pb-4 text-sm text-red-700">{error}</p>}
         </div>

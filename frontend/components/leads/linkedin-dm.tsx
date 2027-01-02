@@ -19,7 +19,7 @@ export function LinkedInDmPanel({ leadId }: { leadId: number }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => setText(dm?.text ?? ""), [dm?.text]);
   const done = (next: unknown) => qc.setQueryData(key, next);
-  const draft = useMutation({ mutationFn: () => api.dms.draft(leadId), onSuccess: done });
+  const draft = useMutation({ mutationKey: ["activity", "Drafting message"], mutationFn: () => api.dms.draft(leadId), onSuccess: done });
   const save = useMutation({ mutationFn: () => api.dms.edit(dm!.id, text), onSuccess: done });
   const sent = useMutation({ mutationFn: () => api.dms.markSent(dm!.id), onSuccess: done });
   const error = (draft.error ?? save.error ?? sent.error) as Error | null;

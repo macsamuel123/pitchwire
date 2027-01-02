@@ -25,7 +25,7 @@ export function PitchEditor({ leadId, initialText, onTextChange }: PitchEditorPr
   }, []);
 
   const generateMutation = useMutation({
-    mutationFn: () => api.pitch.generate(leadId),
+    mutationKey: ["activity", "Drafting pitch"], mutationFn: () => api.pitch.generate(leadId),
     onSuccess: (res) => {
       setText(res.draft_pitch_text);
       onTextChange(res.draft_pitch_text);
