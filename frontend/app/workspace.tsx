@@ -2,8 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import { MotionConfig, motion, useReducedMotion } from "framer-motion";
+import { useMutationState } from "@tanstack/react-query";
 import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import Loading from "./loading";
 import { Sidebar } from "@/components/layout/sidebar";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { useConfig } from "@/lib/use-config";
@@ -11,12 +13,23 @@ import { useConfig } from "@/lib/use-config";
 const standalone = ["/welcome", "/setup", "/login", "/privacy", "/terms"];
 const sections = ["/", "/leads", "/outreach", "/signals", "/content", "/settings", "/spend", "/capabilities", "/noise-gate"];
 
-/** A decorative ribbon, independent of the business data. Stop drawing when off screen. */
+/** Idle ribbon accelerates while a tracked task is running. */
 function SignalWave({ paused, toggle }: { paused: boolean; toggle: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const phase = useRef(0);
   const reduced = useReducedMotion();
   const { data } = useConfig();
+  const tasks = useMutationState({
+    filters: { status: "pending", mutationKey: ["activity"] },
+    select: mutation => String(mutation.options.mutationKey?.[1]),
+  });
+  const [search, setSearch] = useState(false);
+  useEffect(() => {
+    const update = (e: Event) => setSearch((e as CustomEvent<boolean>).detail);
+    window.addEventListener("pw-search", update);
+    return () => window.removeEventListener("pw-search", update);
+  }, []);
+  const task = search ? "Discovering leads" : tasks[0];
   const accent = data?.brand.accent_hex;
 
   useEffect(() => {
@@ -60,7 +73,7 @@ function SignalWave({ paused, toggle }: { paused: boolean; toggle: () => void })
 
     function tick(time: number) {
       if (time - last >= 32) {
-        phase.current += Math.min(65, time - last) * 0.00068;
+        phase.current += Math.min(65, time - last) * (task ? 0.002 : 0.00048);
         last = time;
         paint();
       }
@@ -88,16 +101,15 @@ function SignalWave({ paused, toggle }: { paused: boolean; toggle: () => void })
       window.removeEventListener("pointermove", move);
       cancelAnimationFrame(frame);
     };
-  }, [paused, reduced, accent]);
+  }, [paused, reduced, accent, task]);
 
   return (
     <div className="pw-wave">
       <canvas ref={ref} aria-hidden="true" />
-      {!reduced && (
-        <button type="button" onClick={toggle} aria-label={paused ? "Play animation" : "Pause animation"}>
+      {task && <span role="status" className="pw-working">{task}…</span>}
+      <button type="button" onClick={toggle} aria-label={paused ? "Play animation" : "Pause animation"}>
           {paused ? <Play size={13} /> : <Pause size={13} />}
-        </button>
-      )}
+      </button>
     </div>
   );
 }
@@ -105,6 +117,10 @@ function SignalWave({ paused, toggle }: { paused: boolean; toggle: () => void })
 export function Workspace({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [paused, setPaused] = useState(false);
+  // The shell and the page share fast queries. Mount the data view after
+  // hydration so a badge response cannot change a pending page boundary.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const section = sections.includes(path);
   return (
     <MotionConfig reducedMotion="user">
@@ -113,11 +129,11 @@ export function Workspace({ children }: { children: ReactNode }) {
           <Sidebar />
           <BottomNav />
           <main className="pw-main" data-section={section} data-route={path}>
-            {section && <SignalWave paused={paused} toggle={() => setPaused(v => !v)} />}
+            {(section || path.startsWith("/leads/")) && <SignalWave paused={paused} toggle={() => setPaused(v => !v)} />}
             <motion.div key={path} className="pw-page"
               initial={{ opacity: 0.5, y: 8 }} animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
-              {children}
+              {ready ? children : <Loading/>}
             </motion.div>
           </main>
         </>

@@ -1,5 +1,7 @@
 "use client";
 
+import { Activity, Count } from "./insights";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ListFilter, MessageSquareReply, Send, ShieldAlert } from "lucide-react";
@@ -20,6 +22,8 @@ function greeting(): string {
 
 /** The Overview (M30): every number comes from the backend. */
 export default function DashboardPage() {
+  const [heading, setHeading] = useState("Overview");
+  useEffect(() => setHeading(greeting()), []);
   const { data, isLoading, error } = useQuery({ queryKey: queryKeys.overview, queryFn: api.overview.get });
   const recent = useQuery({
     queryKey: [...queryKeys.leads.all, "recent"],
@@ -37,8 +41,8 @@ export default function DashboardPage() {
     <div className="space-y-8">
       <div>
         <p className="text-xs font-semibold text-apple-subtext uppercase tracking-widest mb-1">Overview</p>
-        <h1 className="text-[28px] font-semibold text-apple-ink tracking-tight">{greeting()}</h1>
-        <p className="text-sm text-apple-subtext mt-1">Here&apos;s the state of your prospecting pipeline.</p>
+        <h1 className="text-[28px] font-semibold text-apple-ink tracking-tight">{heading}</h1>
+        <p className="text-sm text-apple-subtext mt-1">{data ? data.actions.drafts_to_review + " drafts to review · " + data.actions.unread_replies + " unread replies" : "Your prospecting pipeline"}</p>
       </div>
 
       {error && (
@@ -59,13 +63,14 @@ export default function DashboardPage() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs text-apple-subtext">{label}</p>
-              <p className={`text-xl font-semibold tabular-nums ${color}`}>{isLoading ? "–" : count ?? 0}</p>
+              <p className={`text-xl font-semibold tabular-nums ${color}`}>{isLoading ? "–" : <Count value={count ?? 0}/>}</p>
             </div>
             <ArrowRight className="h-4 w-4 text-apple-subtext/50 flex-shrink-0 hidden sm:block" />
           </Link>
         ))}
       </div>
 
+      {stats && <Activity stats={stats}/>}
       <div className="grid grid-cols-3 sm:grid-cols-3 lg:grid-cols-5 gap-3" data-testid="overview-stats">
         <StatCard label="Total Leads" value={stats?.total ?? 0} />
         <StatCard label="Draft" value={stats?.draft ?? 0} color="orange" />
