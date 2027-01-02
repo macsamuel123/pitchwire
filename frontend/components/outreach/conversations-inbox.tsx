@@ -33,6 +33,9 @@ function StageBadge({ stage }: { stage: ConversationStage }) {
 export function ConversationsInbox() {
   const qc = useQueryClient();
   const [filter, setFilter] = useState<"active" | "all">("active");
+  const [edits, edit] = useState<Record<number, string>>({});
+  const [term, search] = useState("");
+  const [draftsOnly, toggle] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
 
   const { data: conversations = [], isLoading } = useQuery({
@@ -40,7 +43,10 @@ export function ConversationsInbox() {
     queryFn: api.conversations.list,
   });
 
-  const shown = conversations.filter((c) => (filter === "active" ? ACTIVE.includes(c.stage) : true));
+  const shown = conversations.filter(c =>
+    (filter === "all" || ACTIVE.includes(c.stage)) && (!draftsOnly || c.draft_reply) &&
+    [c.company_name, c.contact_name, c.contact_email, c.last_message_snippet].some(value =>
+      value?.toLowerCase().includes(term.trim().toLowerCase())));
   const waiting = conversations.filter((c) => c.draft_reply).length;
 
   return (
@@ -73,14 +79,18 @@ export function ConversationsInbox() {
         </div>
       </div>
 
+      <div className="flex items-center gap-2 px-4 py-3 border-b">
+        <input type="search" aria-label="Search conversations" placeholder="Search conversations" className="pw-find min-w-0 flex-1" value={term} onChange={e => search(e.target.value)}/>
+        <button className="text-xs rounded-full px-3 py-2 bg-apple-bg aria-pressed:bg-apple-blue aria-pressed:text-white" aria-pressed={draftsOnly} onClick={() => toggle(!draftsOnly)}>Drafts · {waiting}</button>
+      </div>
       {isLoading ? (
         <div className="px-6 py-10 text-center text-sm text-apple-subtext">Loading…</div>
       ) : shown.length === 0 ? (
         <div className="px-6 py-10 text-center" data-testid="conversations-empty">
-          <p className="text-sm text-apple-subtext">No live conversations.</p>
-          <p className="text-xs text-apple-subtext/60 mt-1">
+          <p className="text-sm text-apple-subtext">{term || draftsOnly ? "No matching conversations." : "No live conversations."}</p>
+          {term || draftsOnly ? <button className="mt-2 text-sm text-apple-blue" onClick={() => { search(""); toggle(false); }}>Reset search</button> : <p className="text-xs text-apple-subtext/60 mt-1">
             Approve and send a lead; replies land here with a drafted response.
-          </p>
+          </p>}
         </div>
       ) : (
         <div className="divide-y divide-apple-divider/40">
@@ -88,6 +98,8 @@ export function ConversationsInbox() {
             <ConversationRow
               key={c.lead_id}
               convo={c}
+              draft={edits[c.lead_id] ?? c.draft_reply ?? ""}
+              setDraft={value => edit(old => ({ ...old, [c.lead_id]: value }))}
               open={openId === c.lead_id}
               onToggle={() => setOpenId(openId === c.lead_id ? null : c.lead_id)}
               onChanged={() => qc.invalidateQueries({ queryKey: queryKeys.conversations.all })}
@@ -100,17 +112,19 @@ export function ConversationsInbox() {
 }
 
 function ConversationRow({
-  convo,
+  convo, draft, setDraft,
   open,
   onToggle,
   onChanged,
 }: {
   convo: Conversation;
+  draft: string;
+  setDraft: (value: string) => void;
   open: boolean;
   onToggle: () => void;
   onChanged: () => void;
 }) {
-  const [draft, setDraft] = useState(convo.draft_reply ?? "");
+
 
   const approve = useMutation({
     mutationFn: () => api.conversations.approveReply(convo.lead_id, draft),
@@ -123,7 +137,15 @@ function ConversationRow({
 
   return (
     <div data-testid="conversation-row" data-stage={convo.stage} className="px-6 py-4">
-      <button type="button" onClick={onToggle} className="w-full text-left" data-testid="conversation-toggle">
+      <button type="button" aria-expanded={open} onKeyDown={e => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const offset = ["j","ArrowDown"].includes(e.key) ? 1 : ["k","ArrowUp"].includes(e.key) ? -1 : 0;
+        if (!offset) return;
+        e.preventDefault();
+        const row = e.currentTarget.parentElement;
+        const target = offset > 0 ? row?.nextElementSibling : row?.previousElementSibling;
+        target?.querySelector("button")?.focus();
+      }} onClick={onToggle} className="w-full text-left" data-testid="conversation-toggle">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-0.5">
