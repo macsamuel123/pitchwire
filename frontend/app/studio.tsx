@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Moon, Sun, X, Cable, ArrowRight, Check, Command, Blocks, ShieldCheck } from "lucide-react";
+import { Search, Moon, Sun, Monitor, X, Cable, ArrowRight, Check, Command, Blocks, ShieldCheck } from "lucide-react";
 
 const destinations = [
   ["Overview", "/"], ["Lead pipeline", "/leads"], ["Signal feed", "/signals"],
@@ -87,12 +87,36 @@ export function Studio() {
   const [query, search] = useState("");
   const [index, select] = useState(0);
   const [dark, theme] = useState(false);
+  const preference = useRef<string | null>(null);
   const active = useRef<HTMLButtonElement>(null);
   function launch() {
     search(""); select(0); set("commands");
   }
+  function apply(mode: string | null) {
+    preference.current = mode;
+    const night = mode === "dark" || (mode !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = night ? "dark" : "light";
+    theme(night);
+  }
   useEffect(() => {
-    theme(document.documentElement.dataset.theme === "dark");
+    const system = window.matchMedia("(prefers-color-scheme: dark)");
+    function sync() {
+      let mode = null;
+      try { mode = localStorage.getItem("pw-mode"); } catch { /* Storage may be disabled. */ }
+      apply(mode);
+    }
+    function change() {
+      if (!preference.current) apply(null);
+    }
+    sync();
+    system.addEventListener("change", change);
+    window.addEventListener("storage", sync);
+    return () => {
+      system.removeEventListener("change", change);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  useEffect(() => {
     function key(e: KeyboardEvent) {
       if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "k" || document.querySelector('dialog[open], [role="dialog"]')) return;
       e.preventDefault();
@@ -101,23 +125,26 @@ export function Studio() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  function toggle() {
-    const mode = dark ? "light" : "dark";
-    document.documentElement.dataset.theme = mode;
-    try { localStorage.setItem("pw-mode", mode); } catch { /* Session only */ }
-    theme(!dark);
+  function choose(mode: "dark" | "light" | null) {
+    apply(mode);
+    try {
+      if (mode) localStorage.setItem("pw-mode", mode);
+      else localStorage.removeItem("pw-mode");
+    } catch { /* Keep the in-memory preference. */ }
   }
+  function toggle() { choose(dark ? "light" : "dark"); }
   const ThemeIcon = dark ? Sun : Moon;
   const appearance = dark ? "Light mode" : "Dark mode";
   const commands = [
     { label: "MCP sandbox", icon: Cable, run: () => set("sandbox") },
     { label: appearance, icon: ThemeIcon, run: () => { toggle(); set(null); } },
+    { label: "Use device theme", icon: Monitor, run: () => { choose(null); set(null); } },
     ...destinations.map(([label, path]) => ({ label, icon: ArrowRight, run: () => { set(null); router.push(path); } })),
   ].filter(c => c.label.toLowerCase().includes(query.trim().toLowerCase()));
   useEffect(() => { active.current?.scrollIntoView({ block: "nearest" }); }, [index, query, panel]);
   return <>
     <button className="p-2" onClick={launch} title="Commands (⌘ K / Ctrl K)" aria-label="Open commands"><Command size={18}/></button>
-    <button className="hidden lg:block p-2" onClick={toggle} title={appearance} aria-label={appearance}><ThemeIcon size={18}/></button>
+    <button className="pw-theme" onClick={toggle} title={appearance} aria-label={appearance}><ThemeIcon size={18}/></button>
     {panel === "sandbox" && <Panel key="mcp" title="MCP sandbox" dismiss={() => set(null)}><Playground/></Panel>}
     {panel === "commands" && <Panel key="commands" title="Workspace commands" dismiss={() => set(null)}>
       <label className="flex items-center gap-3 p-3 bg-apple-bg rounded-xl"><Search size={16}/>
